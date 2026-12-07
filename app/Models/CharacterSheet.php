@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class CharacterSheet extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'campaign_id',
+        'name',
+        'race',
+        'class',
+        'level',
+        'data',
+    ];
+
+    protected $casts = [
+        'data' => 'array',
+        'level' => 'integer',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function campaign()
+    {
+        return $this->belongsTo(Campaign::class);
+    }
+}
