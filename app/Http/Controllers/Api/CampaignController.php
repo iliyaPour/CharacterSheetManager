@@ -16,11 +16,9 @@ class CampaignController extends Controller
             'hosted' => $user->hostedCampaigns()->withCount('players')->latest()->get(),
             'joined' => $user->joinedCampaigns()->with('dm:id,name')->withCount('players')->latest()->get(),
         ]);
-
-        return response()->json($campaigns);
     }
 
-    public function store(Request $request, Campaign $campaign)
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -38,7 +36,7 @@ class CampaignController extends Controller
         ]);
 
         $code = strtoupper(trim($validated['invite_code']));
-        $campaign = Campaign::where('invite_cpde', $code)->first();
+        $campaign = Campaign::where('invite_code', $code)->first();
 
         if (! $campaign) {
             return response()->json(['message' => 'Invalid invite code.'], 404);
@@ -84,7 +82,7 @@ class CampaignController extends Controller
     }
 
     public function destroy(Request $request, Campaign $campaign){
-        if($campaign->dm_id !== $request->use()->id){
+        if($campaign->dm_id !== $request->user()->id){
             return response()->json(['message' => 'Only DM can delete the campaign.'], 403);
         }
         $campaign->delete();

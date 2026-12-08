@@ -46,21 +46,21 @@ class CharacterSheetController extends Controller
         return response()->json($sheet->load('campaign:id,name'), 201);
     }
 
-    public function show(Request $request, CharacterSheet $characterSheet)
+    public function show(Request $request, CharacterSheet $sheet)
     {
-        Gate::authorize('view', $characterSheet);
+        Gate::authorize('view', $sheet);
 
-        $characterSheet->load(['user:id,name', 'campaign:id,name,dm_id']);
+        $sheet->load(['user:id,name', 'campaign:id,name,dm_id']);
 
         return response()->json([
-            'sheet' => $characterSheet,
-            'can_edit' => $characterSheet->user_id === $request->user()->id,
+            'sheet' => $sheet,
+            'can_edit' => $sheet->user_id === $request->user()->id,
         ]);
     }
 
-    public function update(Request $request, CharacterSheet $characterSheet)
+    public function update(Request $request, CharacterSheet $sheet)
     {
-        Gate::authorize('update', $characterSheet);
+        Gate::authorize('update', $sheet);
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -81,16 +81,16 @@ class CharacterSheetController extends Controller
             }
         }
 
-        $characterSheet->update($validated);
+        $sheet->update($validated);
 
-        return response()->json($characterSheet->load('campaign:id,name'));
+        return response()->json($sheet->load('campaign:id,name'));
     }
 
-    public function destroy(CharacterSheet $characterSheet)
+    public function destroy(CharacterSheet $sheet)
     {
-        Gate::authorize('delete', $characterSheet);
+        Gate::authorize('delete', $sheet);
 
-        $characterSheet->delete();
+        $sheet->delete();
 
         return response()->json(['message' => 'Character sheet deleted.']);
     }
