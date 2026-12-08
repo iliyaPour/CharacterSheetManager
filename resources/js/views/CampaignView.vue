@@ -1,62 +1,178 @@
 <template>
-    <div v-if="loading" class="text-slate-400">Loading campaign...</div>
+    <div v-if="loading" class="space-y-6">
+        <div class="fantasy-card rounded-2xl p-8 h-44 animate-pulse"></div>
+        <div class="fantasy-card rounded-2xl p-4 h-16 animate-pulse"></div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-for="n in 3" :key="n" class="fantasy-card rounded-2xl p-5 h-44 animate-pulse"></div>
+        </div>
+    </div>
+
+    <div
+        v-else-if="error"
+        class="fantasy-card max-w-lg mx-auto mt-10 rounded-2xl p-8 border-rose-500/35 text-center space-y-4"
+    >
+        <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center mx-auto">
+            <AppIcon name="alert" icon-class="w-6 h-6" />
+        </div>
+        <div class="space-y-1">
+            <h2 class="font-display text-xl font-bold text-white">Access Denied</h2>
+            <p class="text-sm text-rose-300">{{ error }}</p>
+        </div>
+        <router-link
+            to="/"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white transition"
+        >
+            <AppIcon name="arrow-left" icon-class="w-4 h-4" />
+            <span>Back to Dashboard</span>
+        </router-link>
+    </div>
 
     <div v-else-if="campaign" class="space-y-8">
-        <!-- هدر کمپین + باکس کد و لینک دعوت -->
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300">
-                        {{ isDm ? 'You are the DM' : 'DM: ' + campaign.dm?.name }}
-                    </span>
-                </div>
-                <h1 class="text-2xl font-bold text-white mt-2">{{ campaign.name }}</h1>
-                <p class="text-sm text-slate-400 mt-1">{{ campaign.description || 'No campaign description.' }}</p>
-            </div>
-
-            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 min-w-[260px]">
-                <div class="flex items-center justify-between">
-                    <span class="text-xs text-slate-400">Invite Code:</span>
-                    <span class="font-mono font-bold text-amber-400 text-base tracking-widest">{{ campaign.invite_code }}</span>
-                </div>
-                <button
-                    @click="copyInviteLink"
-                    class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
-                >
-                    {{ copied ? '✓ Invite Link Copied!' : 'Copy Direct Invite Link' }}
-                </button>
-            </div>
+        <!-- Back Navigation -->
+        <div class="flex items-center justify-between">
+            <router-link
+                to="/"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-amber-300 transition"
+            >
+                <AppIcon name="arrow-left" icon-class="w-3.5 h-3.5" />
+                <span>Back to Hall</span>
+            </router-link>
         </div>
 
-        <!-- لیست اعضای کمپین -->
-        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold text-slate-400 mr-2">Party Members:</span>
-            <span class="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-medium">
-                👑 {{ campaign.dm?.name }} (DM)
+        <!-- Campaign Hero Banner -->
+        <section
+            class="fantasy-card rounded-3xl p-6 sm:p-8 relative overflow-hidden"
+            :class="isDm ? 'border-amber-500/35' : 'border-emerald-500/30'"
+        >
+            <div
+                class="pointer-events-none absolute -top-20 -end-16 w-72 h-72 rounded-full blur-3xl opacity-25"
+                :class="isDm ? 'bg-amber-500' : 'bg-emerald-500'"
+                aria-hidden="true"
+            ></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="space-y-3 text-start max-w-2xl">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border"
+                            :class="
+                                isDm
+                                    ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                                    : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                            "
+                        >
+                            <AppIcon :name="isDm ? 'crown' : 'sword'" icon-class="w-3.5 h-3.5" />
+                            <span>{{ isDm ? 'You are the Dungeon Master' : 'DM: ' + (campaign.dm?.name || 'Unknown') }}</span>
+                        </span>
+
+                        <span class="text-xs px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-400">
+                            {{ (campaign.players?.length || 0) + 1 }} Table Member{{ (campaign.players?.length || 0) === 0 ? '' : 's' }}
+                        </span>
+                    </div>
+
+                    <h1 class="font-display text-2xl sm:text-4xl font-bold text-white leading-tight">
+                        {{ campaign.name }}
+                    </h1>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        {{ campaign.description || 'No campaign chronicle or description has been written yet.' }}
+                    </p>
+                </div>
+
+                <!-- Sleek Invite Box -->
+                <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 min-w-[270px] sm:min-w-[290px] shadow-inner">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">
+                            Invite Code
+                        </span>
+                        <button
+                            type="button"
+                            @click="copyInviteCode"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold text-amber-300 text-base tracking-[0.2em] transition cursor-pointer"
+                            title="Copy 6-character code"
+                        >
+                            <span>{{ campaign.invite_code }}</span>
+                            <AppIcon :name="codeCopied ? 'check' : 'copy'" icon-class="w-3.5 h-3.5" />
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="copyInviteLink"
+                        class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 border"
+                        :class="
+                            copied
+                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-100'
+                        "
+                    >
+                        <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4" />
+                        <span>{{ copied ? 'Invite Link Copied!' : 'Copy Invite Link' }}</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Party Roster Chips -->
+        <section class="fantasy-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-2.5 text-start">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 me-1 flex items-center gap-1.5">
+                <AppIcon name="users" icon-class="w-4 h-4 text-amber-400" />
+                <span>Party Roster</span>
             </span>
+
+            <span class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold">
+                <AppIcon name="crown" icon-class="w-3.5 h-3.5" />
+                <span>{{ campaign.dm?.name }}</span>
+                <span class="text-[10px] uppercase opacity-75">(DM)</span>
+            </span>
+
             <span
                 v-for="player in campaign.players"
                 :key="player.id"
-                class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-200"
+                class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-slate-200 font-medium"
             >
-                ⚔️ {{ player.name }}
+                <AppIcon name="sword" icon-class="w-3.5 h-3.5 text-emerald-400" />
+                <span>{{ player.name }}</span>
             </span>
-        </div>
 
-        <!-- شیت کرکترهای متصل به این کمپین -->
+            <span v-if="!campaign.players || campaign.players.length === 0" class="text-xs text-slate-500 italic">
+                Waiting for adventurers to join via invite code...
+            </span>
+        </section>
+
+        <!-- Party Character Sheets -->
         <section class="space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xl font-bold text-white">Party Character Sheets</h2>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-start">
+                    <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+                        <AppIcon name="scroll" icon-class="w-5 h-5 text-amber-400" />
+                        <span>Party Character Sheets</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Inspect party member sheets or assign one of your own characters to this table.
+                    </p>
+                </div>
+
                 <router-link
                     :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
-                    class="text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg transition"
+                    class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition shrink-0"
                 >
-                    + Add My Character
+                    <AppIcon name="plus" icon-class="w-4 h-4" />
+                    <span>Add My Character</span>
                 </router-link>
             </div>
 
-            <div v-if="campaign.character_sheets.length === 0" class="bg-slate-900/40 border border-dashed border-slate-800 rounded-xl p-8 text-center text-slate-400 text-sm">
-                No character sheets assigned to this campaign yet.
+            <div
+                v-if="!campaign.character_sheets || campaign.character_sheets.length === 0"
+                class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
+            >
+                <p class="text-slate-400 text-sm">No character sheets have been assigned to this campaign yet.</p>
+                <router-link
+                    :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
+                    class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
+                >
+                    <AppIcon name="plus" icon-class="w-4 h-4" />
+                    <span>Create the First Hero</span>
+                </router-link>
             </div>
 
             <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -64,22 +180,67 @@
                     v-for="sheet in campaign.character_sheets"
                     :key="sheet.id"
                     :to="{ name: 'sheet-detail', params: { id: sheet.id } }"
-                    class="block bg-slate-900 border border-slate-800 hover:border-amber-400/60 rounded-xl p-5 transition"
+                    class="fantasy-card group rounded-2xl p-5 hover:border-amber-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start"
                 >
-                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
-                        <span>Player: <strong class="text-slate-200">{{ sheet.user?.name }}</strong></span>
-                        <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-400 font-semibold">Lvl {{ sheet.level }}</span>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-400 truncate">
+                                Player: <strong class="text-slate-200 font-medium">{{ sheet.user?.name }}</strong>
+                            </span>
+                            <span class="font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
+                                LVL {{ sheet.level }}
+                            </span>
+                        </div>
+
+                        <div>
+                            <h3 class="font-display text-lg font-bold text-white group-hover:text-amber-300 transition truncate">
+                                {{ sheet.name }}
+                            </h3>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                                    {{ sheet.race || 'Unknown Race' }}
+                                </span>
+                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
+                                    {{ sheet.class || 'Adventurer' }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Live HP Bar & AC Shield -->
+                        <div class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3">
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
+                                        <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
+                                        <span>HP</span>
+                                    </span>
+                                    <span class="font-mono font-bold text-slate-200">
+                                        {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
+                                    </span>
+                                </div>
+                                <HpBar
+                                    :current="sheet.data?.hp?.current ?? 10"
+                                    :max="sheet.data?.hp?.max ?? 10"
+                                    compact
+                                />
+                            </div>
+
+                            <div class="shrink-0 w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col items-center justify-center text-sky-300">
+                                <span class="text-[9px] font-bold uppercase tracking-wider opacity-80">AC</span>
+                                <span class="font-mono text-base font-extrabold leading-none mt-0.5">
+                                    {{ sheet.data?.ac ?? 10 }}
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
-                    <h3 class="text-lg font-bold text-white">{{ sheet.name }}</h3>
-                    <p class="text-xs text-slate-400">{{ sheet.race || 'Unknown' }} • {{ sheet.class || 'Adventurer' }}</p>
-
-                    <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
-                        <span class="text-rose-400 font-semibold">
-                            ❤️ HP: {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                        <span class="text-slate-500 font-mono">
+                            SPD {{ sheet.data?.speed ?? 30 }} ft
                         </span>
-                        <span class="text-sky-400 font-semibold">
-                            🛡️ AC: {{ sheet.data?.ac ?? 10 }}
+                        <span class="inline-flex items-center gap-1 font-semibold text-amber-400 group-hover:text-amber-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition">
+                            <span>View Sheet</span>
+                            <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
                         </span>
                     </div>
                 </router-link>
@@ -89,33 +250,59 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../api';
+import AppIcon from '../components/AppIcon.vue';
+import HpBar from '../components/HpBar.vue';
 
 const route = useRoute();
+const toast = inject('toast', null);
+
 const loading = ref(true);
+const error = ref('');
 const campaign = ref(null);
 const isDm = ref(false);
 const copied = ref(false);
+const codeCopied = ref(false);
 
 const fetchCampaign = async () => {
     loading.value = true;
+    error.value = '';
     try {
         const { data } = await api.get(`/campaigns/${route.params.id}`);
         campaign.value = data.campaign;
         isDm.value = data.is_dm;
+    } catch (err) {
+        error.value = err.response?.data?.message || 'Failed to load campaign details.';
     } finally {
         loading.value = false;
     }
 };
 
-const copyInviteLink = async () => {
-    const link = `${window.location.origin}/join/${campaign.value.invite_code}`;
-    await navigator.clipboard.writeText(link);
-    copied.value = true;
-    setTimeout(() => (copied.value = false), 2000);
+const copyInviteCode = async () => {
+    try {
+        await navigator.clipboard.writeText(campaign.value.invite_code);
+        codeCopied.value = true;
+        toast?.success(`Invite code ${campaign.value.invite_code} copied.`);
+        setTimeout(() => (codeCopied.value = false), 2000);
+    } catch (_) {
+        toast?.error('Unable to copy code automatically.');
+    }
 };
 
+const copyInviteLink = async () => {
+    const link = `${window.location.origin}/join/${campaign.value.invite_code}`;
+    try {
+        await navigator.clipboard.writeText(link);
+        copied.value = true;
+        toast?.success('Direct invite link copied to clipboard.');
+        setTimeout(() => (copied.value = false), 2000);
+    } catch (_) {
+        toast?.error('Unable to copy link automatically.');
+    }
+};
+
+watch(() => route.params.id, fetchCampaign);
 onMounted(fetchCampaign);
 </script>

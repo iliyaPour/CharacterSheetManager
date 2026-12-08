@@ -1,58 +1,227 @@
 <template>
-    <div class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-        <header v-if="isAuthenticated" class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
-            <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-                <router-link to="/" class="flex items-center gap-2 font-bold text-lg text-amber-400 tracking-wide">
-                    <span>🐉</span>
-                    <span>D&D Sheet Manager</span>
+    <div class="min-h-screen flex flex-col text-slate-100 relative">
+        <!-- Sticky Glassmorphic Top Navbar -->
+        <header
+            v-if="isAuthenticated"
+            class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#090b10]/80 backdrop-blur-xl"
+        >
+            <div class="arcane-divider opacity-40"></div>
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <!-- Brand Emblem -->
+                <router-link
+                    to="/"
+                    class="flex items-center gap-2.5 group shrink-0"
+                >
+                    <span
+                        class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-600/5 border border-amber-500/35 flex items-center justify-center text-amber-400 shadow-[0_0_20px_-6px_rgba(245,158,11,0.5)] group-hover:border-amber-400/70 transition"
+                    >
+                        <AppIcon name="d20" icon-class="w-5 h-5" />
+                    </span>
+                    <div class="flex flex-col text-start leading-none">
+                        <span class="font-display font-bold text-base sm:text-lg text-amber-300 tracking-wider group-hover:text-amber-200 transition">
+                            Grimoire &amp; Folio
+                        </span>
+                        <span class="text-[10px] font-medium text-slate-400 tracking-widest uppercase hidden sm:block mt-0.5">
+                            5e Campaign Companion
+                        </span>
+                    </div>
                 </router-link>
 
-                <div class="flex items-center gap-4">
-                    <router-link to="/" class="text-sm text-slate-300 hover:text-white transition">
-                        Dashboard
+                <!-- Navigation & Actions -->
+                <nav class="flex items-center gap-2 sm:gap-3">
+                    <router-link
+                        to="/"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-xl border transition"
+                        :class="
+                            route.name === 'dashboard'
+                                ? 'bg-amber-500/12 border-amber-500/35 text-amber-300'
+                                : 'border-transparent text-slate-300 hover:text-white hover:bg-slate-800/60'
+                        "
+                    >
+                        <AppIcon name="compass" icon-class="w-4 h-4 hidden sm:block" />
+                        <span>Dashboard</span>
                     </router-link>
+
                     <router-link
                         to="/sheets/create"
-                        class="text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 rounded-lg transition"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl transition shadow-sm"
+                        :class="
+                            route.name === 'sheet-create'
+                                ? 'bg-amber-300 text-slate-950 ring-2 ring-amber-400/40'
+                                : 'bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950'
+                        "
                     >
-                        + New Sheet
+                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                        <span>New Sheet</span>
                     </router-link>
-                    <button
-                        @click="logout"
-                        class="text-sm text-slate-400 hover:text-rose-400 transition cursor-pointer"
+
+                    <div
+                        v-if="currentUser"
+                        class="hidden md:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300"
                     >
-                        Logout
+                        <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-[11px] uppercase">
+                            {{ currentUser.name?.charAt(0) || 'A' }}
+                        </span>
+                        <span class="max-w-[120px] truncate font-medium">{{ currentUser.name }}</span>
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="logout"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-transparent hover:border-rose-500/25 transition cursor-pointer"
+                        title="Sign out"
+                    >
+                        <AppIcon name="logout" icon-class="w-4 h-4" />
+                        <span class="hidden sm:inline">Logout</span>
                     </button>
-                </div>
+                </nav>
             </div>
         </header>
 
-        <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
-            <router-view />
+        <!-- Main Route Workspace -->
+        <main
+            class="flex-1 w-full mx-auto px-4 sm:px-6"
+            :class="isAuthenticated ? 'max-w-6xl py-6 sm:py-8' : 'max-w-6xl py-6 flex items-center justify-center'"
+        >
+            <div class="w-full">
+                <router-view />
+            </div>
         </main>
+
+        <!-- Global Toast Stack & Confirmation Dialog -->
+        <ToastContainer :toasts="toasts" @dismiss="dismissToast" />
+        <ConfirmModal
+            :open="confirmState.open"
+            :title="confirmState.title"
+            :message="confirmState.message"
+            :confirm-label="confirmState.confirmLabel"
+            :cancel-label="confirmState.cancelLabel"
+            :variant="confirmState.variant"
+            @confirm="resolveConfirm(true)"
+            @cancel="resolveConfirm(false)"
+        />
     </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, reactive, computed, watch, provide } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import api from './api';
+import AppIcon from './components/AppIcon.vue';
+import ToastContainer from './components/ToastContainer.vue';
+import ConfirmModal from './components/ConfirmModal.vue';
 
 const router = useRouter();
 const route = useRoute();
 
+const currentUser = ref(null);
+const toasts = ref([]);
+let nextToastId = 1;
+
 const isAuthenticated = computed(() => {
-    route.fullPath; // واکنش‌گرا کردن نسبت به تغییر مسیر
+    route.fullPath;
     return !!localStorage.getItem('dnd_token');
 });
+
+const dismissToast = (id) => {
+    toasts.value = toasts.value.filter((t) => t.id !== id);
+};
+
+const showToast = (message, type = 'info', options = {}) => {
+    const id = nextToastId++;
+    const duration = options.duration ?? 3500;
+    toasts.value.push({
+        id,
+        message,
+        type,
+        title: options.title || '',
+    });
+
+    if (duration > 0) {
+        setTimeout(() => dismissToast(id), duration);
+    }
+    return id;
+};
+
+const toast = {
+    show: showToast,
+    success: (message, title = '') => showToast(message, 'success', { title }),
+    error: (message, title = '') => showToast(message, 'error', { title, duration: 4500 }),
+    warning: (message, title = '') => showToast(message, 'warning', { title }),
+    info: (message, title = '') => showToast(message, 'info', { title }),
+};
+
+provide('toast', toast);
+
+const confirmState = reactive({
+    open: false,
+    title: 'Confirm Action',
+    message: '',
+    confirmLabel: 'Confirm',
+    cancelLabel: 'Cancel',
+    variant: 'danger',
+});
+
+let confirmResolver = null;
+
+const askConfirm = (options = {}) => {
+    if (confirmResolver) {
+        confirmResolver(false);
+    }
+    confirmState.title = options.title || 'Confirm Action';
+    confirmState.message = options.message || 'Are you sure you want to proceed?';
+    confirmState.confirmLabel = options.confirmLabel || 'Confirm';
+    confirmState.cancelLabel = options.cancelLabel || 'Cancel';
+    confirmState.variant = options.variant || 'danger';
+    confirmState.open = true;
+
+    return new Promise((resolve) => {
+        confirmResolver = resolve;
+    });
+};
+
+const resolveConfirm = (accepted) => {
+    confirmState.open = false;
+    if (confirmResolver) {
+        confirmResolver(accepted);
+        confirmResolver = null;
+    }
+};
+
+provide('confirm', askConfirm);
+
+const loadCurrentUser = async () => {
+    if (!isAuthenticated.value) {
+        currentUser.value = null;
+        return;
+    }
+    if (currentUser.value) return;
+
+    try {
+        const { data } = await api.get('/me');
+        currentUser.value = data;
+    } catch (err) {
+        if (err.response?.status === 401) {
+            localStorage.removeItem('dnd_token');
+            currentUser.value = null;
+            router.push({ name: 'auth' });
+        }
+    }
+};
+
+watch(isAuthenticated, () => {
+    loadCurrentUser();
+}, { immediate: true });
 
 const logout = async () => {
     try {
         await api.post('/logout');
     } catch (_) {
-        // نادیده گرفتن خطا در صورت انقضای توکن
+        // Ignore expired token on logout
     } finally {
         localStorage.removeItem('dnd_token');
+        currentUser.value = null;
+        toast.info('You have left the tavern.', 'Signed Out');
         router.push({ name: 'auth' });
     }
 };

@@ -60,24 +60,26 @@ class CampaignController extends Controller
     ]);
     }
 
-    public function show(Request $request, Campaign $campaign) {
+   public function show(Request $request, Campaign $campaign)
+    {
         $user = $request->user();
 
-        $isMember = $campaign->dm_id === $user->id || $campaign->players()->where('user_id', $user->id)->exists();
+        $isMember = $campaign->dm_id === $user->id
+            || $campaign->players()->where('user_id', $user->id)->exists();
 
-        if(! $isMember){
-            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        if (! $isMember) {
+            return response()->json(['message' => 'you are not a member of this campaign.'], 403);
         }
 
         $campaign->load([
             'dm:id,name',
             'players:id,name',
-            'characterSheets.user:id,name'
+            'characterSheets.user:id,name',
         ]);
 
         return response()->json([
             'campaign' => $campaign,
-            'is_dm' => $campaign->dm_id === $use->id,
+            'is_dm' => $campaign->dm_id === $user->id,
         ]);
     }
 

@@ -12,13 +12,13 @@ class Campaign extends Model
     protected static function booted(): void
     {
         static::creating(function (Campaign $campaign) {
-            if (empty($campaign->invite_code)) 
-            do {
-                $code = strtoupper(Str::random(6));
-                
-            } while (self::where('invite_code', $code)->exists());
+            if (empty($campaign->invite_code)) {
+                do {
+                    $code = strtoupper(Str::random(6));
+                } while (self::where('invite_code', $code)->exists());
 
-            $campaign->invite_code = $code;
+                $campaign->invite_code = $code;
+            }
         });
     }
 
