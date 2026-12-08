@@ -2,7 +2,6 @@
     <div v-if="loading" class="text-slate-400">Loading character sheet...</div>
 
     <form v-else @submit.prevent="saveSheet" class="space-y-6">
-        <!-- بنر حالت فقط خواندنی (Read-Only) برای هم‌تیمی‌ها و DM -->
         <div
             v-if="!canEdit"
             class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-amber-300 text-sm"
@@ -11,7 +10,6 @@
             <button type="button" @click="$router.back()" class="underline text-xs cursor-pointer">Go Back</button>
         </div>
 
-        <!-- هدر شیت: مشخصات پایه کرکتر و اتصال به کمپین -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
                 <div>
@@ -83,7 +81,6 @@
                 </div>
             </div>
 
-            <!-- انتخاب کمپین -->
             <div v-if="canEdit" class="pt-2">
                 <label class="block text-xs text-slate-400 mb-1">Assigned Campaign (Party members can view this sheet)</label>
                 <select
@@ -98,7 +95,6 @@
             </div>
         </div>
 
-        <!-- بخش ۶ ویژگی اصلی (Ability Scores) -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             <div
                 v-for="stat in abilityKeys"
@@ -120,9 +116,7 @@
             </div>
         </div>
 
-        <!-- بخش نبرد (Combat & HP) + مهارت‌ها (Skills) -->
         <div class="grid lg:grid-cols-3 gap-6">
-            <!-- ستون اول: آمار نبرد و مدیریت سریع HP -->
             <div class="space-y-6">
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
                     <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Combat & Vitals</h2>
@@ -156,7 +150,6 @@
                         </div>
                     </div>
 
-                    <!-- کنترل سریع Hit Points -->
                     <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-rose-400">❤️ HIT POINTS</span>
@@ -201,7 +194,6 @@
                     </div>
                 </div>
 
-                <!-- یادداشت‌ها و پس‌زمینه -->
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
                     <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Features & Notes</h2>
                     <textarea
@@ -214,7 +206,6 @@
                 </div>
             </div>
 
-            <!-- ستون دوم: مهارت‌ها (Skills) با محاسبه خودکار -->
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Skills</h2>
                 <div class="divide-y divide-slate-800/70">
@@ -240,8 +231,180 @@
                 </div>
             </div>
 
-            <!-- ستون سوم: تجهیزات و جادوها (Inventory & Spells) -->
             <div class="space-y-6">
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
                     <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Weapons & Attacks</h2>
                     <textarea
+                        v-model="form.data.attacks"
+                        :disabled="!canEdit"
+                        rows="5"
+                        placeholder="Longsword: +5 to hit, 1d8+3 slashing..."
+                        class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-500 focus:outline-none text-sm disabled:opacity-75"
+                    ></textarea>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Equipment & Inventory</h2>
+                    <textarea
+                        v-model="form.data.inventory"
+                        :disabled="!canEdit"
+                        rows="5"
+                        placeholder="Chain mail, Shield, Explorer's Pack, 50 GP..."
+                        class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-500 focus:outline-none text-sm disabled:opacity-75"
+                    ></textarea>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Spells & Magic</h2>
+                    <textarea
+                        v-model="form.data.spells"
+                        :disabled="!canEdit"
+                        rows="5"
+                        placeholder="Cantrips & Prepared Spells..."
+                        class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-500 focus:outline-none text-sm disabled:opacity-75"
+                    ></textarea>
+                </div>
+            </div>
+        </div>
+    </form>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import api from '../api';
+
+const route = useRoute();
+const router = useRouter();
+
+const isCreate = computed(() => route.name === 'sheet-create');
+const loading = ref(true);
+const saving = ref(false);
+const savedMessage = ref('');
+const canEdit = ref(true);
+const ownerName = ref('');
+const availableCampaigns = ref([]);
+
+const abilityKeys = [
+    { key: 'str', label: 'Strength' },
+    { key: 'dex', label: 'Dexterity' },
+    { key: 'con', label: 'Constitution' },
+    { key: 'int', label: 'Intelligence' },
+    { key: 'wis', label: 'Wisdom' },
+    { key: 'cha', label: 'Charisma' },
+];
+
+const skillList = [
+    { key: 'acrobatics', label: 'Acrobatics', stat: 'dex' },
+    { key: 'animal_handling', label: 'Animal Handling', stat: 'wis' },
+    { key: 'arcana', label: 'Arcana', stat: 'int' },
+    { key: 'athletics', label: 'Athletics', stat: 'str' },
+    { key: 'deception', label: 'Deception', stat: 'cha' },
+    { key: 'history', label: 'History', stat: 'int' },
+    { key: 'insight', label: 'Insight', stat: 'wis' },
+    { key: 'intimidation', label: 'Intimidation', stat: 'cha' },
+    { key: 'investigation', label: 'Investigation', stat: 'int' },
+    { key: 'medicine', label: 'Medicine', stat: 'wis' },
+    { key: 'nature', label: 'Nature', stat: 'int' },
+    { key: 'perception', label: 'Perception', stat: 'wis' },
+    { key: 'performance', label: 'Performance', stat: 'cha' },
+    { key: 'persuasion', label: 'Persuasion', stat: 'cha' },
+    { key: 'religion', label: 'Religion', stat: 'int' },
+    { key: 'sleight_of_hand', label: 'Sleight of Hand', stat: 'dex' },
+    { key: 'stealth', label: 'Stealth', stat: 'dex' },
+    { key: 'survival', label: 'Survival', stat: 'wis' },
+];
+
+const defaultData = () => ({
+    stats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    ac: 10,
+    speed: 30,
+    hp: { current: 10, max: 10 },
+    skills: {},
+    attacks: '',
+    inventory: '',
+    spells: '',
+    notes: '',
+});
+
+const form = reactive({
+    name: '',
+    race: '',
+    class: '',
+    level: 1,
+    campaign_id: route.query.campaign_id ? Number(route.query.campaign_id) : null,
+    data: defaultData(),
+});
+
+const profBonus = computed(() => Math.ceil((form.level || 1) / 4) + 1);
+
+const getMod = (score) => Math.floor(((score || 10) - 10) / 2);
+
+const formatMod = (mod) => (mod >= 0 ? `+${mod}` : `${mod}`);
+
+const getSkillBonus = (skill) => {
+    const base = getMod(form.data.stats[skill.stat]);
+    return form.data.skills[skill.key] ? base + profBonus.value : base;
+};
+
+const adjustHp = (delta) => {
+    form.data.hp.current = Math.max(0, (form.data.hp.current || 0) + delta);
+};
+
+const loadCampaignOptions = async () => {
+    const { data } = await api.get('/campaigns');
+    availableCampaigns.value = [
+        ...data.hosted.map((c) => ({ id: c.id, name: c.name, role: 'DM' })),
+        ...data.joined.map((c) => ({ id: c.id, name: c.name, role: 'Player' })),
+    ];
+};
+
+const init = async () => {
+    loading.value = true;
+    try {
+        if (isCreate.value) {
+            await loadCampaignOptions();
+            canEdit.value = true;
+        } else {
+            const { data } = await api.get(`/sheets/${route.params.id}`);
+            const sheet = data.sheet;
+            canEdit.value = data.can_edit;
+            ownerName.value = sheet.user?.name || 'Unknown';
+
+            form.name = sheet.name;
+            form.race = sheet.race;
+            form.class = sheet.class;
+            form.level = sheet.level;
+            form.campaign_id = sheet.campaign_id;
+            form.data = { ...defaultData(), ...(sheet.data || {}) };
+
+            if (canEdit.value) {
+                await loadCampaignOptions();
+            }
+        }
+    } finally {
+        loading.value = false;
+    }
+};
+
+const saveSheet = async () => {
+    if (!canEdit.value) return;
+    saving.value = true;
+    savedMessage.value = '';
+
+    try {
+        if (isCreate.value) {
+            const { data } = await api.post('/sheets', form);
+            router.replace({ name: 'sheet-detail', params: { id: data.id } });
+        } else {
+            await api.put(`/sheets/${route.params.id}`, form);
+            savedMessage.value = '✓ Saved!';
+            setTimeout(() => (savedMessage.value = ''), 2500);
+        }
+    } finally {
+        saving.value = false;
+    }
+};
+
+onMounted(init);
+</script>
