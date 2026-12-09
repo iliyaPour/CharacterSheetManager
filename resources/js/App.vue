@@ -6,7 +6,7 @@
             class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#090b10]/80 backdrop-blur-xl"
         >
             <div class="arcane-divider opacity-40"></div>
-            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
                 <!-- Brand Emblem -->
                 <router-link
                     to="/"
@@ -18,20 +18,22 @@
                         <AppIcon name="d20" icon-class="w-5 h-5" />
                     </span>
                     <div class="flex flex-col text-start leading-none">
-                        <span class="font-display font-bold text-base sm:text-lg text-amber-300 tracking-wider group-hover:text-amber-200 transition">
-                            Grimoire &amp; Folio
+                        <span class="font-display font-bold text-sm sm:text-lg text-amber-300 tracking-wider group-hover:text-amber-200 transition">
+                            {{ t('app.name') }}
                         </span>
                         <span class="text-[10px] font-medium text-slate-400 tracking-widest uppercase hidden sm:block mt-0.5">
-                            5e Campaign Companion
+                            {{ t('app.tagline') }}
                         </span>
                     </div>
                 </router-link>
 
                 <!-- Navigation & Actions -->
-                <nav class="flex items-center gap-2 sm:gap-3">
+                <nav class="flex items-center gap-1.5 sm:gap-2.5">
+                    <LangToggle />
+
                     <router-link
                         to="/"
-                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-xl border transition"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-xl border transition"
                         :class="
                             route.name === 'dashboard'
                                 ? 'bg-amber-500/12 border-amber-500/35 text-amber-300'
@@ -39,12 +41,12 @@
                         "
                     >
                         <AppIcon name="compass" icon-class="w-4 h-4 hidden sm:block" />
-                        <span>Dashboard</span>
+                        <span>{{ t('app.dashboard') }}</span>
                     </router-link>
 
                     <router-link
                         to="/sheets/create"
-                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl transition shadow-sm"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3 sm:px-3.5 py-1.5 rounded-xl transition shadow-sm"
                         :class="
                             route.name === 'sheet-create'
                                 ? 'bg-amber-300 text-slate-950 ring-2 ring-amber-400/40'
@@ -52,12 +54,12 @@
                         "
                     >
                         <AppIcon name="plus" icon-class="w-4 h-4" />
-                        <span>New Sheet</span>
+                        <span class="hidden xs:inline sm:inline">{{ t('app.newSheet') }}</span>
                     </router-link>
 
                     <div
                         v-if="currentUser"
-                        class="hidden md:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300"
+                        class="hidden lg:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300"
                     >
                         <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-[11px] uppercase">
                             {{ currentUser.name?.charAt(0) || 'A' }}
@@ -69,10 +71,10 @@
                         type="button"
                         @click="logout"
                         class="inline-flex items-center gap-1.5 text-xs sm:text-sm text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-transparent hover:border-rose-500/25 transition cursor-pointer"
-                        title="Sign out"
+                        :title="t('app.signOutTitle')"
                     >
                         <AppIcon name="logout" icon-class="w-4 h-4" />
-                        <span class="hidden sm:inline">Logout</span>
+                        <span class="hidden sm:inline">{{ t('app.logout') }}</span>
                     </button>
                 </nav>
             </div>
@@ -108,11 +110,14 @@ import { ref, reactive, computed, watch, provide } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import api from './api';
 import AppIcon from './components/AppIcon.vue';
+import LangToggle from './components/LangToggle.vue';
 import ToastContainer from './components/ToastContainer.vue';
 import ConfirmModal from './components/ConfirmModal.vue';
+import { useI18n } from './composables/useI18n';
 
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 
 const currentUser = ref(null);
 const toasts = ref([]);
@@ -124,7 +129,7 @@ const isAuthenticated = computed(() => {
 });
 
 const dismissToast = (id) => {
-    toasts.value = toasts.value.filter((t) => t.id !== id);
+    toasts.value = toasts.value.filter((tItem) => tItem.id !== id);
 };
 
 const showToast = (message, type = 'info', options = {}) => {
@@ -155,10 +160,10 @@ provide('toast', toast);
 
 const confirmState = reactive({
     open: false,
-    title: 'Confirm Action',
+    title: '',
     message: '',
-    confirmLabel: 'Confirm',
-    cancelLabel: 'Cancel',
+    confirmLabel: '',
+    cancelLabel: '',
     variant: 'danger',
 });
 
@@ -168,10 +173,10 @@ const askConfirm = (options = {}) => {
     if (confirmResolver) {
         confirmResolver(false);
     }
-    confirmState.title = options.title || 'Confirm Action';
-    confirmState.message = options.message || 'Are you sure you want to proceed?';
-    confirmState.confirmLabel = options.confirmLabel || 'Confirm';
-    confirmState.cancelLabel = options.cancelLabel || 'Cancel';
+    confirmState.title = options.title || t('common.confirmAction');
+    confirmState.message = options.message || t('common.confirmPrompt');
+    confirmState.confirmLabel = options.confirmLabel || t('common.confirm');
+    confirmState.cancelLabel = options.cancelLabel || t('common.cancel');
     confirmState.variant = options.variant || 'danger';
     confirmState.open = true;
 
@@ -221,7 +226,7 @@ const logout = async () => {
     } finally {
         localStorage.removeItem('dnd_token');
         currentUser.value = null;
-        toast.info('You have left the tavern.', 'Signed Out');
+        toast.info(t('app.signedOutMessage'), t('app.signedOutTitle'));
         router.push({ name: 'auth' });
     }
 };

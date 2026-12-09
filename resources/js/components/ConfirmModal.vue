@@ -33,10 +33,10 @@
 
                         <div class="space-y-1 text-start">
                             <h3 class="font-display text-lg font-bold text-white">
-                                {{ title }}
+                                {{ title || t('common.confirmAction') }}
                             </h3>
                             <p class="text-sm text-slate-300 leading-relaxed">
-                                {{ message }}
+                                {{ message || t('common.confirmPrompt') }}
                             </p>
                         </div>
                     </div>
@@ -47,7 +47,7 @@
                             @click="$emit('cancel')"
                             class="px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-sm font-medium transition cursor-pointer"
                         >
-                            {{ cancelLabel }}
+                            {{ cancelLabel || t('common.cancel') }}
                         </button>
                         <button
                             type="button"
@@ -59,7 +59,7 @@
                                     : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                             "
                         >
-                            {{ confirmLabel }}
+                            {{ confirmLabel || t('common.confirm') }}
                         </button>
                     </div>
                 </div>
@@ -71,6 +71,9 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { useI18n } from '../composables/useI18n';
+
+const { t } = useI18n();
 
 const props = defineProps({
     open: {
@@ -79,19 +82,19 @@ const props = defineProps({
     },
     title: {
         type: String,
-        default: 'Confirm Action',
+        default: '',
     },
     message: {
         type: String,
-        default: 'Are you sure you want to proceed?',
+        default: '',
     },
     confirmLabel: {
         type: String,
-        default: 'Confirm',
+        default: '',
     },
     cancelLabel: {
         type: String,
-        default: 'Cancel',
+        default: '',
     },
     variant: {
         type: String,

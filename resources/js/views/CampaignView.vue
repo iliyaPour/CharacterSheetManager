@@ -15,7 +15,7 @@
             <AppIcon name="alert" icon-class="w-6 h-6" />
         </div>
         <div class="space-y-1">
-            <h2 class="font-display text-xl font-bold text-white">Access Denied</h2>
+            <h2 class="font-display text-xl font-bold text-white">{{ t('campaign.accessDenied') }}</h2>
             <p class="text-sm text-rose-300">{{ error }}</p>
         </div>
         <router-link
@@ -23,7 +23,7 @@
             class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white transition"
         >
             <AppIcon name="arrow-left" icon-class="w-4 h-4" />
-            <span>Back to Dashboard</span>
+            <span>{{ t('common.backToDashboard') }}</span>
         </router-link>
     </div>
 
@@ -35,7 +35,7 @@
                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-amber-300 transition"
             >
                 <AppIcon name="arrow-left" icon-class="w-3.5 h-3.5" />
-                <span>Back to Hall</span>
+                <span>{{ t('common.backToHall') }}</span>
             </router-link>
         </div>
 
@@ -62,11 +62,17 @@
                             "
                         >
                             <AppIcon :name="isDm ? 'crown' : 'sword'" icon-class="w-3.5 h-3.5" />
-                            <span>{{ isDm ? 'You are the Dungeon Master' : 'DM: ' + (campaign.dm?.name || 'Unknown') }}</span>
+                            <span>
+                                {{
+                                    isDm
+                                        ? t('campaign.youAreDm')
+                                        : `${t('campaign.dmPrefix')} ${campaign.dm?.name || t('common.unknown')}`
+                                }}
+                            </span>
                         </span>
 
                         <span class="text-xs px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-400">
-                            {{ (campaign.players?.length || 0) + 1 }} Table Member{{ (campaign.players?.length || 0) === 0 ? '' : 's' }}
+                            {{ formatTableMembers((campaign.players?.length || 0) + 1) }}
                         </span>
                     </div>
 
@@ -74,7 +80,7 @@
                         {{ campaign.name }}
                     </h1>
                     <p class="text-sm text-slate-300 leading-relaxed">
-                        {{ campaign.description || 'No campaign chronicle or description has been written yet.' }}
+                        {{ campaign.description || t('campaign.noDescription') }}
                     </p>
                 </div>
 
@@ -82,13 +88,14 @@
                 <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 min-w-[270px] sm:min-w-[290px] shadow-inner">
                     <div class="flex items-center justify-between gap-3">
                         <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">
-                            Invite Code
+                            {{ t('campaign.inviteCodeLabel') }}
                         </span>
                         <button
                             type="button"
+                            dir="ltr"
                             @click="copyInviteCode"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold text-amber-300 text-base tracking-[0.2em] transition cursor-pointer"
-                            title="Copy 6-character code"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-base tracking-[0.2em] transition cursor-pointer"
+                            :title="t('campaign.copyCodeTitle')"
                         >
                             <span>{{ campaign.invite_code }}</span>
                             <AppIcon :name="codeCopied ? 'check' : 'copy'" icon-class="w-3.5 h-3.5" />
@@ -106,7 +113,9 @@
                         "
                     >
                         <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4" />
-                        <span>{{ copied ? 'Invite Link Copied!' : 'Copy Invite Link' }}</span>
+                        <span>
+                            {{ copied ? t('campaign.inviteLinkCopied') : t('campaign.copyInviteLink') }}
+                        </span>
                     </button>
                 </div>
             </div>
@@ -116,13 +125,13 @@
         <section class="fantasy-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-2.5 text-start">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400 me-1 flex items-center gap-1.5">
                 <AppIcon name="users" icon-class="w-4 h-4 text-amber-400" />
-                <span>Party Roster</span>
+                <span>{{ t('campaign.partyRoster') }}</span>
             </span>
 
             <span class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold">
                 <AppIcon name="crown" icon-class="w-3.5 h-3.5" />
                 <span>{{ campaign.dm?.name }}</span>
-                <span class="text-[10px] uppercase opacity-75">(DM)</span>
+                <span class="text-[10px] uppercase opacity-75">({{ t('campaign.dmShort') }})</span>
             </span>
 
             <span
@@ -135,7 +144,7 @@
             </span>
 
             <span v-if="!campaign.players || campaign.players.length === 0" class="text-xs text-slate-500 italic">
-                Waiting for adventurers to join via invite code...
+                {{ t('campaign.waitingForPlayers') }}
             </span>
         </section>
 
@@ -145,10 +154,10 @@
                 <div class="text-start">
                     <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
                         <AppIcon name="scroll" icon-class="w-5 h-5 text-amber-400" />
-                        <span>Party Character Sheets</span>
+                        <span>{{ t('campaign.partySheetsTitle') }}</span>
                     </h2>
                     <p class="text-xs text-slate-400 mt-0.5">
-                        Inspect party member sheets or assign one of your own characters to this table.
+                        {{ t('campaign.partySheetsSubtitle') }}
                     </p>
                 </div>
 
@@ -157,7 +166,7 @@
                     class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition shrink-0"
                 >
                     <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>Add My Character</span>
+                    <span>{{ t('campaign.addMyCharacter') }}</span>
                 </router-link>
             </div>
 
@@ -165,13 +174,13 @@
                 v-if="!campaign.character_sheets || campaign.character_sheets.length === 0"
                 class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
             >
-                <p class="text-slate-400 text-sm">No character sheets have been assigned to this campaign yet.</p>
+                <p class="text-slate-400 text-sm">{{ t('campaign.noPartySheets') }}</p>
                 <router-link
                     :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
                     class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
                 >
                     <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>Create the First Hero</span>
+                    <span>{{ t('campaign.createFirstHero') }}</span>
                 </router-link>
             </div>
 
@@ -185,10 +194,11 @@
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <span class="text-slate-400 truncate">
-                                Player: <strong class="text-slate-200 font-medium">{{ sheet.user?.name }}</strong>
+                                {{ t('campaign.playerLabel') }}
+                                <strong class="text-slate-200 font-medium">{{ sheet.user?.name }}</strong>
                             </span>
-                            <span class="font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
-                                LVL {{ sheet.level }}
+                            <span class="font-mono font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
+                                {{ t('dashboard.levelBadge', { level: sheet.level }) }}
                             </span>
                         </div>
 
@@ -198,10 +208,10 @@
                             </h3>
                             <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                 <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-                                    {{ sheet.race || 'Unknown Race' }}
+                                    {{ localizeRace(sheet.race) }}
                                 </span>
                                 <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
-                                    {{ sheet.class || 'Adventurer' }}
+                                    {{ localizeClass(sheet.class) }}
                                 </span>
                             </div>
                         </div>
@@ -212,9 +222,9 @@
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
                                         <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
-                                        <span>HP</span>
+                                        <span>{{ t('campaign.hpShort') }}</span>
                                     </span>
-                                    <span class="font-mono font-bold text-slate-200">
+                                    <span dir="ltr" class="font-mono font-bold tabular-nums inline-block text-slate-200">
                                         {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
                                     </span>
                                 </div>
@@ -226,8 +236,10 @@
                             </div>
 
                             <div class="shrink-0 w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col items-center justify-center text-sky-300">
-                                <span class="text-[9px] font-bold uppercase tracking-wider opacity-80">AC</span>
-                                <span class="font-mono text-base font-extrabold leading-none mt-0.5">
+                                <span class="text-[9px] font-bold uppercase tracking-wider opacity-80">
+                                    {{ t('campaign.acShort') }}
+                                </span>
+                                <span dir="ltr" class="font-mono text-base font-extrabold tabular-nums leading-none mt-0.5">
                                     {{ sheet.data?.ac ?? 10 }}
                                 </span>
                             </div>
@@ -235,11 +247,11 @@
                     </div>
 
                     <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                        <span class="text-slate-500 font-mono">
-                            SPD {{ sheet.data?.speed ?? 30 }} ft
+                        <span class="text-slate-500 font-mono tabular-nums">
+                            {{ t('campaign.speedShort', { speed: sheet.data?.speed ?? 30 }) }}
                         </span>
                         <span class="inline-flex items-center gap-1 font-semibold text-amber-400 group-hover:text-amber-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition">
-                            <span>View Sheet</span>
+                            <span>{{ t('campaign.viewSheet') }}</span>
                             <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
                         </span>
                     </div>
@@ -255,9 +267,11 @@ import { useRoute } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
+import { useI18n } from '../composables/useI18n';
 
 const route = useRoute();
 const toast = inject('toast', null);
+const { t, localizeRace, localizeClass, translateApiMessage } = useI18n();
 
 const loading = ref(true);
 const error = ref('');
@@ -265,6 +279,13 @@ const campaign = ref(null);
 const isDm = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
+
+const formatTableMembers = (count) => {
+    const safeCount = Number(count) || 1;
+    return safeCount === 1
+        ? t('campaign.tableMembersSingular', { count: safeCount })
+        : t('campaign.tableMembersPlural', { count: safeCount });
+};
 
 const fetchCampaign = async () => {
     loading.value = true;
@@ -274,7 +295,7 @@ const fetchCampaign = async () => {
         campaign.value = data.campaign;
         isDm.value = data.is_dm;
     } catch (err) {
-        error.value = err.response?.data?.message || 'Failed to load campaign details.';
+        error.value = translateApiMessage(err.response?.data?.message, 'campaign.loadError');
     } finally {
         loading.value = false;
     }
@@ -284,10 +305,10 @@ const copyInviteCode = async () => {
     try {
         await navigator.clipboard.writeText(campaign.value.invite_code);
         codeCopied.value = true;
-        toast?.success(`Invite code ${campaign.value.invite_code} copied.`);
+        toast?.success(t('campaign.codeCopied', { code: campaign.value.invite_code }));
         setTimeout(() => (codeCopied.value = false), 2000);
     } catch (_) {
-        toast?.error('Unable to copy code automatically.');
+        toast?.error(t('campaign.copyCodeError'));
     }
 };
 
@@ -296,10 +317,10 @@ const copyInviteLink = async () => {
     try {
         await navigator.clipboard.writeText(link);
         copied.value = true;
-        toast?.success('Direct invite link copied to clipboard.');
+        toast?.success(t('campaign.linkCopied'));
         setTimeout(() => (copied.value = false), 2000);
     } catch (_) {
-        toast?.error('Unable to copy link automatically.');
+        toast?.error(t('campaign.copyLinkError'));
     }
 };
 

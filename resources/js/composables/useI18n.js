@@ -1,0 +1,178 @@
+import { ref, computed, watch } from 'vue';
+import en from '../i18n/en';
+import fa from '../i18n/fa';
+
+const STORAGE_KEY = 'dnd_lang';
+
+const messages = { en, fa };
+
+export const STANDARD_RACES = [
+    'Human',
+    'Elf',
+    'Dwarf',
+    'Halfling',
+    'Dragonborn',
+    'Gnome',
+    'Half-Elf',
+    'Half-Orc',
+    'Tiefling',
+    'Warforged',
+];
+
+export const STANDARD_CLASSES = [
+    'Barbarian',
+    'Bard',
+    'Cleric',
+    'Druid',
+    'Fighter',
+    'Monk',
+    'Paladin',
+    'Ranger',
+    'Rogue',
+    'Sorcerer',
+    'Warlock',
+    'Wizard',
+    'Artificer',
+];
+
+const readInitialLang = () => {
+    try {
+        return localStorage.getItem(STORAGE_KEY) === 'fa' ? 'fa' : 'en';
+    } catch (_) {
+        return 'en';
+    }
+};
+
+const lang = ref(readInitialLang());
+
+const resolveKey = (dict, path) => {
+    return path.split('.').reduce((acc, part) => (acc && acc[part] !== undefined ? acc[part] : undefined), dict);
+};
+
+const formatString = (template, params = {}) => {
+    if (typeof template !== 'string') return template;
+    return template.replace(/\{(\w+)\}/g, (_, k) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
+};
+
+const translate = (path, params = {}) => {
+    const active = resolveKey(messages[lang.value], path);
+    const fallback = active !== undefined ? active : resolveKey(messages.en, path);
+    if (fallback === undefined) return path;
+    return formatString(fallback, params);
+};
+
+const applyDocumentLocale = (nextLang) => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = nextLang;
+    document.documentElement.dir = nextLang === 'fa' ? 'rtl' : 'ltr';
+    document.title = translate('app.pageTitle');
+};
+
+applyDocumentLocale(lang.value);
+
+watch(lang, (nextLang) => {
+    try {
+        localStorage.setItem(STORAGE_KEY, nextLang);
+    } catch (_) {
+        // Ignore storage errors in restricted environments
+    }
+    applyDocumentLocale(nextLang);
+});
+
+const findCanonicalMatch = (list, rawValue) => {
+    if (!rawValue || typeof rawValue !== 'string') return null;
+    const normalized = rawValue.trim().toLowerCase();
+    return list.find((item) => item.toLowerCase() === normalized) || null;
+};
+
+const KNOWN_API_MESSAGE_MAP = {
+    'ایمیل یا رمز عبور اشتباه است.': 'apiErrors.invalidCredentials',
+    'Invalid invite code.': 'apiErrors.invalidInviteCode',
+    'You are dm of this campaign': 'apiErrors.alreadyDm',
+    'you are not a member of this campaign.': 'apiErrors.notMember',
+    'You are not part of this campaign.': 'apiErrors.notPartOfCampaign',
+    'This action is unauthorized.': 'apiErrors.unauthorized',
+};
+
+export function useI18n() {
+    const isRtl = computed(() => lang.value === 'fa');
+    const dir = computed(() => (lang.value === 'fa' ? 'rtl' : 'ltr'));
+
+    const setLang = (nextLang) => {
+        if (nextLang === 'en' || nextLang === 'fa') {
+            lang.value = nextLang;
+        }
+    };
+
+    const toggleLang = () => {
+        lang.value = lang.value === 'en' ? 'fa' : 'en';
+    };
+
+    const t = (path, params = {}) => translate(path, params);
+
+    const abilityLabel = (key) => translate(`abilities.${key}`);
+
+    const abilityDisplay = (key) => {
+        const short = String(key || '').toUpperCase();
+        const localized = abilityLabel(key);
+        return lang.value === 'fa' ? `${localized} (${short})` : localized;
+    };
+
+    const skillLabel = (key) => translate(`skills.${key}`);
+
+    const localizeRace = (value) => {
+        if (!value) return translate('dashboard.unknownRace');
+        const canonical = findCanonicalMatch(STANDARD_RACES, value);
+        return canonical ? translate(`races.${canonical}`) : value;
+    };
+
+    const localizeClass = (value) => {
+        if (!value) return translate('dashboard.adventurerClass');
+        const canonical = findCanonicalMatch(STANDARD_CLASSES, value);
+        return canonical ? translate(`classes.${canonical}`) : value;
+    };
+
+    const canonicalRace = (value) => findCanonicalMatch(STANDARD_RACES, value);
+    const canonicalClass = (value) => findCanonicalMatch(STANDARD_CLASSES, value);
+
+    const raceOptions = computed(() =>
+        STANDARD_RACES.map((value) => ({
+            value,
+            label: translate(`races.${value}`),
+        }))
+    );
+
+    const classOptions = computed(() =>
+        STANDARD_CLASSES.map((value) => ({
+            value,
+            label: translate(`classes.${value}`),
+        }))
+    );
+
+    const translateApiMessage = (serverMsg, fallbackKey) => {
+        if (serverMsg && KNOWN_API_MESSAGE_MAP[serverMsg]) {
+            return translate(KNOWN_API_MESSAGE_MAP[serverMsg]);
+        }
+        return serverMsg || (fallbackKey ? translate(fallbackKey) : '');
+    };
+
+    return {
+        lang,
+        isRtl,
+        dir,
+        setLang,
+        toggleLang,
+        t,
+        abilityLabel,
+        abilityDisplay,
+        skillLabel,
+        localizeRace,
+        localizeClass,
+        canonicalRace,
+        canonicalClass,
+        raceOptions,
+        classOptions,
+        translateApiMessage,
+        applyDocumentLocale,
+    };
+}

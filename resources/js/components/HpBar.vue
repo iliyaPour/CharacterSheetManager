@@ -1,12 +1,13 @@
 <template>
     <div class="space-y-1.5">
         <div v-if="showLabel" class="flex items-center justify-between text-xs">
-            <span class="font-medium text-slate-400">Vitality</span>
+            <span class="font-medium text-slate-400">{{ t('hp.vitality') }}</span>
             <span
-                class="font-mono font-semibold"
+                dir="ltr"
+                class="font-mono font-semibold tabular-nums inline-block"
                 :class="isDown ? 'text-rose-400' : isCritical ? 'text-rose-300' : 'text-slate-200'"
             >
-                {{ safeCurrent }} / {{ safeMax }} HP ({{ percentage }}%)
+                {{ safeCurrent }} / {{ safeMax }} {{ t('hp.hpUnit') }} ({{ percentage }}%)
             </span>
         </div>
 
@@ -31,6 +32,9 @@
 
 <script setup>
 import { computed } from 'vue';
+import { useI18n } from '../composables/useI18n';
+
+const { t } = useI18n();
 
 const props = defineProps({
     current: {

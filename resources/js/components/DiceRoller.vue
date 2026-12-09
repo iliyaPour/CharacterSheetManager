@@ -11,25 +11,27 @@
         >
             <div
                 v-if="open"
-                class="fantasy-card w-80 sm:w-88 rounded-2xl border border-amber-500/30 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden"
+                class="fantasy-card w-[min(calc(100vw-2rem),23.5rem)] rounded-2xl border border-amber-500/30 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden"
             >
                 <!-- Header -->
-                <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/60">
-                    <div class="flex items-center gap-2">
-                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between gap-2 bg-slate-900/60">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                             <AppIcon name="d20" icon-class="w-4 h-4" />
                         </span>
-                        <span class="font-display text-sm font-bold text-amber-300">Dice Tray</span>
+                        <span class="font-display text-sm font-bold text-amber-300 truncate">
+                            {{ t('dice.trayTitle') }}
+                        </span>
                     </div>
 
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 shrink-0">
                         <div class="inline-flex rounded-lg bg-slate-950/90 border border-slate-800 p-0.5 text-[11px] font-semibold">
                             <button
                                 v-for="mode in modes"
                                 :key="mode.key"
                                 type="button"
                                 @click="$emit('update:rollMode', mode.key)"
-                                class="px-2 py-0.5 rounded-md transition cursor-pointer"
+                                class="px-2 py-0.5 rounded-md transition cursor-pointer whitespace-nowrap"
                                 :class="
                                     rollMode === mode.key
                                         ? mode.key === 'adv'
@@ -48,7 +50,7 @@
                             type="button"
                             @click="$emit('update:open', false)"
                             class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                            title="Minimize Dice Tray"
+                            :title="t('dice.minimizeTitle')"
                         >
                             <AppIcon name="x" icon-class="w-3.5 h-3.5" />
                         </button>
@@ -65,30 +67,30 @@
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 truncate">
-                                {{ lastRoll.label }}
+                                {{ rollTitle(lastRoll) }}
                             </span>
                             <span
                                 v-if="lastRoll.isCrit"
                                 class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shrink-0"
                             >
-                                Natural 20!
+                                {{ t('dice.natural20') }}
                             </span>
                             <span
                                 v-else-if="lastRoll.isFumble"
                                 class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0"
                             >
-                                Natural 1!
+                                {{ t('dice.natural1') }}
                             </span>
                             <span
                                 v-else-if="lastRoll.mode !== 'normal' && lastRoll.sides === 20"
                                 class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
                             >
-                                {{ lastRoll.mode === 'adv' ? 'Advantage' : 'Disadvantage' }}
+                                {{ lastRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
                             </span>
                         </div>
 
                         <div class="mt-2 flex items-baseline justify-between gap-3">
-                            <div class="font-mono text-xs text-slate-300 leading-relaxed">
+                            <div dir="ltr" class="font-mono text-xs text-slate-300 leading-relaxed tabular-nums inline-block">
                                 <span v-if="lastRoll.rolls.length > 1">
                                     2d{{ lastRoll.sides }} [
                                     <span
@@ -111,7 +113,8 @@
                             </div>
 
                             <div
-                                class="font-mono text-3xl font-extrabold tracking-tight shrink-0"
+                                dir="ltr"
+                                class="font-mono text-3xl font-extrabold tracking-tight tabular-nums inline-block shrink-0"
                                 :class="
                                     lastRoll.isCrit
                                         ? 'text-amber-300'
@@ -127,21 +130,24 @@
 
                     <div
                         v-else
-                        class="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-3.5 text-center text-xs text-slate-400"
+                        class="rounded-xl border border-dashed border-slate-800 bg-slate-950/60 p-3.5 text-center text-xs text-slate-400 leading-relaxed"
                     >
-                        Click any <span class="text-amber-300 font-medium">Ability Modifier</span>,
-                        <span class="text-amber-300 font-medium">Initiative</span>, or
-                        <span class="text-amber-300 font-medium">Skill</span> to roll 1d20 + modifier.
+                        {{ t('dice.emptyHintPrefix') }}
+                        <span class="text-amber-300 font-medium">{{ t('dice.emptyHintAbility') }}</span>{{ t('dice.emptyHintComma') }}
+                        <span class="text-amber-300 font-medium">{{ t('dice.emptyHintInit') }}</span>
+                        {{ t('dice.emptyHintOr') }}
+                        <span class="text-amber-300 font-medium">{{ t('dice.emptyHintSkill') }}</span>
+                        {{ t('dice.emptyHintSuffix') }}
                     </div>
 
                     <!-- Quick Polyhedral Buttons -->
-                    <div class="grid grid-cols-7 gap-1.5">
+                    <div dir="ltr" class="grid grid-cols-7 gap-1.5">
                         <button
                             v-for="sides in quickDice"
                             :key="sides"
                             type="button"
                             @click="$emit('rollDie', sides)"
-                            class="py-1.5 rounded-lg bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/50 text-xs font-mono font-bold text-slate-300 hover:text-amber-300 transition cursor-pointer"
+                            class="py-1.5 rounded-lg bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/50 text-xs font-mono font-bold tabular-nums text-slate-300 hover:text-amber-300 transition cursor-pointer"
                         >
                             d{{ sides }}
                         </button>
@@ -150,13 +156,13 @@
                     <!-- Compact History -->
                     <div v-if="history.length > 1" class="pt-2 border-t border-slate-800/70 space-y-1.5">
                         <div class="flex items-center justify-between text-[11px] text-slate-500">
-                            <span class="uppercase tracking-wider font-semibold">Recent Rolls</span>
+                            <span class="uppercase tracking-wider font-semibold">{{ t('dice.recentRolls') }}</span>
                             <button
                                 type="button"
                                 @click="$emit('clearHistory')"
                                 class="hover:text-slate-300 transition cursor-pointer"
                             >
-                                Clear
+                                {{ t('dice.clearHistory') }}
                             </button>
                         </div>
 
@@ -166,9 +172,10 @@
                                 :key="entry.id"
                                 class="flex items-center justify-between text-xs py-1 px-2 rounded-lg bg-slate-950/60 border border-slate-800/50"
                             >
-                                <span class="text-slate-400 truncate me-2">{{ entry.label }}</span>
+                                <span class="text-slate-400 truncate me-2">{{ rollTitle(entry) }}</span>
                                 <span
-                                    class="font-mono font-bold shrink-0"
+                                    dir="ltr"
+                                    class="font-mono font-bold tabular-nums inline-block shrink-0"
                                     :class="
                                         entry.isCrit
                                             ? 'text-amber-400'
@@ -194,11 +201,12 @@
         >
             <AppIcon name="d20" icon-class="w-5 h-5 text-amber-400" />
             <span class="font-display text-xs font-bold tracking-wider uppercase">
-                {{ open ? 'Hide Tray' : 'D20 Roller' }}
+                {{ open ? t('dice.hideTrayBtn') : t('dice.rollerBtn') }}
             </span>
             <span
                 v-if="!open && lastRoll"
-                class="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold"
+                dir="ltr"
+                class="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums inline-block"
                 :class="
                     lastRoll.isCrit
                         ? 'bg-amber-400 text-slate-950'
@@ -216,6 +224,9 @@
 <script setup>
 import { computed } from 'vue';
 import AppIcon from './AppIcon.vue';
+import { useI18n } from '../composables/useI18n';
+
+const { t, abilityLabel, skillLabel } = useI18n();
 
 const props = defineProps({
     open: {
@@ -239,11 +250,29 @@ const props = defineProps({
 defineEmits(['update:open', 'update:rollMode', 'rollDie', 'clearHistory']);
 
 const quickDice = [4, 6, 8, 10, 12, 20, 100];
-const modes = [
-    { key: 'normal', label: '1d' },
-    { key: 'adv', label: 'Adv' },
-    { key: 'dis', label: 'Dis' },
-];
+
+const modes = computed(() => [
+    { key: 'normal', label: t('dice.modeNormal') },
+    { key: 'adv', label: t('dice.modeAdv') },
+    { key: 'dis', label: t('dice.modeDis') },
+]);
+
+const rollTitle = (entry) => {
+    if (!entry) return '';
+    if (entry.kind === 'ability') {
+        return t('dice.checkTitle', { label: abilityLabel(entry.key) });
+    }
+    if (entry.kind === 'skill') {
+        return t('dice.checkTitle', { label: skillLabel(entry.key) });
+    }
+    if (entry.kind === 'initiative') {
+        return t('dice.initiativeTitle');
+    }
+    if (entry.kind === 'die') {
+        return t('dice.quickDieTitle', { sides: entry.sides });
+    }
+    return entry.label || '';
+};
 
 const rollCardClass = computed(() => {
     if (!props.lastRoll) return 'bg-slate-950 border-slate-800';

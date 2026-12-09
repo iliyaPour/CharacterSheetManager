@@ -35,7 +35,7 @@
                     type="button"
                     @click="$emit('dismiss', item.id)"
                     class="shrink-0 p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                    aria-label="Dismiss notification"
+                    :aria-label="t('common.dismiss')"
                 >
                     <AppIcon name="x" icon-class="w-3.5 h-3.5" />
                 </button>
@@ -46,6 +46,9 @@
 
 <script setup>
 import AppIcon from './AppIcon.vue';
+import { useI18n } from '../composables/useI18n';
+
+const { t } = useI18n();
 
 defineProps({
     toasts: {

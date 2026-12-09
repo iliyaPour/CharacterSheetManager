@@ -5,10 +5,12 @@
                 <AppIcon name="d20" icon-class="w-7 h-7 animate-spin" />
             </div>
             <div class="space-y-1.5">
-                <h1 class="font-display text-xl font-bold text-white">Attuning to Campaign</h1>
+                <h1 class="font-display text-xl font-bold text-white">{{ t('join.attuningTitle') }}</h1>
                 <p class="text-sm text-slate-400">
-                    Joining party via invite code
-                    <span class="font-mono font-bold text-amber-300 ms-1">{{ route.params.code }}</span>
+                    {{ t('join.joiningViaCode') }}
+                    <span dir="ltr" class="font-mono font-bold tabular-nums text-amber-300 ms-1 inline-block">
+                        {{ route.params.code }}
+                    </span>
                 </p>
             </div>
         </div>
@@ -18,7 +20,7 @@
                 <AppIcon name="alert" icon-class="w-7 h-7" />
             </div>
             <div class="space-y-1.5">
-                <h1 class="font-display text-xl font-bold text-white">Portal Unresponsive</h1>
+                <h1 class="font-display text-xl font-bold text-white">{{ t('join.portalErrorTitle') }}</h1>
                 <p class="text-sm text-rose-300">{{ error }}</p>
             </div>
             <router-link
@@ -26,7 +28,7 @@
                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-white transition"
             >
                 <AppIcon name="arrow-left" icon-class="w-4 h-4" />
-                <span>Back to Dashboard</span>
+                <span>{{ t('common.backToDashboard') }}</span>
             </router-link>
         </div>
     </div>
@@ -37,10 +39,12 @@ import { ref, onMounted, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
+import { useI18n } from '../composables/useI18n';
 
 const route = useRoute();
 const router = useRouter();
 const toast = inject('toast', null);
+const { t, translateApiMessage } = useI18n();
 
 const loading = ref(true);
 const error = ref('');
@@ -50,10 +54,10 @@ onMounted(async () => {
         const { data } = await api.post('/campaigns/join', {
             invite_code: route.params.code,
         });
-        toast?.success(data.message || 'Joined campaign!');
+        toast?.success(t('join.joinedToast'));
         router.replace({ name: 'campaign', params: { id: data.campaign.id } });
     } catch (err) {
-        error.value = err.response?.data?.message || 'Invalid or expired invite link.';
+        error.value = translateApiMessage(err.response?.data?.message, 'join.invalidInvite');
         loading.value = false;
     }
 });
