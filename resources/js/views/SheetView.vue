@@ -606,7 +606,53 @@
             <!-- Tab Content -->
             <div class="p-5 sm:p-6">
                 <!-- Tab 1: Combat & Skills -->
-                <div v-show="activeTab === 'skills'" class="space-y-5">
+                <div v-show="activeTab === 'skills'" class="space-y-6">
+                    <!-- Mirrored Equipped Weapons Quick-Combat Strip -->
+                    <div class="rounded-2xl bg-slate-950/55 border border-slate-800/80 p-4 space-y-3 text-start">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-display text-sm sm:text-base font-bold text-amber-300 flex items-center gap-2">
+                                    <AppIcon name="sword" icon-class="w-4 h-4 text-rose-400" />
+                                    <span>{{ t('equipment.equippedWeaponsTitle') }}</span>
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">
+                                    {{ t('equipment.quickAttackHint') }}
+                                </p>
+                            </div>
+
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                @click="itemPickerOpen = true"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-xs font-bold transition cursor-pointer"
+                            >
+                                <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                <span>{{ t('equipment.addBtn') }}</span>
+                            </button>
+                        </div>
+
+                        <div
+                            v-if="equippedWeapons.length === 0"
+                            class="text-xs text-slate-500 py-2"
+                        >
+                            {{ t('equipment.equippedWeaponsEmpty') }}
+                        </div>
+
+                        <div v-else class="space-y-2.5">
+                            <EquipmentItemCard
+                                v-for="item in equippedWeapons"
+                                :key="'combat-skill-' + item.uid"
+                                :item="item"
+                                :stats="form.data.stats"
+                                :prof-bonus="profBonus"
+                                :can-edit="canEdit"
+                                compact
+                                @roll-attack="rollWeaponAttack"
+                                @roll-damage="rollWeaponDamage"
+                            />
+                        </div>
+                    </div>
+
                     <!-- Filter & Passive Senses Toolbar -->
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2">
@@ -710,61 +756,161 @@
                 </div>
 
                 <!-- Tab 2: Attacks & Spells -->
-                <div v-show="activeTab === 'combat'" class="grid lg:grid-cols-2 gap-6 text-start">
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
-                                <AppIcon name="sword" icon-class="w-4 h-4 text-rose-400" />
-                                <span>{{ t('sheet.weaponsAttacksTitle') }}</span>
-                            </h3>
-                            <span class="text-[11px] text-slate-500">{{ t('sheet.weaponsAttacksHint') }}</span>
+                <div v-show="activeTab === 'combat'" class="space-y-6 text-start">
+                    <!-- Equipped Weapons & Smart Attacks -->
+                    <div class="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-4 sm:p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-display text-base font-bold text-amber-300 flex items-center gap-2">
+                                    <AppIcon name="sword" icon-class="w-4 h-4 text-rose-400" />
+                                    <span>{{ t('equipment.equippedWeaponsTitle') }}</span>
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">
+                                    {{ t('equipment.quickAttackHint') }}
+                                </p>
+                            </div>
+
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                @click="itemPickerOpen = true"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-xs font-bold transition cursor-pointer"
+                            >
+                                <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                <span>{{ t('equipment.addBtn') }}</span>
+                            </button>
                         </div>
-                        <textarea
-                            v-model="form.data.attacks"
-                            :disabled="!canEdit"
-                            dir="auto"
-                            rows="10"
-                            :placeholder="t('sheet.weaponsAttacksPlaceholder')"
-                            class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed font-mono"
-                        ></textarea>
+
+                        <div
+                            v-if="equippedWeapons.length === 0"
+                            class="rounded-xl border border-dashed border-slate-800 p-5 text-center text-xs text-slate-400"
+                        >
+                            {{ t('equipment.equippedWeaponsEmpty') }}
+                        </div>
+
+                        <div v-else class="space-y-2.5">
+                            <EquipmentItemCard
+                                v-for="item in equippedWeapons"
+                                :key="'attacks-tab-' + item.uid"
+                                :item="item"
+                                :stats="form.data.stats"
+                                :prof-bonus="profBonus"
+                                :can-edit="canEdit"
+                                compact
+                                @roll-attack="rollWeaponAttack"
+                                @roll-damage="rollWeaponDamage"
+                            />
+                        </div>
                     </div>
 
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
-                                <AppIcon name="sparkles" icon-class="w-4 h-4 text-amber-400" />
-                                <span>{{ t('sheet.spellsMagicTitle') }}</span>
-                            </h3>
-                            <span class="text-[11px] text-slate-500">{{ t('sheet.spellsMagicHint') }}</span>
+                    <div class="grid lg:grid-cols-2 gap-6">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
+                                    <AppIcon name="sword" icon-class="w-4 h-4 text-rose-400" />
+                                    <span>{{ t('equipment.legacyAttacksTitle') }}</span>
+                                </h3>
+                                <span class="text-[11px] text-slate-500">{{ t('sheet.weaponsAttacksHint') }}</span>
+                            </div>
+                            <textarea
+                                v-model="form.data.attacks"
+                                :disabled="!canEdit"
+                                dir="auto"
+                                rows="8"
+                                :placeholder="t('sheet.weaponsAttacksPlaceholder')"
+                                class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed font-mono"
+                            ></textarea>
                         </div>
-                        <textarea
-                            v-model="form.data.spells"
-                            :disabled="!canEdit"
-                            dir="auto"
-                            rows="10"
-                            :placeholder="t('sheet.spellsMagicPlaceholder')"
-                            class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed font-mono"
-                        ></textarea>
+
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
+                                    <AppIcon name="sparkles" icon-class="w-4 h-4 text-amber-400" />
+                                    <span>{{ t('sheet.spellsMagicTitle') }}</span>
+                                </h3>
+                                <span class="text-[11px] text-slate-500">{{ t('sheet.spellsMagicHint') }}</span>
+                            </div>
+                            <textarea
+                                v-model="form.data.spells"
+                                :disabled="!canEdit"
+                                dir="auto"
+                                rows="8"
+                                :placeholder="t('sheet.spellsMagicPlaceholder')"
+                                class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed font-mono"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Tab 3: Inventory & Gear -->
-                <div v-show="activeTab === 'inventory'" class="space-y-2.5 text-start">
-                    <div class="flex items-center justify-between gap-2">
-                        <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
-                            <AppIcon name="backpack" icon-class="w-4 h-4 text-emerald-400" />
-                            <span>{{ t('sheet.inventoryTitle') }}</span>
-                        </h3>
-                        <span class="text-[11px] text-slate-500">{{ t('sheet.inventoryHint') }}</span>
+                <div v-show="activeTab === 'inventory'" class="space-y-6 text-start">
+                    <!-- Structured Equipment & Smart Gear -->
+                    <div class="space-y-3.5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-display text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                                    <AppIcon name="backpack" icon-class="w-4 h-4 text-emerald-400" />
+                                    <span>{{ t('equipment.smartGearTitle') }}</span>
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-0.5">
+                                    {{ t('equipment.smartGearSubtitle') }}
+                                </p>
+                            </div>
+
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                @click="itemPickerOpen = true"
+                                class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer shrink-0"
+                            >
+                                <AppIcon name="plus" icon-class="w-4 h-4" />
+                                <span>{{ t('equipment.addBtn') }}</span>
+                            </button>
+                        </div>
+
+                        <div
+                            v-if="!form.data.equipment_items || form.data.equipment_items.length === 0"
+                            class="rounded-2xl border border-dashed border-slate-800 bg-slate-950/50 p-7 text-center text-sm text-slate-400"
+                        >
+                            {{ t('equipment.emptyGear') }}
+                        </div>
+
+                        <div v-else class="space-y-3">
+                            <EquipmentItemCard
+                                v-for="item in form.data.equipment_items"
+                                :key="item.uid"
+                                :item="item"
+                                :stats="form.data.stats"
+                                :prof-bonus="profBonus"
+                                :can-edit="canEdit"
+                                @roll-attack="rollWeaponAttack"
+                                @roll-damage="rollWeaponDamage"
+                                @adjust-qty="adjustEquipmentQty"
+                                @toggle-equipped="toggleEquipmentEquipped"
+                                @toggle-proficient="toggleEquipmentProficient"
+                                @remove="removeEquipmentItem"
+                            />
+                        </div>
                     </div>
-                    <textarea
-                        v-model="form.data.inventory"
-                        :disabled="!canEdit"
-                        dir="auto"
-                        rows="11"
-                        :placeholder="t('sheet.inventoryPlaceholder')"
-                        class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed"
-                    ></textarea>
+
+                    <!-- Legacy Free-Text Inventory Notes -->
+                    <div class="space-y-2.5 pt-2 border-t border-slate-800/80">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
+                                <AppIcon name="scroll" icon-class="w-4 h-4 text-slate-400" />
+                                <span>{{ t('equipment.legacyInventoryTitle') }}</span>
+                            </h3>
+                            <span class="text-[11px] text-slate-500">{{ t('sheet.inventoryHint') }}</span>
+                        </div>
+                        <textarea
+                            v-model="form.data.inventory"
+                            :disabled="!canEdit"
+                            dir="auto"
+                            rows="6"
+                            :placeholder="t('sheet.inventoryPlaceholder')"
+                            class="fantasy-input w-full p-4 rounded-2xl text-sm leading-relaxed"
+                        ></textarea>
+                    </div>
                 </div>
 
                 <!-- Tab 4: Features & Notes -->
@@ -797,6 +943,14 @@
             @roll-die="rollQuickDie"
             @clear-history="clearDiceHistory"
         />
+
+        <!-- Item Picker Modal -->
+        <ItemPickerModal
+            :open="itemPickerOpen"
+            :campaign-id="form.campaign_id"
+            @close="itemPickerOpen = false"
+            @add="addEquipmentItem"
+        />
     </form>
 </template>
 
@@ -807,7 +961,10 @@ import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import DiceRoller from '../components/DiceRoller.vue';
+import EquipmentItemCard from '../components/EquipmentItemCard.vue';
+import ItemPickerModal from '../components/ItemPickerModal.vue';
 import { useI18n } from '../composables/useI18n';
+import { calculateWeaponStats } from '../utils/combatCalc';
 
 const route = useRoute();
 const router = useRouter();
@@ -819,6 +976,7 @@ const {
     skillLabel,
     localizeRace,
     localizeClass,
+    localizeItemName,
     canonicalRace,
     canonicalClass,
     raceOptions,
@@ -840,6 +998,7 @@ const activeTab = ref('skills');
 const skillSearch = ref('');
 const proficientOnly = ref(false);
 const hpDelta = ref(5);
+const itemPickerOpen = ref(false);
 
 const customRaceMode = ref(false);
 const customClassMode = ref(false);
@@ -887,6 +1046,7 @@ const defaultData = () => ({
     speed: 30,
     hp: { current: 10, max: 10 },
     skills: {},
+    equipment_items: [],
     attacks: '',
     inventory: '',
     spells: '',
@@ -980,10 +1140,17 @@ const proficientCount = computed(() => {
 
 const workspaceTabs = computed(() => [
     { key: 'skills', label: t('sheet.tabSkills'), icon: 'd20', badge: `${proficientCount.value}/18` },
-    { key: 'combat', label: t('sheet.tabCombat'), icon: 'sword', badge: '' },
-    { key: 'inventory', label: t('sheet.tabInventory'), icon: 'backpack', badge: '' },
+    { key: 'combat', label: t('sheet.tabCombat'), icon: 'sword', badge: equippedWeapons.value.length ? String(equippedWeapons.value.length) : '' },
+    { key: 'inventory', label: t('sheet.tabInventory'), icon: 'backpack', badge: form.data.equipment_items?.length ? String(form.data.equipment_items.length) : '' },
     { key: 'notes', label: t('sheet.tabNotes'), icon: 'scroll', badge: '' },
 ]);
+
+const equippedWeapons = computed(() => {
+    const items = Array.isArray(form.data.equipment_items) ? form.data.equipment_items : [];
+    return items.filter(
+        (item) => item.equipped && (item.type === 'weapon' || (item.attack_stat && item.attack_stat !== 'none'))
+    );
+});
 
 const filteredSkills = computed(() => {
     const query = skillSearch.value.toLowerCase();
@@ -1108,6 +1275,95 @@ const clearDiceHistory = () => {
     rollHistory.value = lastRoll.value ? [lastRoll.value] : [];
 };
 
+const rollWeaponAttack = (item) => {
+    const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
+    if (calc.attackBonus === null) return;
+    recordRoll({ kind: 'weapon_attack', item }, 20, calc.attackBonus);
+};
+
+const rollWeaponDamage = (item) => {
+    const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
+    if (!calc.parsedDice) return;
+
+    const rolls = Array.from({ length: calc.parsedDice.count }, () =>
+        randomDie(calc.parsedDice.sides)
+    );
+    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
+    const modifier = calc.totalFlatBonus;
+    const total = diceSum + modifier;
+
+    const entry = {
+        id: nextRollId++,
+        kind: 'weapon_damage',
+        item,
+        damageType: item.damage_type || '',
+        sides: calc.parsedDice.sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: diceSum,
+        modifier,
+        total,
+        isCrit: false,
+        isFumble: false,
+    };
+
+    lastRoll.value = entry;
+    rollHistory.value = [entry, ...rollHistory.value].slice(0, 10);
+    diceOpen.value = true;
+};
+
+const addEquipmentItem = (catalogItem) => {
+    if (!Array.isArray(form.data.equipment_items)) {
+        form.data.equipment_items = [];
+    }
+
+    const uid = `eq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    form.data.equipment_items.push({
+        uid,
+        source: catalogItem.source || 'custom',
+        source_id: catalogItem.source_id ?? null,
+        name: catalogItem.name,
+        name_fa: catalogItem.name_fa || null,
+        type: catalogItem.type || 'weapon',
+        damage_dice: catalogItem.damage_dice || null,
+        damage_type: catalogItem.damage_type || null,
+        attack_stat: catalogItem.attack_stat || 'none',
+        magic_bonus: Number(catalogItem.magic_bonus) || 0,
+        ac_bonus: Number(catalogItem.ac_bonus) || 0,
+        properties: Array.isArray(catalogItem.properties) ? [...catalogItem.properties] : [],
+        description: catalogItem.description || null,
+        description_fa: catalogItem.description_fa || null,
+        quantity: 1,
+        equipped: catalogItem.type === 'weapon' || catalogItem.type === 'armor',
+        proficient: true,
+    });
+
+    toast?.success(t('equipment.addedToast', { name: localizeItemName(catalogItem) }));
+};
+
+const adjustEquipmentQty = ({ uid, delta }) => {
+    const target = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!target) return;
+    target.quantity = Math.max(1, (Number(target.quantity) || 1) + delta);
+};
+
+const toggleEquipmentEquipped = (uid) => {
+    const target = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!target) return;
+    target.equipped = !target.equipped;
+};
+
+const toggleEquipmentProficient = (uid) => {
+    const target = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!target) return;
+    target.proficient = target.proficient === false;
+};
+
+const removeEquipmentItem = (uid) => {
+    form.data.equipment_items = form.data.equipment_items.filter((i) => i.uid !== uid);
+};
+
 const loadCampaignOptions = async () => {
     const { data } = await api.get('/campaigns');
     availableCampaigns.value = [
@@ -1147,6 +1403,12 @@ const init = async () => {
                 stats: { ...defaults.stats, ...(incoming.stats || {}) },
                 hp: { ...defaults.hp, ...(incoming.hp || {}) },
                 skills: { ...(incoming.skills || {}) },
+                equipment_items: Array.isArray(incoming.equipment_items)
+                    ? incoming.equipment_items.map((item, idx) => ({
+                          ...item,
+                          uid: item.uid || `eq-loaded-${idx}-${Date.now()}`,
+                      }))
+                    : [],
             };
 
             customRaceMode.value = Boolean(form.race && !canonicalRace(form.race));

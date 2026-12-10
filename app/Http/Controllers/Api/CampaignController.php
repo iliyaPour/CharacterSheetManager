@@ -73,6 +73,7 @@ class CampaignController extends Controller
             'dm:id,name',
             'players:id,name',
             'characterSheets.user:id,name',
+            'items' => fn ($query) => $query->latest(),
         ]);
 
         return response()->json([

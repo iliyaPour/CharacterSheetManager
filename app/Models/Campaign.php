@@ -36,4 +36,9 @@ class Campaign extends Model
     {
         return $this->hasMany(CharacterSheet::class);
     }
+
+    public function items()
+    {
+        return $this->hasMany(CampaignItem::class);
+    }
 }

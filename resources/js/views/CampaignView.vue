@@ -258,6 +258,158 @@
                 </router-link>
             </div>
         </section>
+
+        <!-- Campaign Homebrew Armory -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-start">
+                    <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+                        <AppIcon name="flame" icon-class="w-5 h-5 text-amber-400" />
+                        <span>{{ t('armory.title') }}</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        {{ isDm ? t('armory.subtitleDm') : t('armory.subtitlePlayer') }}
+                    </p>
+                </div>
+
+                <button
+                    v-if="isDm"
+                    type="button"
+                    @click="openCreateItem"
+                    class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition shrink-0 cursor-pointer"
+                >
+                    <AppIcon name="plus" icon-class="w-4 h-4" />
+                    <span>{{ t('armory.createBtn') }}</span>
+                </button>
+            </div>
+
+            <div
+                v-if="!campaign.items || campaign.items.length === 0"
+                class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
+            >
+                <p class="text-slate-400 text-sm">
+                    {{ isDm ? t('armory.emptyDm') : t('armory.emptyPlayer') }}
+                </p>
+                <button
+                    v-if="isDm"
+                    type="button"
+                    @click="openCreateItem"
+                    class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition cursor-pointer"
+                >
+                    <AppIcon name="plus" icon-class="w-4 h-4" />
+                    <span>{{ t('armory.createBtn') }}</span>
+                </button>
+            </div>
+
+            <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div
+                    v-for="item in campaign.items"
+                    :key="item.id"
+                    class="fantasy-card rounded-2xl p-5 border-amber-500/20 hover:border-amber-400/50 transition flex flex-col justify-between gap-4 text-start"
+                >
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-slate-300">
+                                {{ localizeItemType(item.type) }}
+                            </span>
+
+                            <div class="flex items-center gap-1.5">
+                                <span
+                                    v-if="item.magic_bonus"
+                                    dir="ltr"
+                                    class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 inline-block tabular-nums"
+                                >
+                                    {{ t('armory.magicTag', { bonus: item.magic_bonus > 0 ? item.magic_bonus : item.magic_bonus }) }}
+                                </span>
+                                <span
+                                    v-if="item.ac_bonus"
+                                    dir="ltr"
+                                    class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 inline-block tabular-nums"
+                                >
+                                    {{ t('armory.acTag', { ac: item.ac_bonus }) }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-display text-lg font-bold text-amber-200 leading-snug">
+                                {{ localizeItemName(item) }}
+                            </h3>
+                            <p
+                                v-if="item.name_fa && localizeItemName(item) !== item.name"
+                                dir="ltr"
+                                class="text-[11px] font-mono text-slate-500 mt-0.5 inline-block"
+                            >
+                                {{ item.name }}
+                            </p>
+                        </div>
+
+                        <!-- Mechanical Badges -->
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                v-if="item.damage_dice"
+                                class="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-300 font-medium"
+                            >
+                                <span dir="ltr" class="font-mono font-bold tabular-nums inline-block">
+                                    {{ item.damage_dice }}
+                                </span>
+                                <span v-if="item.damage_type">{{ localizeDamageType(item.damage_type) }}</span>
+                            </span>
+
+                            <span
+                                v-if="item.attack_stat && item.attack_stat !== 'none'"
+                                class="text-[11px] px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-amber-300 font-medium"
+                            >
+                                {{ localizeAttackStat(item.attack_stat) }}
+                            </span>
+
+                            <span
+                                v-for="prop in item.properties || []"
+                                :key="prop"
+                                class="text-[10px] px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-400"
+                            >
+                                {{ localizeProperty(prop) }}
+                            </span>
+                        </div>
+
+                        <p v-if="localizeItemDesc(item)" class="text-xs text-slate-400 leading-relaxed line-clamp-3">
+                            {{ localizeItemDesc(item) }}
+                        </p>
+                    </div>
+
+                    <div
+                        v-if="isDm"
+                        class="pt-3 border-t border-slate-800/80 flex items-center justify-end gap-2"
+                    >
+                        <button
+                            type="button"
+                            @click="openEditItem(item)"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 px-2.5 py-1.5 rounded-lg hover:bg-amber-500/10 transition cursor-pointer"
+                        >
+                            <AppIcon name="edit" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('armory.editBtn') }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="deleteItem(item)"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 transition cursor-pointer"
+                        >
+                            <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('common.delete') }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DM Homebrew Item Modal -->
+        <CampaignItemModal
+            :open="itemModalOpen"
+            :campaign-id="campaign.id"
+            :item="editingItem"
+            @close="itemModalOpen = false"
+            @saved="onItemSaved"
+        />
     </div>
 </template>
 
@@ -267,11 +419,24 @@ import { useRoute } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
+import CampaignItemModal from '../components/CampaignItemModal.vue';
 import { useI18n } from '../composables/useI18n';
 
 const route = useRoute();
 const toast = inject('toast', null);
-const { t, localizeRace, localizeClass, translateApiMessage } = useI18n();
+const askConfirm = inject('confirm', null);
+const {
+    t,
+    localizeRace,
+    localizeClass,
+    localizeItemName,
+    localizeItemDesc,
+    localizeItemType,
+    localizeAttackStat,
+    localizeDamageType,
+    localizeProperty,
+    translateApiMessage,
+} = useI18n();
 
 const loading = ref(true);
 const error = ref('');
@@ -279,6 +444,9 @@ const campaign = ref(null);
 const isDm = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
+
+const itemModalOpen = ref(false);
+const editingItem = ref(null);
 
 const formatTableMembers = (count) => {
     const safeCount = Number(count) || 1;
@@ -293,11 +461,62 @@ const fetchCampaign = async () => {
     try {
         const { data } = await api.get(`/campaigns/${route.params.id}`);
         campaign.value = data.campaign;
+        if (!Array.isArray(campaign.value.items)) {
+            campaign.value.items = [];
+        }
         isDm.value = data.is_dm;
     } catch (err) {
         error.value = translateApiMessage(err.response?.data?.message, 'campaign.loadError');
     } finally {
         loading.value = false;
+    }
+};
+
+const openCreateItem = () => {
+    editingItem.value = null;
+    itemModalOpen.value = true;
+};
+
+const openEditItem = (item) => {
+    editingItem.value = item;
+    itemModalOpen.value = true;
+};
+
+const onItemSaved = ({ item, isEdit }) => {
+    itemModalOpen.value = false;
+    if (!campaign.value) return;
+
+    if (isEdit) {
+        campaign.value.items = campaign.value.items.map((existing) =>
+            existing.id === item.id ? item : existing
+        );
+        toast?.success(t('armory.updatedToast', { name: localizeItemName(item) }));
+    } else {
+        campaign.value.items = [item, ...(campaign.value.items || [])];
+        toast?.success(t('armory.createdToast', { name: localizeItemName(item) }));
+    }
+};
+
+const deleteItem = async (item) => {
+    const displayName = localizeItemName(item);
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('armory.deleteConfirmTitle'),
+              message: t('armory.deleteConfirmMsg', { name: displayName }),
+              confirmLabel: t('armory.deleteConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    try {
+        await api.delete(`/campaigns/${campaign.value.id}/items/${item.id}`);
+        campaign.value.items = campaign.value.items.filter((i) => i.id !== item.id);
+        toast?.success(t('armory.deletedToast', { name: displayName }));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'armory.deleteError'));
     }
 };
 

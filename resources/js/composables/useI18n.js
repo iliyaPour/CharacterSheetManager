@@ -92,6 +92,9 @@ const KNOWN_API_MESSAGE_MAP = {
     'you are not a member of this campaign.': 'apiErrors.notMember',
     'You are not part of this campaign.': 'apiErrors.notPartOfCampaign',
     'This action is unauthorized.': 'apiErrors.unauthorized',
+    'Only the DM can create campaign items.': 'apiErrors.dmOnlyCreateItem',
+    'Only the DM can update campaign items.': 'apiErrors.dmOnlyUpdateItem',
+    'Only the DM can delete campaign items.': 'apiErrors.dmOnlyDeleteItem',
 };
 
 export function useI18n() {
@@ -156,6 +159,50 @@ export function useI18n() {
         return serverMsg || (fallbackKey ? translate(fallbackKey) : '');
     };
 
+    const localizeItemName = (item) => {
+        if (!item) return '';
+        if (lang.value === 'fa' && item.name_fa && item.name_fa.trim()) {
+            return item.name_fa;
+        }
+        return item.name || '';
+    };
+
+    const localizeItemDesc = (item) => {
+        if (!item) return '';
+        if (lang.value === 'fa' && item.description_fa && item.description_fa.trim()) {
+            return item.description_fa;
+        }
+        return item.description || '';
+    };
+
+    const localizeDamageType = (type) => {
+        if (!type) return '';
+        const key = `damageTypes.${type}`;
+        const resolved = translate(key);
+        return resolved === key ? type : resolved;
+    };
+
+    const localizeItemType = (type) => {
+        if (!type) return '';
+        const key = `itemTypes.${type}`;
+        const resolved = translate(key);
+        return resolved === key ? type : resolved;
+    };
+
+    const localizeAttackStat = (stat) => {
+        if (!stat) return '';
+        const key = `attackStats.${stat}`;
+        const resolved = translate(key);
+        return resolved === key ? stat : resolved;
+    };
+
+    const localizeProperty = (prop) => {
+        if (!prop) return '';
+        const key = `itemProperties.${prop}`;
+        const resolved = translate(key);
+        return resolved === key ? prop : resolved;
+    };
+
     return {
         lang,
         isRtl,
@@ -173,6 +220,12 @@ export function useI18n() {
         raceOptions,
         classOptions,
         translateApiMessage,
+        localizeItemName,
+        localizeItemDesc,
+        localizeDamageType,
+        localizeItemType,
+        localizeAttackStat,
+        localizeProperty,
         applyDocumentLocale,
     };
 }

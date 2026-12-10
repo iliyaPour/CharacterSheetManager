@@ -82,7 +82,7 @@
                                 {{ t('dice.natural1') }}
                             </span>
                             <span
-                                v-else-if="lastRoll.mode !== 'normal' && lastRoll.sides === 20"
+                                v-else-if="lastRoll.kind !== 'weapon_damage' && lastRoll.mode !== 'normal' && lastRoll.sides === 20"
                                 class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
                             >
                                 {{ lastRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
@@ -91,7 +91,12 @@
 
                         <div class="mt-2 flex items-baseline justify-between gap-3">
                             <div dir="ltr" class="font-mono text-xs text-slate-300 leading-relaxed tabular-nums inline-block">
-                                <span v-if="lastRoll.rolls.length > 1">
+                                <span v-if="lastRoll.kind === 'weapon_damage'">
+                                    {{ lastRoll.rolls.length }}d{{ lastRoll.sides }} [
+                                    <span class="text-white font-bold">{{ lastRoll.rolls.join(', ') }}</span>
+                                    ]
+                                </span>
+                                <span v-else-if="lastRoll.rolls.length > 1">
                                     2d{{ lastRoll.sides }} [
                                     <span
                                         v-for="(die, idx) in lastRoll.rolls"
@@ -120,7 +125,9 @@
                                         ? 'text-amber-300'
                                         : lastRoll.isFumble
                                           ? 'text-rose-400'
-                                          : 'text-white'
+                                          : lastRoll.kind === 'weapon_damage'
+                                            ? 'text-rose-300'
+                                            : 'text-white'
                                 "
                             >
                                 {{ lastRoll.total }}
@@ -226,7 +233,7 @@ import { computed } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 
-const { t, abilityLabel, skillLabel } = useI18n();
+const { t, abilityLabel, skillLabel, localizeItemName, localizeDamageType } = useI18n();
 
 const props = defineProps({
     open: {
@@ -268,6 +275,13 @@ const rollTitle = (entry) => {
     if (entry.kind === 'initiative') {
         return t('dice.initiativeTitle');
     }
+    if (entry.kind === 'weapon_attack') {
+        return `${localizeItemName(entry.item)} — ${t('dice.attackSuffix')}`;
+    }
+    if (entry.kind === 'weapon_damage') {
+        const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
+        return `${localizeItemName(entry.item)} — ${t('dice.damageSuffix')}${dmgLabel}`;
+    }
     if (entry.kind === 'die') {
         return t('dice.quickDieTitle', { sides: entry.sides });
     }
@@ -281,6 +295,9 @@ const rollCardClass = computed(() => {
     }
     if (props.lastRoll.isFumble) {
         return 'bg-gradient-to-br from-rose-500/20 via-slate-900 to-slate-950 border-rose-500/70 shadow-[0_0_24px_-6px_rgba(244,63,94,0.45)]';
+    }
+    if (props.lastRoll.kind === 'weapon_damage') {
+        return 'bg-gradient-to-br from-rose-500/10 via-slate-900 to-slate-950 border-rose-500/40';
     }
     return 'bg-slate-950/90 border-slate-800';
 });

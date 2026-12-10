@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CampaignController;
+use App\Http\Controllers\Api\CampaignItemController;
 use App\Http\Controllers\Api\CharacterSheetController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/join', [CampaignController::class, 'join']);
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
+
+    Route::get('/campaigns/{campaign}/items', [CampaignItemController::class, 'index']);
+    Route::post('/campaigns/{campaign}/items', [CampaignItemController::class, 'store']);
+    Route::put('/campaigns/{campaign}/items/{item}', [CampaignItemController::class, 'update']);
+    Route::delete('/campaigns/{campaign}/items/{item}', [CampaignItemController::class, 'destroy']);
 
     Route::apiResource('sheets', CharacterSheetController::class);
 });
