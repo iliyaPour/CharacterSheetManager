@@ -1,5 +1,12 @@
 <template>
     <div class="fixed bottom-4 end-4 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]">
+        <!-- Lazy-Loaded 3D WebGL Polyhedral Dice Overlay -->
+        <Dice3DOverlay
+            v-if="use3DDice && hasTriggered3D"
+            :roll-event="active3DEvent"
+            @landed="handleDiceLanded"
+        />
+
         <!-- Expanded Dice Tray -->
         <Transition
             enter-active-class="transition duration-200 ease-out"
@@ -59,50 +66,75 @@
 
                 <!-- Latest Roll Showcase -->
                 <div class="p-4 space-y-3">
+                    <!-- Rolling State (Synced with 3D Dice Flight) -->
                     <div
-                        v-if="lastRoll"
-                        :key="lastRoll.id"
+                        v-if="lastRoll && isRolling3D"
+                        class="rounded-xl p-4 border border-amber-500/35 bg-slate-950/90 flex items-center justify-between gap-3"
+                    >
+                        <div class="flex items-center gap-2.5 min-w-0 text-start">
+                            <AppIcon name="d20" icon-class="w-5 h-5 text-amber-400 animate-spin shrink-0" />
+                            <div class="min-w-0">
+                                <p class="text-xs font-semibold text-amber-200 truncate">
+                                    {{ rollTitle(lastRoll) }}
+                                </p>
+                                <p class="text-[11px] text-slate-400">
+                                    {{ t('dice.rolling3d') }}
+                                </p>
+                            </div>
+                        </div>
+                        <span
+                            dir="ltr"
+                            class="font-mono text-sm font-bold text-amber-400/70 tabular-nums shrink-0 inline-block"
+                        >
+                            d{{ lastRoll.sides }}
+                        </span>
+                    </div>
+
+                    <!-- Landed Roll Result -->
+                    <div
+                        v-else-if="displayedRoll"
+                        :key="displayedRoll.id"
                         class="animate-dice-pop rounded-xl p-3.5 border text-start transition"
                         :class="rollCardClass"
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 truncate">
-                                {{ rollTitle(lastRoll) }}
+                                {{ rollTitle(displayedRoll) }}
                             </span>
                             <span
-                                v-if="lastRoll.isCrit"
+                                v-if="displayedRoll.isCrit"
                                 class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shrink-0"
                             >
                                 {{ t('dice.natural20') }}
                             </span>
                             <span
-                                v-else-if="lastRoll.isFumble"
+                                v-else-if="displayedRoll.isFumble"
                                 class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0"
                             >
                                 {{ t('dice.natural1') }}
                             </span>
                             <span
-                                v-else-if="lastRoll.kind !== 'weapon_damage' && lastRoll.mode !== 'normal' && lastRoll.sides === 20"
+                                v-else-if="displayedRoll.kind !== 'weapon_damage' && displayedRoll.mode !== 'normal' && displayedRoll.sides === 20"
                                 class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
                             >
-                                {{ lastRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
+                                {{ displayedRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
                             </span>
                         </div>
 
                         <div class="mt-2 flex items-baseline justify-between gap-3">
                             <div dir="ltr" class="font-mono text-xs text-slate-300 leading-relaxed tabular-nums inline-block">
-                                <span v-if="lastRoll.kind === 'weapon_damage'">
-                                    {{ lastRoll.rolls.length }}d{{ lastRoll.sides }} [
-                                    <span class="text-white font-bold">{{ lastRoll.rolls.join(', ') }}</span>
+                                <span v-if="displayedRoll.kind === 'weapon_damage'">
+                                    {{ displayedRoll.rolls.length }}d{{ displayedRoll.sides }} [
+                                    <span class="text-white font-bold">{{ displayedRoll.rolls.join(', ') }}</span>
                                     ]
                                 </span>
-                                <span v-else-if="lastRoll.rolls.length > 1">
-                                    2d{{ lastRoll.sides }} [
+                                <span v-else-if="displayedRoll.rolls.length > 1">
+                                    2d{{ displayedRoll.sides }} [
                                     <span
-                                        v-for="(die, idx) in lastRoll.rolls"
+                                        v-for="(die, idx) in displayedRoll.rolls"
                                         :key="idx"
                                         :class="
-                                            idx === lastRoll.chosenIndex
+                                            idx === displayedRoll.chosenIndex
                                                 ? 'text-white font-bold underline decoration-amber-400'
                                                 : 'text-slate-500 line-through'
                                         "
@@ -110,10 +142,10 @@
                                     ]
                                 </span>
                                 <span v-else>
-                                    1d{{ lastRoll.sides }} (<strong class="text-white">{{ lastRoll.natural }}</strong>)
+                                    1d{{ displayedRoll.sides }} (<strong class="text-white">{{ displayedRoll.natural }}</strong>)
                                 </span>
-                                <span v-if="lastRoll.modifier !== 0" class="text-amber-300 font-semibold">
-                                    {{ lastRoll.modifier >= 0 ? ` + ${lastRoll.modifier}` : ` - ${Math.abs(lastRoll.modifier)}` }}
+                                <span v-if="displayedRoll.modifier !== 0" class="text-amber-300 font-semibold">
+                                    {{ displayedRoll.modifier >= 0 ? ` + ${displayedRoll.modifier}` : ` - ${Math.abs(displayedRoll.modifier)}` }}
                                 </span>
                             </div>
 
@@ -121,16 +153,16 @@
                                 dir="ltr"
                                 class="font-mono text-3xl font-extrabold tracking-tight tabular-nums inline-block shrink-0"
                                 :class="
-                                    lastRoll.isCrit
+                                    displayedRoll.isCrit
                                         ? 'text-amber-300'
-                                        : lastRoll.isFumble
+                                        : displayedRoll.isFumble
                                           ? 'text-rose-400'
-                                          : lastRoll.kind === 'weapon_damage'
+                                          : displayedRoll.kind === 'weapon_damage'
                                             ? 'text-rose-300'
                                             : 'text-white'
                                 "
                             >
-                                {{ lastRoll.total }}
+                                {{ displayedRoll.total }}
                             </div>
                         </div>
                     </div>
@@ -157,6 +189,28 @@
                             class="py-1.5 rounded-lg bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/50 text-xs font-mono font-bold tabular-nums text-slate-300 hover:text-amber-300 transition cursor-pointer"
                         >
                             d{{ sides }}
+                        </button>
+                    </div>
+
+                    <!-- 3D Dice Animation Toggle -->
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="text-[11px] text-slate-400 font-medium">
+                            {{ t('dice.dice3dLabel') }}
+                        </span>
+                        <button
+                            type="button"
+                            @click="toggle3DDice"
+                            :aria-pressed="use3DDice"
+                            :title="t('dice.toggle3dTitle')"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
+                            :class="
+                                use3DDice
+                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                            "
+                        >
+                            <AppIcon :name="use3DDice ? 'd20' : 'zap'" icon-class="w-3.5 h-3.5" />
+                            <span>{{ use3DDice ? t('dice.dice3dOn') : t('dice.dice3dOff') }}</span>
                         </button>
                     </div>
 
@@ -211,27 +265,40 @@
                 {{ open ? t('dice.hideTrayBtn') : t('dice.rollerBtn') }}
             </span>
             <span
-                v-if="!open && lastRoll"
+                v-if="!open && displayedRoll && !isRolling3D"
                 dir="ltr"
                 class="px-2 py-0.5 rounded-full font-mono text-xs font-extrabold tabular-nums inline-block"
                 :class="
-                    lastRoll.isCrit
+                    displayedRoll.isCrit
                         ? 'bg-amber-400 text-slate-950'
-                        : lastRoll.isFumble
+                        : displayedRoll.isFumble
                           ? 'bg-rose-500 text-white'
                           : 'bg-slate-800 text-white'
                 "
             >
-                {{ lastRoll.total }}
+                {{ displayedRoll.total }}
             </span>
         </button>
     </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, watch, defineAsyncComponent, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
+
+const Dice3DOverlay = defineAsyncComponent(() => import('./Dice3DOverlay.vue'));
+
+const STORAGE_3D_KEY = 'dnd_dice_3d';
+
+const readInitial3D = () => {
+    try {
+        const stored = localStorage.getItem(STORAGE_3D_KEY);
+        return stored === null ? true : stored !== 'false';
+    } catch (_) {
+        return true;
+    }
+};
 
 const { t, abilityLabel, skillLabel, localizeItemName, localizeDamageType } = useI18n();
 
@@ -255,6 +322,98 @@ const props = defineProps({
 });
 
 defineEmits(['update:open', 'update:rollMode', 'rollDie', 'clearHistory']);
+
+const use3DDice = ref(readInitial3D());
+const hasTriggered3D = ref(false);
+const active3DEvent = ref(null);
+const isRolling3D = ref(false);
+const revealedRollId = ref(null);
+let landingFallbackTimer = null;
+
+const clearFallbackTimer = () => {
+    if (landingFallbackTimer) {
+        clearTimeout(landingFallbackTimer);
+        landingFallbackTimer = null;
+    }
+};
+
+const toAdvantageMode = (mode) => {
+    if (mode === 'adv') return 'advantage';
+    if (mode === 'dis') return 'disadvantage';
+    return 'normal';
+};
+
+const handleDiceLanded = (rollId) => {
+    clearFallbackTimer();
+    if (!props.lastRoll || props.lastRoll.id === rollId) {
+        isRolling3D.value = false;
+        revealedRollId.value = rollId;
+    }
+};
+
+const toggle3DDice = () => {
+    use3DDice.value = !use3DDice.value;
+    try {
+        localStorage.setItem(STORAGE_3D_KEY, String(use3DDice.value));
+    } catch (_) {
+        // Ignore storage restrictions
+    }
+    if (!use3DDice.value) {
+        clearFallbackTimer();
+        isRolling3D.value = false;
+        if (props.lastRoll) {
+            revealedRollId.value = props.lastRoll.id;
+        }
+    }
+};
+
+watch(
+    () => props.lastRoll?.id,
+    (newId) => {
+        const roll = props.lastRoll;
+        if (!roll || !newId) {
+            isRolling3D.value = false;
+            revealedRollId.value = null;
+            return;
+        }
+
+        if (!use3DDice.value) {
+            clearFallbackTimer();
+            isRolling3D.value = false;
+            revealedRollId.value = roll.id;
+            return;
+        }
+
+        clearFallbackTimer();
+        hasTriggered3D.value = true;
+        isRolling3D.value = true;
+        active3DEvent.value = {
+            id: roll.id,
+            sides: roll.sides,
+            rolls: [...(roll.rolls || [roll.natural])],
+            chosenIndex: roll.chosenIndex ?? 0,
+            kind: roll.kind,
+            advantageMode: toAdvantageMode(roll.mode),
+            isCrit: !!roll.isCrit,
+            isFumble: !!roll.isFumble,
+        };
+
+        // Safety fallback in case async chunk takes longer or WebGL is disabled
+        landingFallbackTimer = setTimeout(() => {
+            handleDiceLanded(roll.id);
+        }, 2500);
+    }
+);
+
+onBeforeUnmount(clearFallbackTimer);
+
+const displayedRoll = computed(() => {
+    if (!props.lastRoll) return null;
+    if (isRolling3D.value && revealedRollId.value !== props.lastRoll.id) {
+        return null;
+    }
+    return props.lastRoll;
+});
 
 const quickDice = [4, 6, 8, 10, 12, 20, 100];
 
@@ -289,14 +448,14 @@ const rollTitle = (entry) => {
 };
 
 const rollCardClass = computed(() => {
-    if (!props.lastRoll) return 'bg-slate-950 border-slate-800';
-    if (props.lastRoll.isCrit) {
+    if (!displayedRoll.value) return 'bg-slate-950 border-slate-800';
+    if (displayedRoll.value.isCrit) {
         return 'bg-gradient-to-br from-amber-500/20 via-slate-900 to-emerald-500/10 border-amber-400/70 shadow-[0_0_24px_-6px_rgba(245,158,11,0.45)]';
     }
-    if (props.lastRoll.isFumble) {
+    if (displayedRoll.value.isFumble) {
         return 'bg-gradient-to-br from-rose-500/20 via-slate-900 to-slate-950 border-rose-500/70 shadow-[0_0_24px_-6px_rgba(244,63,94,0.45)]';
     }
-    if (props.lastRoll.kind === 'weapon_damage') {
+    if (displayedRoll.value.kind === 'weapon_damage') {
         return 'bg-gradient-to-br from-rose-500/10 via-slate-900 to-slate-950 border-rose-500/40';
     }
     return 'bg-slate-950/90 border-slate-800';

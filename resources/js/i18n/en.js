@@ -199,6 +199,12 @@ export default {
         quickDieTitle: 'd{sides} Roll',
         attackSuffix: 'Attack',
         damageSuffix: 'Damage',
+        dice3dLabel: '3D Dice Animation',
+        dice3dOn: '3D Dice: ON',
+        dice3dOff: 'Fast Mode',
+        toggle3dTitle: 'Toggle 3D Dice Animation',
+        rolling3d: 'Rolling 3D dice...',
+        clickToDismiss: 'Click to dismiss',
     },
 
     sheet: {

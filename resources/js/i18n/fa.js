@@ -199,6 +199,12 @@ export default {
         quickDieTitle: 'تاس d{sides}',
         attackSuffix: 'حمله',
         damageSuffix: 'آسیب',
+        dice3dLabel: 'انیمیشن تاس سه‌بعدی',
+        dice3dOn: 'تاس سه‌بعدی: روشن',
+        dice3dOff: 'حالت سریع',
+        toggle3dTitle: 'تغییر وضعیت نمایش تاس سه‌بعدی',
+        rolling3d: 'در حال پرتاب تاس سه‌بعدی...',
+        clickToDismiss: 'برای بستن کلیک کنید',
     },
 
     sheet: {
