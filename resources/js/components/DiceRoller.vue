@@ -1,5 +1,5 @@
 <template>
-    <div class="fixed bottom-4 end-4 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-2rem)]">
+    <div class="fixed bottom-3 end-3 sm:bottom-4 sm:end-4 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-1.5rem)]">
         <!-- Lazy-Loaded 3D WebGL Polyhedral Dice Overlay -->
         <Dice3DOverlay
             v-if="use3DDice && hasTriggered3D"
@@ -18,27 +18,38 @@
         >
             <div
                 v-if="open"
-                class="fantasy-card w-[min(calc(100vw-2rem),23.5rem)] rounded-2xl border border-amber-500/30 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden"
+                class="fantasy-card w-[min(calc(100vw-1.5rem),24rem)] max-h-[calc(100dvh-5.5rem)] flex flex-col rounded-2xl border border-amber-500/30 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden"
             >
                 <!-- Header -->
-                <div class="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between gap-2 bg-slate-900/60">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                            <AppIcon name="d20" icon-class="w-4 h-4" />
-                        </span>
-                        <span class="font-display text-sm font-bold text-amber-300 truncate">
-                            {{ t('dice.trayTitle') }}
-                        </span>
+                <div class="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-900/60 shrink-0">
+                    <div class="flex items-center justify-between gap-2 min-w-0 sm:flex-1">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                                <AppIcon name="d20" icon-class="w-4 h-4" />
+                            </span>
+                            <span class="font-display text-sm font-bold text-amber-300 truncate">
+                                {{ t('dice.trayTitle') }}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="$emit('update:open', false)"
+                            class="sm:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
+                            :title="t('dice.minimizeTitle')"
+                        >
+                            <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                        </button>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <div class="inline-flex rounded-lg bg-slate-950/90 border border-slate-800 p-0.5 text-[11px] font-semibold">
+                    <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto shrink-0">
+                        <div class="grid grid-cols-3 sm:inline-flex w-full sm:w-auto rounded-lg bg-slate-950/90 border border-slate-800 p-0.5 text-[11px] font-semibold">
                             <button
                                 v-for="mode in modes"
                                 :key="mode.key"
                                 type="button"
                                 @click="$emit('update:rollMode', mode.key)"
-                                class="px-2 py-0.5 rounded-md transition cursor-pointer whitespace-nowrap"
+                                class="px-2 py-1 sm:py-0.5 rounded-md transition cursor-pointer truncate text-center"
                                 :class="
                                     rollMode === mode.key
                                         ? mode.key === 'adv'
@@ -56,7 +67,7 @@
                         <button
                             type="button"
                             @click="$emit('update:open', false)"
-                            class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                            class="hidden sm:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
                             :title="t('dice.minimizeTitle')"
                         >
                             <AppIcon name="x" icon-class="w-3.5 h-3.5" />
@@ -65,7 +76,7 @@
                 </div>
 
                 <!-- Latest Roll Showcase -->
-                <div class="p-4 space-y-3">
+                <div class="p-3.5 sm:p-4 space-y-3 overflow-y-auto">
                     <!-- Rolling State (Synced with 3D Dice Flight) -->
                     <div
                         v-if="lastRoll && isRolling3D"
@@ -180,13 +191,13 @@
                     </div>
 
                     <!-- Quick Polyhedral Buttons -->
-                    <div dir="ltr" class="grid grid-cols-7 gap-1.5">
+                    <div dir="ltr" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
                         <button
                             v-for="sides in quickDice"
                             :key="sides"
                             type="button"
                             @click="$emit('rollDie', sides)"
-                            class="py-1.5 rounded-lg bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/50 text-xs font-mono font-bold tabular-nums text-slate-300 hover:text-amber-300 transition cursor-pointer"
+                            class="py-2 sm:py-1.5 rounded-lg bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/50 text-xs font-mono font-bold tabular-nums text-slate-300 hover:text-amber-300 transition cursor-pointer"
                         >
                             d{{ sides }}
                         </button>
@@ -258,7 +269,7 @@
         <button
             type="button"
             @click="$emit('update:open', !open)"
-            class="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 border border-amber-500/40 hover:border-amber-400 text-amber-300 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.85)] backdrop-blur-xl transition cursor-pointer"
+            class="flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 border border-amber-500/40 hover:border-amber-400 text-amber-300 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.85)] backdrop-blur-xl transition cursor-pointer"
         >
             <AppIcon name="d20" icon-class="w-5 h-5 text-amber-400" />
             <span class="font-display text-xs font-bold tracking-wider uppercase">

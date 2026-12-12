@@ -531,7 +531,10 @@ const handleResize = () => {
     if (!renderer || !camera) return;
     const width = window.innerWidth || 800;
     const height = window.innerHeight || 600;
-    camera.aspect = width / height;
+    const aspect = width / height;
+    camera.aspect = aspect;
+    // Pull camera back dynamically on narrow portrait viewports so multi-die rolls stay in frame
+    camera.position.z = aspect < 1 ? Math.min(25, Math.max(14, (14 / Math.max(aspect, 0.45)) * 0.72)) : 14;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);
 };
@@ -571,11 +574,11 @@ const launchRollAnimation = (event) => {
     const descriptors = buildDiceDescriptors(event);
     const count = descriptors.length;
     const compactWidth = window.innerWidth < 640;
-    const spacing = count > 3 ? (compactWidth ? 1.8 : 2.35) : (compactWidth ? 2.15 : 2.9);
+    const cols = count > 3 ? (compactWidth ? 2 : 3) : count;
+    const spacing = count > 3 ? (compactWidth ? 1.9 : 2.35) : (compactWidth ? 2.15 : 2.9);
 
     activeDice = descriptors.map((desc, idx) => {
         const { mesh, targetQuat } = buildDieMesh(desc);
-        const cols = count > 3 ? 3 : count;
         const row = Math.floor(idx / cols);
         const col = idx % cols;
         const rowCount = Math.ceil(count / cols);

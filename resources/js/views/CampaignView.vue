@@ -2,14 +2,14 @@
     <div v-if="loading" class="space-y-6">
         <div class="fantasy-card rounded-2xl p-8 h-44 animate-pulse"></div>
         <div class="fantasy-card rounded-2xl p-4 h-16 animate-pulse"></div>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <div v-for="n in 3" :key="n" class="fantasy-card rounded-2xl p-5 h-44 animate-pulse"></div>
         </div>
     </div>
 
     <div
         v-else-if="error"
-        class="fantasy-card max-w-lg mx-auto mt-10 rounded-2xl p-8 border-rose-500/35 text-center space-y-4"
+        class="fantasy-card max-w-lg mx-auto mt-6 sm:mt-10 rounded-2xl p-6 sm:p-8 border-rose-500/35 text-center space-y-4"
     >
         <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center mx-auto">
             <AppIcon name="alert" icon-class="w-6 h-6" />
@@ -27,7 +27,7 @@
         </router-link>
     </div>
 
-    <div v-else-if="campaign" class="space-y-8">
+    <div v-else-if="campaign" class="space-y-6 sm:space-y-8">
         <!-- Back Navigation -->
         <div class="flex items-center justify-between">
             <router-link
@@ -41,7 +41,7 @@
 
         <!-- Campaign Hero Banner -->
         <section
-            class="fantasy-card rounded-3xl p-6 sm:p-8 relative overflow-hidden"
+            class="fantasy-card rounded-3xl p-4 sm:p-6 lg:p-8 relative overflow-hidden"
             :class="isDm ? 'border-amber-500/35' : 'border-emerald-500/30'"
         >
             <div
@@ -50,8 +50,8 @@
                 aria-hidden="true"
             ></div>
 
-            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div class="space-y-3 text-start max-w-2xl">
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
+                <div class="space-y-3 text-start max-w-2xl min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <span
                             class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border"
@@ -76,7 +76,7 @@
                         </span>
                     </div>
 
-                    <h1 class="font-display text-2xl sm:text-4xl font-bold text-white leading-tight">
+                    <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight break-words">
                         {{ campaign.name }}
                     </h1>
                     <p class="text-sm text-slate-300 leading-relaxed">
@@ -85,8 +85,8 @@
                 </div>
 
                 <!-- Sleek Invite Box -->
-                <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 min-w-[270px] sm:min-w-[290px] shadow-inner">
-                    <div class="flex items-center justify-between gap-3">
+                <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 w-full lg:w-auto lg:min-w-[290px] max-w-full shadow-inner shrink-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2.5">
                         <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">
                             {{ t('campaign.inviteCodeLabel') }}
                         </span>
@@ -94,7 +94,7 @@
                             type="button"
                             dir="ltr"
                             @click="copyInviteCode"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-base tracking-[0.2em] transition cursor-pointer"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-sm sm:text-base tracking-[0.2em] transition cursor-pointer"
                             :title="t('campaign.copyCodeTitle')"
                         >
                             <span>{{ campaign.invite_code }}</span>
@@ -112,7 +112,7 @@
                                 : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-100'
                         "
                     >
-                        <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4" />
+                        <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4 shrink-0" />
                         <span>
                             {{ copied ? t('campaign.inviteLinkCopied') : t('campaign.copyInviteLink') }}
                         </span>
@@ -184,12 +184,12 @@
                 </router-link>
             </div>
 
-            <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <router-link
                     v-for="sheet in campaign.character_sheets"
                     :key="sheet.id"
                     :to="{ name: 'sheet-detail', params: { id: sheet.id } }"
-                    class="fantasy-card group rounded-2xl p-5 hover:border-amber-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start"
+                    class="fantasy-card group rounded-2xl p-4 sm:p-5 hover:border-amber-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start min-w-0"
                 >
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2 text-xs">
@@ -301,11 +301,11 @@
                 </button>
             </div>
 
-            <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div
                     v-for="item in campaign.items"
                     :key="item.id"
-                    class="fantasy-card rounded-2xl p-5 border-amber-500/20 hover:border-amber-400/50 transition flex flex-col justify-between gap-4 text-start"
+                    class="fantasy-card rounded-2xl p-4 sm:p-5 border-amber-500/20 hover:border-amber-400/50 transition flex flex-col justify-between gap-4 text-start min-w-0"
                 >
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -379,7 +379,7 @@
 
                     <div
                         v-if="isDm"
-                        class="pt-3 border-t border-slate-800/80 flex items-center justify-end gap-2"
+                        class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-end gap-2"
                     >
                         <button
                             type="button"

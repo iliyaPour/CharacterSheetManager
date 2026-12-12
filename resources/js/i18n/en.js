@@ -1,8 +1,8 @@
 export default {
     app: {
-        name: 'Grimoire & Folio',
+        name: 'Roll Forge',
         tagline: '5e Campaign Companion',
-        pageTitle: 'Grimoire & Folio — D&D 5e Character & Campaign Manager',
+        pageTitle: 'Roll Forge — D&D 5e Character & Campaign Manager',
         dashboard: 'Dashboard',
         newSheet: 'New Sheet',
         logout: 'Logout',
@@ -10,6 +10,8 @@ export default {
         signedOutTitle: 'Signed Out',
         signedOutMessage: 'You have left the tavern.',
         langSwitchAria: 'Switch language',
+        openMenu: 'Open navigation menu',
+        closeMenu: 'Close navigation menu',
     },
 
     common: {
@@ -29,8 +31,8 @@ export default {
 
     auth: {
         badge: 'D&D 5e Companion',
-        heroTitlePrefix: 'Grimoire',
-        heroTitleSuffix: 'Folio',
+        heroTitlePrefix: 'Roll',
+        heroTitleSuffix: 'Forge',
         heroSubtitle:
             'Forge heroes, rally your party behind campaign invite codes, and track combat vitals at the table.',
         featureSheets: 'Full 5e ability scores, 18 skills & combat vitals',
@@ -54,7 +56,7 @@ export default {
         hidePassword: 'Hide password',
         passwordsMismatch: 'Passwords do not match.',
         passwordsMismatchAlert: 'Please ensure both password fields match.',
-        submitting: 'Opening Grimoire...',
+        submitting: 'Lighting the Forge...',
         submitRegister: 'Create Adventurer Account',
         submitLogin: 'Enter the Tavern',
         accountCreatedTitle: 'Account Created',
@@ -480,6 +482,8 @@ export default {
         sourceHomebrew: 'Homebrew',
         sourceCustom: 'Custom',
         removeTitle: 'Remove item',
+        decreaseQtyAria: 'Decrease quantity',
+        increaseQtyAria: 'Increase quantity',
         pickerTitle: 'Add Weapon, Armor or Gear',
         tabSrd: 'Standard D&D (SRD)',
         tabHomebrew: 'Campaign Homebrew',

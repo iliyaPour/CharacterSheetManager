@@ -10,21 +10,21 @@
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+                class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm"
                 @click.self="$emit('close')"
             >
                 <div
-                    class="fantasy-card w-full max-w-2xl my-auto rounded-3xl border border-amber-500/35 overflow-hidden"
+                    class="fantasy-card w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-500/35 overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                 >
                     <!-- Header -->
-                    <div class="px-6 py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-900/60">
-                        <div class="flex items-center gap-2.5 text-start">
+                    <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-900/60 shrink-0">
+                        <div class="flex items-center gap-2.5 text-start min-w-0">
                             <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
                                 <AppIcon name="flame" icon-class="w-5 h-5" />
                             </span>
-                            <h3 class="font-display text-lg font-bold text-white">
+                            <h3 class="font-display text-base sm:text-lg font-bold text-white truncate">
                                 {{ isEdit ? t('armory.modalEditTitle') : t('armory.modalCreateTitle') }}
                             </h3>
                         </div>
@@ -32,7 +32,7 @@
                         <button
                             type="button"
                             @click="$emit('close')"
-                            class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                            class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
                             :aria-label="t('common.cancel')"
                         >
                             <AppIcon name="x" icon-class="w-4 h-4" />
@@ -40,7 +40,7 @@
                     </div>
 
                     <!-- Form -->
-                    <form @submit.prevent="submit" class="p-6 space-y-4 text-start max-h-[80vh] overflow-y-auto">
+                    <form @submit.prevent="submit" class="p-4 sm:p-6 space-y-4 text-start flex-1 min-h-0 overflow-y-auto">
                         <div
                             v-if="error"
                             class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-rose-300 text-xs flex items-start gap-2"
@@ -78,7 +78,7 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
                             <div>
                                 <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                                     {{ t('armory.typeLabel') }}
@@ -208,18 +208,18 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800/80">
+                        <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 sm:gap-2.5 pt-3 border-t border-slate-800/80">
                             <button
                                 type="button"
                                 @click="$emit('close')"
-                                class="px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-sm font-medium transition cursor-pointer"
+                                class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-sm font-medium transition cursor-pointer"
                             >
                                 {{ t('common.cancel') }}
                             </button>
                             <button
                                 type="submit"
                                 :disabled="saving"
-                                class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-sm font-bold transition disabled:opacity-50 cursor-pointer"
+                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-sm font-bold transition disabled:opacity-50 cursor-pointer"
                             >
                                 <AppIcon name="save" icon-class="w-4 h-4" />
                                 <span>

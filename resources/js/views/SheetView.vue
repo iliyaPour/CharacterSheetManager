@@ -38,11 +38,11 @@
     </div>
 
     <!-- Interactive Character Sheet -->
-    <form v-else @submit.prevent="saveSheet" class="space-y-6 pb-20">
+    <form v-else @submit.prevent="saveSheet" class="space-y-5 sm:space-y-6 pb-20">
         <!-- Read-Only Spectator Banner -->
         <div
             v-if="!canEdit"
-            class="rounded-2xl p-4 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_10px_30px_-15px_rgba(245,158,11,0.35)]"
+            class="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-amber-500/10 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_10px_30px_-15px_rgba(245,158,11,0.35)]"
             role="status"
         >
             <div class="flex items-start sm:items-center gap-3 text-start">
@@ -75,7 +75,7 @@
         </div>
 
         <!-- Top Identity Header -->
-        <section class="fantasy-card rounded-3xl p-5 sm:p-7 space-y-5 relative overflow-hidden">
+        <section class="fantasy-card rounded-3xl p-4 sm:p-6 lg:p-7 space-y-5 relative overflow-hidden">
             <div
                 class="pointer-events-none absolute -top-24 -end-20 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl"
                 aria-hidden="true"
@@ -83,7 +83,7 @@
 
             <!-- Title & Save Bar -->
             <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
-                <div class="space-y-2 text-start">
+                <div class="space-y-2 text-start min-w-0">
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                         <router-link
                             :to="form.campaign_id ? { name: 'campaign', params: { id: form.campaign_id } } : { name: 'dashboard' }"
@@ -107,7 +107,7 @@
                         </span>
                     </div>
 
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-300 leading-tight">
+                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-300 leading-tight break-words">
                         {{ form.name?.trim() || (isCreate ? t('sheet.newSheetTitle') : t('sheet.unnamedHero')) }}
                     </h1>
 
@@ -136,11 +136,11 @@
                 </div>
 
                 <!-- Actions -->
-                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
                     <button
                         type="button"
                         @click="diceOpen = !diceOpen"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-amber-300 transition cursor-pointer"
+                        class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-amber-300 transition cursor-pointer"
                     >
                         <AppIcon name="d20" icon-class="w-4 h-4" />
                         <span>{{ diceOpen ? t('sheet.hideDiceTray') : t('sheet.showDiceRoller') }}</span>
@@ -158,7 +158,7 @@
                         <button
                             type="submit"
                             :disabled="saving"
-                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm shadow-[0_8px_24px_-8px_rgba(245,158,11,0.65)] transition disabled:opacity-50 cursor-pointer"
+                            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm shadow-[0_8px_24px_-8px_rgba(245,158,11,0.65)] transition disabled:opacity-50 cursor-pointer"
                         >
                             <AppIcon name="save" icon-class="w-4 h-4" />
                             <span>
@@ -176,8 +176,8 @@
             </div>
 
             <!-- Identity Fields Grid -->
-            <div class="relative z-10 grid sm:grid-cols-2 lg:grid-cols-12 gap-3.5 text-start">
-                <div class="sm:col-span-2 lg:col-span-4">
+            <div class="relative z-10 grid grid-cols-1 sm:grid-cols-6 lg:grid-cols-12 gap-3.5 text-start">
+                <div class="sm:col-span-6 lg:col-span-6">
                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                         {{ t('sheet.fieldName') }}
                     </label>
@@ -193,7 +193,7 @@
                 </div>
 
                 <!-- Race Selector with Custom Text Support -->
-                <div class="lg:col-span-2">
+                <div class="sm:col-span-3 lg:col-span-3">
                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                         {{ t('sheet.fieldRace') }}
                     </label>
@@ -234,7 +234,7 @@
                 </div>
 
                 <!-- Class Selector with Custom Text Support -->
-                <div class="lg:col-span-2">
+                <div class="sm:col-span-3 lg:col-span-3">
                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                         {{ t('sheet.fieldClass') }}
                     </label>
@@ -274,7 +274,7 @@
                     </div>
                 </div>
 
-                <div class="lg:col-span-1">
+                <div :class="canEdit ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-6 lg:col-span-12'">
                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                         {{ t('sheet.fieldLevel') }}
                     </label>
@@ -289,7 +289,7 @@
                     />
                 </div>
 
-                <div v-if="canEdit" class="sm:col-span-2 lg:col-span-3">
+                <div v-if="canEdit" class="sm:col-span-4 lg:col-span-10">
                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                         {{ t('sheet.fieldCampaign') }}
                     </label>
@@ -318,11 +318,11 @@
                 </span>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
                 <div
                     v-for="stat in abilityKeys"
                     :key="stat.key"
-                    class="fantasy-card rounded-2xl p-4 flex flex-col items-center justify-between gap-2.5 border border-slate-800/90 hover:border-amber-500/40 transition group"
+                    class="fantasy-card rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-between gap-2 sm:gap-2.5 border border-slate-800/90 hover:border-amber-500/40 transition group"
                 >
                     <div class="text-center">
                         <span class="block text-xs font-extrabold tracking-widest text-amber-400">
@@ -370,13 +370,13 @@
         </section>
 
         <!-- Combat & Vitals Strip -->
-        <section class="grid lg:grid-cols-12 gap-4" :aria-label="t('sheet.combatVitalsLabel')">
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-4" :aria-label="t('sheet.combatVitalsLabel')">
             <!-- AC Shield, Initiative & Speed -->
-            <div class="lg:col-span-5 fantasy-card rounded-2xl p-4 sm:p-5 grid grid-cols-3 gap-3 items-stretch">
+            <div class="xl:col-span-5 fantasy-card rounded-2xl p-3 sm:p-5 grid grid-cols-3 gap-2 sm:gap-3 items-stretch">
                 <!-- Shield-Shaped Armor Class -->
-                <div class="relative rounded-2xl bg-slate-950/85 border border-sky-500/25 p-3 flex flex-col items-center justify-center text-center overflow-hidden">
+                <div class="relative rounded-2xl bg-slate-950/85 border border-sky-500/25 p-2 sm:p-3 flex flex-col items-center justify-center text-center overflow-hidden min-h-[96px]">
                     <svg
-                        class="w-16 h-18 text-sky-500/15 pointer-events-none"
+                        class="w-12 h-14 sm:w-16 sm:h-18 text-sky-500/15 pointer-events-none"
                         viewBox="0 0 64 72"
                         fill="currentColor"
                         stroke="currentColor"
@@ -390,8 +390,8 @@
                             stroke-opacity="0.55"
                         />
                     </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center p-2">
-                        <span class="text-[10px] font-bold uppercase tracking-widest text-sky-300/85 mt-0.5">
+                    <div class="absolute inset-0 flex flex-col items-center justify-center p-1.5 sm:p-2">
+                        <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-sky-300/85 mt-0.5 leading-tight">
                             {{ t('sheet.acLabel') }}
                         </span>
                         <input
@@ -401,7 +401,7 @@
                             dir="ltr"
                             min="0"
                             max="50"
-                            class="w-14 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg"
+                            class="w-12 sm:w-14 text-center bg-transparent font-mono text-xl sm:text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg"
                             :aria-label="t('sheet.acAria')"
                         />
                     </div>
@@ -411,28 +411,28 @@
                 <button
                     type="button"
                     @click="rollCheck({ kind: 'initiative' }, getMod(form.data.stats.dex))"
-                    class="rounded-2xl bg-slate-950/85 hover:bg-amber-500/10 border border-slate-800 hover:border-amber-500/50 p-3 flex flex-col items-center justify-center text-center transition cursor-pointer group"
+                    class="rounded-2xl bg-slate-950/85 hover:bg-amber-500/10 border border-slate-800 hover:border-amber-500/50 p-2 sm:p-3 flex flex-col items-center justify-center text-center transition cursor-pointer group min-h-[96px]"
                     :title="t('sheet.initTitle')"
                 >
-                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-slate-400 group-hover:text-amber-300">
-                        <AppIcon name="zap" icon-class="w-3 h-3 text-amber-400" />
+                    <span class="inline-flex items-center justify-center gap-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-slate-400 group-hover:text-amber-300 leading-tight">
+                        <AppIcon name="zap" icon-class="w-3 h-3 text-amber-400 shrink-0" />
                         <span>{{ t('sheet.initLabel') }}</span>
                     </span>
                     <span
                         dir="ltr"
-                        class="font-mono text-2xl font-extrabold tabular-nums inline-block text-amber-300 mt-1 leading-none"
+                        class="font-mono text-xl sm:text-2xl font-extrabold tabular-nums inline-block text-amber-300 mt-1 leading-none"
                     >
                         {{ formatMod(getMod(form.data.stats.dex)) }}
                     </span>
-                    <span class="text-[10px] text-slate-500 group-hover:text-amber-200/80 mt-1.5 inline-flex items-center gap-1">
+                    <span class="text-[9px] sm:text-[10px] text-slate-500 group-hover:text-amber-200/80 mt-1.5 inline-flex items-center gap-1">
                         <AppIcon name="d20" icon-class="w-3 h-3" />
                         <span>{{ t('sheet.rollTag') }}</span>
                     </span>
                 </button>
 
                 <!-- Speed Box -->
-                <div class="rounded-2xl bg-slate-950/85 border border-slate-800 p-3 flex flex-col items-center justify-center text-center">
-                    <span class="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                <div class="rounded-2xl bg-slate-950/85 border border-slate-800 p-2 sm:p-3 flex flex-col items-center justify-center text-center min-h-[96px]">
+                    <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-slate-400 leading-tight">
                         {{ t('sheet.speedLabel') }}
                     </span>
                     <div class="flex items-baseline justify-center gap-0.5 mt-1">
@@ -443,16 +443,16 @@
                             dir="ltr"
                             min="0"
                             step="5"
-                            class="w-12 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg"
+                            class="w-12 text-center bg-transparent font-mono text-xl sm:text-2xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg"
                             :aria-label="t('sheet.speedAria')"
                         />
                     </div>
-                    <span class="text-[10px] font-mono text-slate-500 mt-1">{{ t('sheet.speedUnit') }}</span>
+                    <span class="text-[9px] sm:text-[10px] font-mono text-slate-500 mt-1 leading-tight">{{ t('sheet.speedUnit') }}</span>
                 </div>
             </div>
 
             <!-- Interactive Hit Points Console -->
-            <div class="lg:col-span-7 fantasy-card rounded-2xl p-4 sm:p-5 border-rose-500/20 flex flex-col justify-between gap-3.5">
+            <div class="xl:col-span-7 fantasy-card rounded-2xl p-4 sm:p-5 border-rose-500/20 flex flex-col justify-between gap-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <span class="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center">
@@ -493,9 +493,9 @@
                 />
 
                 <!-- Quick & Custom Damage/Heal Controls -->
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                     <!-- -1 / Current / Max / +1 -->
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center justify-center sm:justify-start gap-2">
                         <button
                             v-if="canEdit"
                             type="button"
@@ -541,11 +541,11 @@
                     </div>
 
                     <!-- Custom Damage / Heal Input -->
-                    <div v-if="canEdit" class="flex items-center gap-1.5 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
+                    <div v-if="canEdit" class="w-full sm:w-auto flex items-center gap-1.5 bg-slate-950/90 border border-slate-800 rounded-xl p-1">
                         <button
                             type="button"
                             @click="applyHpDelta('damage')"
-                            class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer"
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer"
                         >
                             {{ t('sheet.damageBtn') }}
                         </button>
@@ -555,13 +555,13 @@
                             dir="ltr"
                             min="1"
                             max="999"
-                            class="w-12 text-center bg-slate-900 border border-slate-800 rounded-lg py-1 font-mono text-xs font-bold tabular-nums text-white focus:outline-none focus:border-amber-500"
+                            class="w-14 text-center bg-slate-900 border border-slate-800 rounded-lg py-1 font-mono text-xs font-bold tabular-nums text-white focus:outline-none focus:border-amber-500"
                             :aria-label="t('sheet.hpDeltaAria')"
                         />
                         <button
                             type="button"
                             @click="applyHpDelta('heal')"
-                            class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
+                            class="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
                         >
                             {{ t('sheet.healBtn') }}
                         </button>
@@ -574,7 +574,7 @@
         <section class="fantasy-card rounded-3xl overflow-hidden border border-slate-800/90">
             <!-- Tab Bar -->
             <div
-                class="flex overflow-x-auto border-b border-slate-800/90 bg-slate-950/60 px-3 sm:px-5 pt-3 gap-1.5"
+                class="grid grid-cols-2 sm:flex sm:overflow-x-auto no-scrollbar border-b border-slate-800/90 bg-slate-950/60 p-2 sm:px-5 sm:pb-0 sm:pt-3 gap-1.5"
                 role="tablist"
             >
                 <button
@@ -584,19 +584,19 @@
                     role="tab"
                     :aria-selected="activeTab === tab.key"
                     @click="activeTab = tab.key"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer"
+                    class="inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 lg:gap-2 px-2 sm:px-2.5 lg:px-4 py-2 lg:py-2.5 rounded-xl sm:rounded-b-none sm:rounded-t-xl text-[11px] sm:text-xs lg:text-sm font-semibold border sm:border-0 sm:border-b-2 transition cursor-pointer min-w-0 sm:shrink-0"
                     :class="
                         activeTab === tab.key
-                            ? 'bg-slate-900/90 border-amber-400 text-amber-300'
+                            ? 'bg-slate-900/90 border-amber-500/40 sm:border-amber-400 text-amber-300'
                             : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
                     "
                 >
-                    <AppIcon :name="tab.icon" icon-class="w-4 h-4" />
-                    <span>{{ tab.label }}</span>
+                    <AppIcon :name="tab.icon" icon-class="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" />
+                    <span class="leading-tight text-center sm:text-start sm:whitespace-nowrap">{{ tab.label }}</span>
                     <span
                         v-if="tab.badge"
                         dir="ltr"
-                        class="text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 inline-block"
+                        class="text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 inline-block shrink-0"
                     >
                         {{ tab.badge }}
                     </span>
@@ -604,7 +604,7 @@
             </div>
 
             <!-- Tab Content -->
-            <div class="p-5 sm:p-6">
+            <div class="p-4 sm:p-6">
                 <!-- Tab 1: Combat & Skills -->
                 <div v-show="activeTab === 'skills'" class="space-y-6">
                     <!-- Mirrored Equipped Weapons Quick-Combat Strip -->
@@ -654,9 +654,9 @@
                     </div>
 
                     <!-- Filter & Passive Senses Toolbar -->
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="relative flex-1 sm:flex-initial sm:w-56">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <div class="relative w-full sm:w-56">
                                 <AppIcon
                                     name="search"
                                     icon-class="w-3.5 h-3.5 text-slate-500 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
@@ -707,11 +707,11 @@
                         {{ t('sheet.noSkillsMatch') }}
                     </div>
 
-                    <div v-else class="grid md:grid-cols-2 gap-2.5">
+                    <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                         <div
                             v-for="skill in filteredSkills"
                             :key="skill.key"
-                            class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border transition"
+                            class="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 rounded-xl border transition"
                             :class="
                                 form.data.skills[skill.key]
                                     ? 'bg-amber-500/[0.06] border-amber-500/30'
@@ -805,7 +805,7 @@
 
                     <div class="grid lg:grid-cols-2 gap-6">
                         <div class="space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
                                     <AppIcon name="sword" icon-class="w-4 h-4 text-rose-400" />
                                     <span>{{ t('equipment.legacyAttacksTitle') }}</span>
@@ -823,7 +823,7 @@
                         </div>
 
                         <div class="space-y-2.5">
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
                                     <AppIcon name="sparkles" icon-class="w-4 h-4 text-amber-400" />
                                     <span>{{ t('sheet.spellsMagicTitle') }}</span>
@@ -895,7 +895,7 @@
 
                     <!-- Legacy Free-Text Inventory Notes -->
                     <div class="space-y-2.5 pt-2 border-t border-slate-800/80">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
                                 <AppIcon name="scroll" icon-class="w-4 h-4 text-slate-400" />
                                 <span>{{ t('equipment.legacyInventoryTitle') }}</span>
@@ -915,7 +915,7 @@
 
                 <!-- Tab 4: Features & Notes -->
                 <div v-show="activeTab === 'notes'" class="space-y-2.5 text-start">
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="font-display text-base font-bold text-white flex items-center gap-2">
                             <AppIcon name="scroll" icon-class="w-4 h-4 text-amber-400" />
                             <span>{{ t('sheet.notesTitle') }}</span>

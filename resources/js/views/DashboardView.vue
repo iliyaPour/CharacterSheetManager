@@ -1,10 +1,10 @@
 <template>
-    <div class="space-y-10">
+    <div class="space-y-6 sm:space-y-8 lg:space-y-10">
         <!-- Hero Greeting & Summary Strip -->
-        <section class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-800/80 pb-6">
-            <div class="text-start space-y-1.5">
+        <section class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-800/80 pb-5 sm:pb-6">
+            <div class="text-start space-y-1.5 min-w-0">
                 <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-400">
-                    <AppIcon name="d20" icon-class="w-3.5 h-3.5" />
+                    <AppIcon name="d20" icon-class="w-3.5 h-3.5 shrink-0" />
                     <span>{{ t('dashboard.eyebrow') }}</span>
                 </div>
                 <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">
@@ -15,16 +15,16 @@
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <span class="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-medium text-amber-300">
+            <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+                <span class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-medium text-amber-300 text-center">
                     <strong class="font-mono tabular-nums">{{ hostedCampaigns.length }}</strong>
                     {{ t('dashboard.statDm') }}
                 </span>
-                <span class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-medium text-emerald-300">
+                <span class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-medium text-emerald-300 text-center">
                     <strong class="font-mono tabular-nums">{{ joinedCampaigns.length }}</strong>
                     {{ t('dashboard.statJoined') }}
                 </span>
-                <span class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300">
+                <span class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 text-center">
                     <strong class="font-mono tabular-nums">{{ sheets.length }}</strong>
                     {{ t('dashboard.statHeroes') }}
                 </span>
@@ -32,15 +32,15 @@
         </section>
 
         <!-- Action Deck: Create DM Campaign & Join via Code -->
-        <div class="grid md:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             <!-- Create Campaign (DM) -->
-            <div class="fantasy-card rounded-2xl p-6 border-amber-500/25 relative overflow-hidden">
+            <div class="fantasy-card rounded-2xl p-4 sm:p-6 border-amber-500/25 relative overflow-hidden">
                 <div class="flex items-start gap-3.5 mb-4 text-start">
                     <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
                         <AppIcon name="crown" icon-class="w-5 h-5" />
                     </span>
-                    <div>
-                        <h2 class="font-display text-lg font-bold text-amber-300">
+                    <div class="min-w-0">
+                        <h2 class="font-display text-base sm:text-lg font-bold text-amber-300">
                             {{ t('dashboard.createCampaignTitle') }}
                         </h2>
                         <p class="text-xs text-slate-400 mt-0.5">
@@ -71,7 +71,7 @@
                     <button
                         type="submit"
                         :disabled="creatingCampaign"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm transition disabled:opacity-50 cursor-pointer"
+                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm transition disabled:opacity-50 cursor-pointer"
                     >
                         <AppIcon name="plus" icon-class="w-4 h-4" />
                         <span>
@@ -82,13 +82,13 @@
             </div>
 
             <!-- Join Campaign (Player) -->
-            <div class="fantasy-card rounded-2xl p-6 border-emerald-500/25 relative overflow-hidden flex flex-col justify-between">
+            <div class="fantasy-card rounded-2xl p-4 sm:p-6 border-emerald-500/25 relative overflow-hidden flex flex-col justify-between">
                 <div class="flex items-start gap-3.5 mb-4 text-start">
                     <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
                         <AppIcon name="compass" icon-class="w-5 h-5" />
                     </span>
-                    <div>
-                        <h2 class="font-display text-lg font-bold text-emerald-300">
+                    <div class="min-w-0">
+                        <h2 class="font-display text-base sm:text-lg font-bold text-emerald-300">
                             {{ t('dashboard.joinCampaignTitle') }}
                         </h2>
                         <p class="text-xs text-slate-400 mt-0.5">
@@ -106,12 +106,12 @@
                             required
                             maxlength="10"
                             :placeholder="t('dashboard.inviteCodePlaceholder')"
-                            class="fantasy-input flex-1 px-4 py-2.5 rounded-xl text-sm text-start font-mono uppercase tracking-[0.22em] placeholder:tracking-normal placeholder:font-sans focus:!border-emerald-500"
+                            class="fantasy-input w-full sm:flex-1 min-w-0 px-4 py-2.5 rounded-xl text-sm text-start font-mono uppercase tracking-[0.22em] placeholder:tracking-normal placeholder:font-sans focus:!border-emerald-500"
                         />
                         <button
                             type="submit"
                             :disabled="joining"
-                            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition disabled:opacity-50 cursor-pointer shrink-0"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition disabled:opacity-50 cursor-pointer shrink-0"
                         >
                             <AppIcon name="arrow-right" icon-class="w-4 h-4" />
                             <span>{{ joining ? t('dashboard.joining') : t('dashboard.joinPartyBtn') }}</span>
@@ -127,8 +127,8 @@
 
         <!-- Campaigns List -->
         <section class="space-y-4">
-            <div class="flex items-center justify-between">
-                <h2 class="font-display text-xl font-bold text-slate-100 flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-display text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5">
                     <AppIcon name="users" icon-class="w-5 h-5 text-amber-400" />
                     <span>{{ t('dashboard.myCampaigns') }}</span>
                 </h2>
@@ -138,7 +138,7 @@
             </div>
 
             <!-- Loading Skeleton -->
-            <div v-if="loading" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div
                     v-for="n in 3"
                     :key="n"
@@ -157,16 +157,16 @@
                 {{ t('dashboard.noCampaigns') }}
             </div>
 
-            <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <!-- DM Campaigns -->
                 <router-link
                     v-for="camp in hostedCampaigns"
                     :key="'dm-' + camp.id"
                     :to="{ name: 'campaign', params: { id: camp.id } }"
-                    class="fantasy-card group rounded-2xl p-5 border-amber-500/30 hover:border-amber-400/75 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start"
+                    class="fantasy-card group rounded-2xl p-4 sm:p-5 border-amber-500/30 hover:border-amber-400/75 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start min-w-0"
                 >
                     <div>
-                        <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                             <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300">
                                 <AppIcon name="crown" icon-class="w-3.5 h-3.5" />
                                 <span>{{ t('dashboard.dmBadge') }}</span>
@@ -176,7 +176,7 @@
                                 type="button"
                                 dir="ltr"
                                 @click.prevent.stop="copyCode(camp.invite_code)"
-                                class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold tabular-nums px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-amber-500/50 text-amber-300 transition cursor-pointer"
+                                class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold tabular-nums px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 hover:border-amber-500/50 text-amber-300 transition cursor-pointer"
                                 :title="t('dashboard.copyInviteCodeTitle')"
                             >
                                 <span>{{ camp.invite_code }}</span>
@@ -188,7 +188,7 @@
                             </button>
                         </div>
 
-                        <h3 class="font-display font-bold text-lg text-white group-hover:text-amber-300 transition">
+                        <h3 class="font-display font-bold text-lg text-white group-hover:text-amber-300 transition break-words">
                             {{ camp.name }}
                         </h3>
                         <p class="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
@@ -196,7 +196,7 @@
                         </p>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span class="text-slate-400 flex items-center gap-1.5">
                             <AppIcon name="users" icon-class="w-3.5 h-3.5 text-amber-400/80" />
                             <span>{{ formatPlayersCount(camp.players_count) }}</span>
@@ -213,21 +213,21 @@
                     v-for="camp in joinedCampaigns"
                     :key="'pl-' + camp.id"
                     :to="{ name: 'campaign', params: { id: camp.id } }"
-                    class="fantasy-card group rounded-2xl p-5 border-emerald-500/25 hover:border-emerald-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start"
+                    class="fantasy-card group rounded-2xl p-4 sm:p-5 border-emerald-500/25 hover:border-emerald-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start min-w-0"
                 >
                     <div>
-                        <div class="flex items-center justify-between gap-2 mb-3">
-                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0">
                                 <AppIcon name="sword" icon-class="w-3.5 h-3.5" />
                                 <span>{{ t('dashboard.playerBadge') }}</span>
                             </span>
-                            <span class="text-xs text-slate-400 truncate max-w-[140px]">
+                            <span class="text-xs text-slate-400 truncate min-w-0 max-w-full">
                                 {{ t('dashboard.dmLabel') }}
                                 <strong class="text-slate-200 font-medium">{{ camp.dm?.name }}</strong>
                             </span>
                         </div>
 
-                        <h3 class="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition">
+                        <h3 class="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition break-words">
                             {{ camp.name }}
                         </h3>
                         <p class="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
@@ -235,7 +235,7 @@
                         </p>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span class="text-slate-400 flex items-center gap-1.5">
                             <AppIcon name="users" icon-class="w-3.5 h-3.5 text-emerald-400/80" />
                             <span>{{ formatPlayersCount(camp.players_count) }}</span>
@@ -251,21 +251,21 @@
 
         <!-- Character Sheets List -->
         <section class="space-y-4">
-            <div class="flex items-center justify-between gap-4">
-                <h2 class="font-display text-xl font-bold text-slate-100 flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-display text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5">
                     <AppIcon name="scroll" icon-class="w-5 h-5 text-amber-400" />
                     <span>{{ t('dashboard.mySheets') }}</span>
                 </h2>
                 <router-link
                     to="/sheets/create"
-                    class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300 transition"
+                    class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300 transition shrink-0"
                 >
                     <AppIcon name="plus" icon-class="w-4 h-4" />
                     <span>{{ t('dashboard.createCharacterLink') }}</span>
                 </router-link>
             </div>
 
-            <div v-if="loading" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div
                     v-for="n in 3"
                     :key="'sk-' + n"
@@ -291,21 +291,21 @@
                 </router-link>
             </div>
 
-            <div v-else class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div
                     v-for="sheet in sheets"
                     :key="sheet.id"
-                    class="fantasy-card rounded-2xl p-5 hover:border-amber-500/45 transition duration-200 flex flex-col justify-between text-start"
+                    class="fantasy-card rounded-2xl p-4 sm:p-5 hover:border-amber-500/45 transition duration-200 flex flex-col justify-between text-start min-w-0"
                 >
                     <div class="space-y-3">
                         <!-- Top Badges -->
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="inline-flex items-center font-mono text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="inline-flex items-center font-mono text-xs font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
                                 {{ t('dashboard.levelBadge', { level: sheet.level }) }}
                             </span>
                             <span
                                 v-if="sheet.campaign"
-                                class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 truncate max-w-[165px]"
+                                class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 truncate max-w-full sm:max-w-[180px]"
                             >
                                 {{ sheet.campaign.name }}
                             </span>

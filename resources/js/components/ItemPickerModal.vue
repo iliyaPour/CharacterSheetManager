@@ -10,21 +10,21 @@
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+                class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm"
                 @click.self="$emit('close')"
             >
                 <div
-                    class="fantasy-card w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl border border-amber-500/35 overflow-hidden"
+                    class="fantasy-card w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-500/35 overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                 >
                     <!-- Modal Header -->
-                    <div class="px-6 py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-900/60 shrink-0">
-                        <div class="flex items-center gap-2.5 text-start">
+                    <div class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-900/60 shrink-0">
+                        <div class="flex items-center gap-2.5 text-start min-w-0">
                             <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
                                 <AppIcon name="backpack" icon-class="w-5 h-5" />
                             </span>
-                            <h3 class="font-display text-lg font-bold text-white">
+                            <h3 class="font-display text-sm sm:text-lg font-bold text-white leading-snug">
                                 {{ t('equipment.pickerTitle') }}
                             </h3>
                         </div>
@@ -32,7 +32,7 @@
                         <button
                             type="button"
                             @click="$emit('close')"
-                            class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                            class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer shrink-0"
                             :aria-label="t('common.cancel')"
                         >
                             <AppIcon name="x" icon-class="w-4 h-4" />
@@ -41,7 +41,7 @@
 
                     <!-- Source Tabs -->
                     <div
-                        class="flex overflow-x-auto border-b border-slate-800/90 bg-slate-950/70 px-4 pt-3 gap-1.5 shrink-0"
+                        class="flex flex-wrap sm:flex-nowrap sm:overflow-x-auto no-scrollbar border-b border-slate-800/90 bg-slate-950/70 p-2 sm:px-4 sm:pb-0 sm:pt-3 gap-1.5 shrink-0"
                         role="tablist"
                     >
                         <button
@@ -51,20 +51,20 @@
                             role="tab"
                             :aria-selected="activeTab === tab.key"
                             @click="activeTab = tab.key"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition cursor-pointer"
+                            class="flex-1 sm:flex-initial inline-flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-b-none sm:rounded-t-xl text-xs sm:text-sm font-semibold whitespace-nowrap border sm:border-0 sm:border-b-2 transition cursor-pointer"
                             :class="
                                 activeTab === tab.key
-                                    ? 'bg-slate-900/90 border-amber-400 text-amber-300'
+                                    ? 'bg-slate-900/90 border-amber-500/40 sm:border-amber-400 text-amber-300'
                                     : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
                             "
                         >
-                            <AppIcon :name="tab.icon" icon-class="w-4 h-4" />
+                            <AppIcon :name="tab.icon" icon-class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                             <span>{{ tab.label }}</span>
                         </button>
                     </div>
 
                     <!-- Modal Body -->
-                    <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4">
+                    <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
                         <!-- Tab 1: Standard SRD -->
                         <div v-if="activeTab === 'srd'" class="space-y-4">
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -349,7 +349,7 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
                                 <div>
                                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                                         {{ t('armory.typeLabel') }}
@@ -467,7 +467,7 @@
                                 <button
                                     type="button"
                                     @click="submitCustomItem"
-                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-sm font-bold transition cursor-pointer"
+                                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-sm font-bold transition cursor-pointer"
                                 >
                                     <AppIcon name="plus" icon-class="w-4 h-4" />
                                     <span>{{ t('equipment.customAddBtn') }}</span>

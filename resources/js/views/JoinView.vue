@@ -1,5 +1,5 @@
 <template>
-    <div class="max-w-md mx-auto mt-10 sm:mt-16 fantasy-card rounded-3xl p-8 text-center space-y-5 border border-slate-800/90">
+    <div class="w-full max-w-md mx-auto my-auto py-4 fantasy-card rounded-3xl p-6 sm:p-8 text-center space-y-5 border border-slate-800/90">
         <div v-if="loading" class="space-y-4">
             <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center mx-auto">
                 <AppIcon name="d20" icon-class="w-7 h-7 animate-spin" />

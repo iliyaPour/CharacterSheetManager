@@ -1,17 +1,17 @@
 <template>
     <div
-        class="rounded-2xl border p-4 transition text-start"
+        class="rounded-2xl border p-3.5 sm:p-4 transition text-start"
         :class="
             item.equipped
                 ? 'bg-slate-950/90 border-amber-500/35 shadow-[0_6px_24px_-12px_rgba(245,158,11,0.25)]'
                 : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700'
         "
     >
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
             <!-- Left: Item Identity & Badges -->
             <div class="space-y-2 min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h4 class="font-display font-bold text-sm sm:text-base text-white truncate">
+                    <h4 class="font-display font-bold text-sm sm:text-base text-white break-words min-w-0">
                         {{ localizeItemName(item) }}
                     </h4>
 
@@ -94,7 +94,7 @@
             </div>
 
             <!-- Right: Roll Buttons & Controls -->
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2">
                 <!-- One-Click Attack & Damage Roll Buttons -->
                 <button
                     v-if="calc.isWeaponLike"
@@ -131,7 +131,7 @@
                             type="button"
                             @click="$emit('adjustQty', { uid: item.uid, delta: -1 })"
                             class="w-6 h-6 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
-                            :aria-label="t('sheet.decreaseHpTitle')"
+                            :aria-label="t('equipment.decreaseQtyAria')"
                         >
                             −
                         </button>
@@ -141,7 +141,7 @@
                             type="button"
                             @click="$emit('adjustQty', { uid: item.uid, delta: 1 })"
                             class="w-6 h-6 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
-                            :aria-label="t('sheet.increaseHpTitle')"
+                            :aria-label="t('equipment.increaseQtyAria')"
                         >
                             +
                         </button>

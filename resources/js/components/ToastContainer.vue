@@ -1,6 +1,6 @@
 <template>
     <div
-        class="fixed top-20 end-4 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"
+        class="fixed top-16 sm:top-20 end-3 sm:end-4 z-50 flex flex-col gap-2 w-[calc(100vw-1.5rem)] max-w-sm pointer-events-none"
         aria-live="polite"
     >
         <TransitionGroup

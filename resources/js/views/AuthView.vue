@@ -1,10 +1,12 @@
 <template>
-    <div class="relative w-full max-w-4xl mx-auto py-4 sm:py-8">
+    <div class="relative w-full max-w-md sm:max-w-lg lg:max-w-4xl mx-auto py-2 sm:py-6">
         <!-- Subtle Atmospheric Glow -->
         <div
-            class="pointer-events-none absolute -top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 w-80 h-80 rounded-full bg-amber-500/10 blur-3xl"
+            class="pointer-events-none absolute inset-x-0 -top-12 h-72 overflow-hidden flex justify-center"
             aria-hidden="true"
-        ></div>
+        >
+            <div class="w-72 h-72 rounded-full bg-amber-500/10 blur-3xl"></div>
+        </div>
 
         <div class="fantasy-card relative rounded-3xl overflow-hidden grid lg:grid-cols-12 border border-slate-800/90">
             <!-- Atmospheric Showcase Column -->
@@ -22,9 +24,10 @@
 
                     <div class="space-y-3">
                         <h1 class="font-display text-3xl font-bold text-white leading-tight">
-                            {{ t('auth.heroTitlePrefix') }}
-                            <span class="text-amber-400">&amp;</span>
-                            {{ t('auth.heroTitleSuffix') }}
+                            <span dir="ltr" class="inline-block">
+                                {{ t('auth.heroTitlePrefix') }}
+                                <span class="text-amber-400">{{ t('auth.heroTitleSuffix') }}</span>
+                            </span>
                         </h1>
                         <p class="text-sm text-slate-400 leading-relaxed">
                             {{ t('auth.heroSubtitle') }}
@@ -55,14 +58,17 @@
             </div>
 
             <!-- Authentication Form Column -->
-            <div class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+            <div class="lg:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-center min-w-0">
                 <!-- Top Language Toggle Row -->
-                <div class="flex items-center justify-between lg:justify-end gap-3 mb-5">
-                    <div class="lg:hidden flex items-center gap-2.5">
-                        <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400">
+                <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 mb-5">
+                    <div class="lg:hidden flex items-center gap-2.5 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
                             <AppIcon name="d20" icon-class="w-5 h-5" />
                         </span>
-                        <h1 class="font-display text-lg font-bold text-amber-300">{{ t('app.name') }}</h1>
+                        <div class="min-w-0 text-start">
+                            <h1 class="font-display text-base sm:text-lg font-bold text-amber-300 truncate">{{ t('app.name') }}</h1>
+                            <p class="text-[11px] text-slate-400 truncate">{{ t('app.tagline') }}</p>
+                        </div>
                     </div>
 
                     <LangToggle />
@@ -163,7 +169,7 @@
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
                             {{ t('auth.password') }}
                         </label>
-                        <div class="relative">
+                        <div class="relative" dir="ltr">
                             <input
                                 v-model="form.password"
                                 :type="showPassword ? 'text' : 'password'"

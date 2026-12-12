@@ -10,11 +10,11 @@
         >
             <div
                 v-if="open"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+                class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
                 @click.self="$emit('cancel')"
             >
                 <div
-                    class="fantasy-card w-full max-w-md rounded-2xl p-6 space-y-5 border"
+                    class="fantasy-card w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl p-5 sm:p-6 space-y-5 border"
                     :class="variant === 'danger' ? 'border-rose-500/35' : 'border-amber-500/35'"
                     role="dialog"
                     aria-modal="true"
@@ -41,18 +41,18 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800/80">
+                    <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 sm:gap-2.5 pt-2 border-t border-slate-800/80">
                         <button
                             type="button"
                             @click="$emit('cancel')"
-                            class="px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-sm font-medium transition cursor-pointer"
+                            class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 text-sm font-medium transition cursor-pointer"
                         >
                             {{ cancelLabel || t('common.cancel') }}
                         </button>
                         <button
                             type="button"
                             @click="$emit('confirm')"
-                            class="px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer"
+                            class="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-xl text-sm font-bold transition cursor-pointer"
                             :class="
                                 variant === 'danger'
                                     ? 'bg-rose-500 hover:bg-rose-400 text-slate-950'

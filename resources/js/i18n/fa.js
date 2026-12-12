@@ -1,8 +1,8 @@
 export default {
     app: {
-        name: 'کتاب جادو و طومار',
+        name: 'Roll Forge',
         tagline: 'همراه کمپین‌های D&D 5e',
-        pageTitle: 'کتاب جادو و طومار — مدیریت کرکتر شیت و کمپین D&D 5e',
+        pageTitle: 'Roll Forge — مدیریت کرکتر شیت و کمپین D&D 5e',
         dashboard: 'داشبورد',
         newSheet: 'شیت جدید',
         logout: 'خروج',
@@ -10,6 +10,8 @@ export default {
         signedOutTitle: 'خروج موفق',
         signedOutMessage: 'از میخانه خارج شدید.',
         langSwitchAria: 'تغییر زبان',
+        openMenu: 'باز کردن منوی ناوبری',
+        closeMenu: 'بستن منوی ناوبری',
     },
 
     common: {
@@ -29,8 +31,8 @@ export default {
 
     auth: {
         badge: 'همراه بازی D&D 5e',
-        heroTitlePrefix: 'کتاب جادو',
-        heroTitleSuffix: 'طومار',
+        heroTitlePrefix: 'Roll',
+        heroTitleSuffix: 'Forge',
         heroSubtitle:
             'قهرمان بسازید، هم‌تیمی‌ها را با کد دعوت گرد هم بیاورید و وضعیت نبرد را سر میز بازی دنبال کنید.',
         featureSheets: 'امتیازات کامل ۵e، تمام ۱۸ مهارت و آمار نبرد',
@@ -54,7 +56,7 @@ export default {
         hidePassword: 'مخفی کردن رمز عبور',
         passwordsMismatch: 'رمز عبور و تکرار آن یکسان نیستند.',
         passwordsMismatchAlert: 'لطفاً مطمئن شوید هر دو فیلد رمز عبور یکسان هستند.',
-        submitting: 'در حال گشودن کتاب...',
+        submitting: 'در حال آماده‌سازی...',
         submitRegister: 'ساخت حساب ماجراجو',
         submitLogin: 'ورود به میخانه',
         accountCreatedTitle: 'حساب ساخته شد',
@@ -480,6 +482,8 @@ export default {
         sourceHomebrew: 'اختصاصی کمپین',
         sourceCustom: 'سفارشی',
         removeTitle: 'حذف آیتم',
+        decreaseQtyAria: 'کاهش تعداد',
+        increaseQtyAria: 'افزایش تعداد',
         pickerTitle: 'افزودن سلاح، زره یا آیتم',
         tabSrd: 'کتاب استاندارد (SRD)',
         tabHomebrew: 'اختصاصی کمپین',
