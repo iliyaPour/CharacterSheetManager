@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <!-- Deep obsidian squircle backdrop so icon pops cleanly on light, dark, and colored tabs -->
+    <linearGradient id="badgeBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161f33"/>
+      <stop offset="60%" stop-color="#0b101b"/>
+      <stop offset="100%" stop-color="#05070c"/>
+    </linearGradient>
+
+    <!-- Warm antique gold badge border -->
+    <linearGradient id="rimGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+
+    <!-- Forge ember aura behind the D20 -->
+    <radialGradient id="forgeAura" cx="50%" cy="52%" r="44%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Molten forge core for center D20 face -->
+    <linearGradient id="moltenCore" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="45%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+
+    <!-- Crisp metallic gold seams -->
+    <linearGradient id="edgeGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Rounded Obsidian Shield -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#badgeBg)" stroke="url(#rimGold)" stroke-width="2.2"/>
+
+  <!-- Subtle Molten Halo -->
+  <circle cx="32" cy="33" r="24" fill="url(#forgeAura)"/>
+
+  <!-- 10-Facet D20 Icosahedron Projection in Deep Slate -->
+  <polygon points="32,8.5 11.6,20.2 32,17.8" fill="#1e293b"/>
+  <polygon points="32,8.5 52.4,20.2 32,17.8" fill="#334155"/>
+
+  <polygon points="11.6,20.2 32,17.8 20,40" fill="#172033"/>
+  <polygon points="52.4,20.2 32,17.8 44,40" fill="#293548"/>
+
+  <polygon points="11.6,20.2 11.6,43.8 20,40" fill="#0f172a"/>
+  <polygon points="52.4,20.2 52.4,43.8 44,40" fill="#1e293b"/>
+
+  <polygon points="11.6,43.8 32,55.5 20,40" fill="#0b1120"/>
+  <polygon points="52.4,43.8 32,55.5 44,40" fill="#131c2e"/>
+  <polygon points="20,40 44,40 32,55.5" fill="#090e1a"/>
+
+  <!-- Molten Forge Heart Triangle -->
+  <polygon points="32,17.8 44,40 20,40" fill="url(#moltenCore)"/>
+  <polygon points="32,21.5 39.2,35.8 24.8,35.8" fill="#fef9c3" fill-opacity="0.38"/>
+
+  <!-- Crisp High-Contrast Gold D20 Facet Edges -->
+  <g fill="none" stroke="url(#edgeGold)" stroke-linejoin="round">
+    <polygon points="32,8.5 52.4,20.2 52.4,43.8 32,55.5 11.6,43.8 11.6,20.2" stroke-width="2.6"/>
+    <polygon points="32,17.8 44,40 20,40" stroke-width="2.2"/>
+    <line x1="32" y1="8.5" x2="32" y2="17.8" stroke-width="1.6"/>
+    <line x1="11.6" y1="20.2" x2="32" y2="17.8" stroke-width="1.6"/>
+    <line x1="52.4" y1="20.2" x2="32" y2="17.8" stroke-width="1.6"/>
+    <line x1="11.6" y1="20.2" x2="20" y2="40" stroke-width="1.6"/>
+    <line x1="52.4" y1="20.2" x2="44" y2="40" stroke-width="1.6"/>
+    <line x1="11.6" y1="43.8" x2="20" y2="40" stroke-width="1.6"/>
+    <line x1="52.4" y1="43.8" x2="44" y2="40" stroke-width="1.6"/>
+    <line x1="32" y1="55.5" x2="20" y2="40" stroke-width="1.6"/>
+    <line x1="32" y1="55.5" x2="44" y2="40" stroke-width="1.6"/>
+  </g>
+
+  <!-- Subtle Forged Sparks -->
+  <circle cx="12.5" cy="12.5" r="1.5" fill="#fde047"/>
+  <circle cx="51.5" cy="12" r="1.2" fill="#fb923c"/>
+</svg>
