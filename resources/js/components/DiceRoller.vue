@@ -133,7 +133,7 @@
                                     {{ t('dice.natural1') }}
                                 </span>
                                 <span
-                                    v-else-if="displayedRoll.kind !== 'weapon_damage' && displayedRoll.mode !== 'normal' && displayedRoll.sides === 20"
+                                    v-else-if="!isMultiDieRollKind(displayedRoll.kind) && displayedRoll.mode !== 'normal' && displayedRoll.sides === 20"
                                     class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
                                 >
                                     {{ displayedRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
@@ -143,7 +143,7 @@
 
                         <div class="mt-2 flex items-baseline justify-between gap-3">
                             <div dir="ltr" class="font-mono text-xs text-slate-300 leading-relaxed tabular-nums inline-block">
-                                <span v-if="displayedRoll.kind === 'weapon_damage'">
+                                <span v-if="isMultiDieRollKind(displayedRoll.kind)">
                                     {{ displayedRoll.rolls.length }}d{{ displayedRoll.sides }} [
                                     <span class="text-white font-bold">{{ displayedRoll.rolls.join(', ') }}</span>
                                     ]
@@ -177,9 +177,11 @@
                                         ? 'text-amber-300'
                                         : displayedRoll.isFumble
                                           ? 'text-rose-400'
-                                          : displayedRoll.kind === 'weapon_damage'
-                                            ? 'text-rose-300'
-                                            : 'text-white'
+                                          : displayedRoll.kind === 'spell_heal' || displayedRoll.kind === 'hit_die'
+                                            ? 'text-emerald-300'
+                                            : displayedRoll.kind === 'weapon_damage' || displayedRoll.kind === 'spell_damage'
+                                              ? 'text-rose-300'
+                                              : 'text-white'
                                 "
                             >
                                 {{ displayedRoll.total }}
@@ -335,7 +337,7 @@
 import { ref, computed, watch, defineAsyncComponent, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
-import { buildRollTitle, isPrivateRoll, setPrivateRoll } from '../utils/rollHelpers';
+import { buildRollTitle, isMultiDieRollKind, isPrivateRoll, setPrivateRoll } from '../utils/rollHelpers';
 
 const Dice3DOverlay = defineAsyncComponent(() => import('./Dice3DOverlay.vue'));
 

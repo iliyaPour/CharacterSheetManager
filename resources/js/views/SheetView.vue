@@ -484,20 +484,30 @@
                         </span>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span dir="ltr" class="text-xs font-mono tabular-nums text-slate-400 inline-block">
                             {{ hpPercentage }}%
                         </span>
-                        <button
-                            v-if="canEdit && (form.data.hp.current < form.data.hp.max)"
-                            type="button"
-                            @click="fullRest"
-                            class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 transition cursor-pointer"
-                            :title="t('sheet.fullRestTitle')"
-                        >
-                            <AppIcon name="refresh" icon-class="w-3 h-3" />
-                            <span>{{ t('sheet.fullRestBtn') }}</span>
-                        </button>
+                        <template v-if="canEdit">
+                            <button
+                                type="button"
+                                @click="shortRestOpen = true"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 transition cursor-pointer"
+                                :title="t('rest.shortRestTitle')"
+                            >
+                                <AppIcon name="d20" icon-class="w-3 h-3" />
+                                <span>{{ t('rest.shortRestBtn') }}</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="longRest"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 transition cursor-pointer"
+                                :title="t('rest.longRestTitle')"
+                            >
+                                <AppIcon name="refresh" icon-class="w-3 h-3" />
+                                <span>{{ t('rest.longRestBtn') }}</span>
+                            </button>
+                        </template>
                     </div>
                 </div>
 
@@ -580,6 +590,92 @@
                         >
                             {{ t('sheet.healBtn') }}
                         </button>
+                    </div>
+                </div>
+
+                <!-- Automatic Death Saving Throws HUD (when HP <= 0) -->
+                <div
+                    v-if="(Number(form.data.hp.current) || 0) <= 0"
+                    class="mt-1 pt-3 border-t border-rose-500/30 space-y-2.5 text-start"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 flex items-center justify-center shrink-0">
+                                <AppIcon name="alert" icon-class="w-3.5 h-3.5" />
+                            </span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-rose-300">
+                                {{ t('deathSaves.title') }}
+                            </span>
+                            <span
+                                v-if="form.data.death_saves.successes >= 3"
+                                class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300"
+                            >
+                                {{ t('deathSaves.stabilizedBadge') }}
+                            </span>
+                            <span
+                                v-else-if="form.data.death_saves.failures >= 3"
+                                class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-500/50 text-rose-200"
+                            >
+                                {{ t('deathSaves.deadBadge') }}
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="rollDeathSave"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 border border-rose-500/40 text-rose-200 hover:text-white text-xs font-bold transition cursor-pointer"
+                        >
+                            <AppIcon name="d20" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('deathSaves.rollBtn') }}</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/80 border border-slate-800/80 px-3.5 py-2.5">
+                        <!-- Successes -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-semibold text-emerald-300">
+                                {{ t('deathSaves.successesLabel') }}
+                            </span>
+                            <div dir="ltr" class="flex items-center gap-1.5">
+                                <button
+                                    v-for="idx in 3"
+                                    :key="'ds-s-' + idx"
+                                    type="button"
+                                    :disabled="!canEdit"
+                                    @click="toggleDeathSavePip('successes', idx)"
+                                    class="w-5 h-5 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                    :class="
+                                        idx <= form.data.death_saves.successes
+                                            ? 'bg-emerald-400 border-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.65)]'
+                                            : 'bg-slate-900 border-slate-700 hover:border-emerald-500/50'
+                                    "
+                                    :aria-label="`${t('deathSaves.successesLabel')} ${idx}`"
+                                ></button>
+                            </div>
+                        </div>
+
+                        <!-- Failures -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-semibold text-rose-300">
+                                {{ t('deathSaves.failuresLabel') }}
+                            </span>
+                            <div dir="ltr" class="flex items-center gap-1.5">
+                                <button
+                                    v-for="idx in 3"
+                                    :key="'ds-f-' + idx"
+                                    type="button"
+                                    :disabled="!canEdit"
+                                    @click="toggleDeathSavePip('failures', idx)"
+                                    class="w-5 h-5 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                    :class="
+                                        idx <= form.data.death_saves.failures
+                                            ? 'bg-rose-500 border-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.65)]'
+                                            : 'bg-slate-900 border-slate-700 hover:border-rose-500/50'
+                                    "
+                                    :aria-label="`${t('deathSaves.failuresLabel')} ${idx}`"
+                                ></button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -818,6 +914,186 @@
                         </div>
                     </div>
 
+                    <!-- Smart Spellcasting, Slots & Prepared Spellbook -->
+                    <div class="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-4 sm:p-5 space-y-5">
+                        <!-- Spellcasting Header & Medallions -->
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+                            <div>
+                                <h3 class="font-display text-base font-bold text-amber-300 flex items-center gap-2">
+                                    <AppIcon name="sparkles" icon-class="w-4 h-4 text-amber-400" />
+                                    <span>{{ t('spells.sectionTitle') }}</span>
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">
+                                    {{ t('spells.sectionSubtitle') }}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <!-- Casting Ability Selector -->
+                                <div class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900/90 border border-slate-800 px-2.5 py-1.5">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                        {{ t('spells.castingAbilityLabel') }}
+                                    </span>
+                                    <div dir="ltr" class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 gap-0.5">
+                                        <button
+                                            v-for="ab in CASTING_ABILITIES"
+                                            :key="ab"
+                                            type="button"
+                                            :disabled="!canEdit"
+                                            @click="selectCastingAbility(ab)"
+                                            class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold uppercase transition cursor-pointer disabled:cursor-default"
+                                            :class="
+                                                spellStats.castingAbility === ab
+                                                    ? 'bg-amber-500 text-slate-950'
+                                                    : 'text-slate-400 hover:text-slate-200'
+                                            "
+                                        >
+                                            {{ ab }}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Spell Save DC -->
+                                <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                                    <span class="text-slate-400 font-semibold">{{ t('spells.spellSaveDcLabel') }}</span>
+                                    <strong dir="ltr" class="font-mono text-sm font-extrabold text-amber-300 inline-block tabular-nums">
+                                        {{ spellStats.spellSaveDc }}
+                                    </strong>
+                                </div>
+
+                                <!-- Clickable Spell Attack Roll -->
+                                <button
+                                    type="button"
+                                    @click="rollSpellAttackBonus"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-amber-500/20 border border-slate-700/80 hover:border-amber-400/60 text-xs font-semibold transition cursor-pointer group"
+                                    :title="t('spells.spellAttackTitle')"
+                                >
+                                    <AppIcon name="d20" icon-class="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-300 transition" />
+                                    <span class="text-slate-300">{{ t('spells.spellAttackLabel') }}</span>
+                                    <strong dir="ltr" class="font-mono text-sm font-extrabold text-amber-300 inline-block tabular-nums">
+                                        {{ spellStats.formattedSpellAttack }}
+                                    </strong>
+                                </button>
+
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="spellPickerOpen = true"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-xs font-bold transition cursor-pointer"
+                                >
+                                    <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                    <span>{{ t('spells.addSpellBtn') }}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Interactive Spell Slots Grid (Levels 1-9) -->
+                        <div class="space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                                        {{ t('spells.slotsTitle') }}
+                                    </h4>
+                                    <p class="text-[11px] text-slate-500">{{ t('spells.slotsHint') }}</p>
+                                </div>
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="autoFillSpellSlots"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-semibold text-amber-300 transition cursor-pointer"
+                                >
+                                    <AppIcon name="sparkles" icon-class="w-3 h-3" />
+                                    <span>{{ t('spells.autoFillSlotsBtn') }}</span>
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+                                <div
+                                    v-for="lvl in 9"
+                                    :key="'slot-' + lvl"
+                                    class="rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition"
+                                    :class="
+                                        getSlot(lvl).max > 0
+                                            ? 'bg-slate-900/75 border-amber-500/25'
+                                            : 'bg-slate-950/60 border-slate-800/70 opacity-75'
+                                    "
+                                >
+                                    <div class="flex items-center justify-between gap-1 text-[11px]">
+                                        <span class="font-bold text-slate-300">
+                                            {{ t('spells.slotLevelShort', { level: lvl }) }}
+                                        </span>
+                                        <select
+                                            v-if="canEdit"
+                                            :value="getSlot(lvl).max"
+                                            @change="setSlotMax(lvl, Number($event.target.value))"
+                                            :aria-label="t('spells.slotMaxAria', { level: lvl })"
+                                            dir="ltr"
+                                            class="bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] font-mono font-bold text-amber-300 focus:outline-none focus:border-amber-500"
+                                        >
+                                            <option v-for="n in 5" :key="'m-' + (n - 1)" :value="n - 1">
+                                                {{ n - 1 }}
+                                            </option>
+                                        </select>
+                                        <span
+                                            v-else
+                                            dir="ltr"
+                                            class="font-mono text-[10px] font-bold text-slate-400 tabular-nums inline-block"
+                                        >
+                                            {{ Math.max(0, getSlot(lvl).max - getSlot(lvl).used) }}/{{ getSlot(lvl).max }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Clickable Arcane Slot Pips -->
+                                    <div
+                                        v-if="getSlot(lvl).max > 0"
+                                        dir="ltr"
+                                        class="flex items-center justify-center gap-1 min-h-[20px]"
+                                    >
+                                        <button
+                                            v-for="pipIdx in getSlot(lvl).max"
+                                            :key="`slot-${lvl}-pip-${pipIdx}`"
+                                            type="button"
+                                            :disabled="!canEdit"
+                                            @click="toggleSpellSlotPip(lvl, pipIdx)"
+                                            class="w-4 h-4 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                            :class="
+                                                pipIdx <= getSlot(lvl).max - getSlot(lvl).used
+                                                    ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.55)] hover:bg-amber-300'
+                                                    : 'bg-slate-950 border-slate-700 hover:border-amber-500/50'
+                                            "
+                                            :aria-label="t('spells.slotPipAria', { level: lvl, index: pipIdx })"
+                                        ></button>
+                                    </div>
+                                    <div v-else class="text-center text-[11px] font-mono text-slate-600 min-h-[20px]">
+                                        —
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Prepared & Known Spells List -->
+                        <div
+                            v-if="sortedSpells.length === 0"
+                            class="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center text-xs text-slate-400"
+                        >
+                            {{ t('spells.emptySpellbook') }}
+                        </div>
+
+                        <div v-else class="space-y-2.5">
+                            <SpellCard
+                                v-for="spell in sortedSpells"
+                                :key="spell.uid"
+                                :spell="spell"
+                                :spell-stats="spellStats"
+                                :slot-info="Number(spell.level) >= 1 ? getSlot(Number(spell.level)) : null"
+                                :can-edit="canEdit"
+                                @cast="castSpell"
+                                @roll-damage="rollSpellDamage"
+                                @remove="removeSpell"
+                            />
+                        </div>
+                    </div>
+
                     <div class="grid lg:grid-cols-2 gap-6">
                         <div class="space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -989,6 +1265,24 @@
             @close="itemPickerOpen = false"
             @add="addEquipmentItem"
         />
+
+        <!-- Spell Picker Modal -->
+        <SpellPickerModal
+            :open="spellPickerOpen"
+            :character-class="form.class"
+            :character-level="Number(form.level) || 1"
+            @close="spellPickerOpen = false"
+            @add="addSpell"
+        />
+
+        <!-- Short Rest Hit Die Modal -->
+        <ShortRestModal
+            :open="shortRestOpen"
+            :default-sides="inferredHitDie"
+            :con-mod="getMod(form.data.stats.con)"
+            @close="shortRestOpen = false"
+            @confirm="applyShortRest"
+        />
     </form>
 </template>
 
@@ -1002,8 +1296,20 @@ import DiceRoller from '../components/DiceRoller.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import EquipmentItemCard from '../components/EquipmentItemCard.vue';
 import ItemPickerModal from '../components/ItemPickerModal.vue';
+import SpellCard from '../components/SpellCard.vue';
+import SpellPickerModal from '../components/SpellPickerModal.vue';
+import ShortRestModal from '../components/ShortRestModal.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateWeaponStats } from '../utils/combatCalc';
+import {
+    CASTING_ABILITIES,
+    inferDefaultCastingAbility,
+    getDefaultSpellSlots,
+    inferHitDieSides,
+    normalizeSpellbook,
+    calculateSpellcastingStats,
+    calculateSpellEffects,
+} from '../utils/spellCalc';
 import {
     randomDie,
     createRollEntry,
@@ -1053,6 +1359,9 @@ const skillSearch = ref('');
 const proficientOnly = ref(false);
 const hpDelta = ref(5);
 const itemPickerOpen = ref(false);
+const spellPickerOpen = ref(false);
+const shortRestOpen = ref(false);
+const manualCastingAbility = ref(false);
 
 const customRaceMode = ref(false);
 const customClassMode = ref(false);
@@ -1117,6 +1426,8 @@ const defaultData = () => ({
     hp: { current: 10, max: 10 },
     skills: {},
     equipment_items: [],
+    spellbook: normalizeSpellbook(null, ''),
+    death_saves: { successes: 0, failures: 0 },
     attacks: '',
     inventory: '',
     spells: '',
@@ -1182,6 +1493,7 @@ const resetForm = () => {
     savedMessage.value = '';
     customRaceMode.value = false;
     customClassMode.value = false;
+    manualCastingAbility.value = false;
 };
 
 const profBonus = computed(() => Math.ceil((form.level || 1) / 4) + 1);
@@ -1208,12 +1520,38 @@ const proficientCount = computed(() => {
     return skillList.filter((s) => !!form.data.skills[s.key]).length;
 });
 
-const workspaceTabs = computed(() => [
-    { key: 'skills', label: t('sheet.tabSkills'), icon: 'd20', badge: `${proficientCount.value}/18` },
-    { key: 'combat', label: t('sheet.tabCombat'), icon: 'sword', badge: equippedWeapons.value.length ? String(equippedWeapons.value.length) : '' },
-    { key: 'inventory', label: t('sheet.tabInventory'), icon: 'backpack', badge: form.data.equipment_items?.length ? String(form.data.equipment_items.length) : '' },
-    { key: 'notes', label: t('sheet.tabNotes'), icon: 'scroll', badge: '' },
-]);
+const workspaceTabs = computed(() => {
+    const combatCount = equippedWeapons.value.length + sortedSpells.value.length;
+    return [
+        { key: 'skills', label: t('sheet.tabSkills'), icon: 'd20', badge: `${proficientCount.value}/18` },
+        { key: 'combat', label: t('sheet.tabCombat'), icon: 'sword', badge: combatCount ? String(combatCount) : '' },
+        { key: 'inventory', label: t('sheet.tabInventory'), icon: 'backpack', badge: form.data.equipment_items?.length ? String(form.data.equipment_items.length) : '' },
+        { key: 'notes', label: t('sheet.tabNotes'), icon: 'scroll', badge: '' },
+    ];
+});
+
+const spellStats = computed(() =>
+    calculateSpellcastingStats({
+        class: canonicalClass(form.class) || form.class,
+        level: form.level,
+        data: form.data,
+    })
+);
+
+const inferredHitDie = computed(() =>
+    inferHitDieSides(canonicalClass(form.class) || form.class)
+);
+
+const sortedSpells = computed(() => {
+    const list = Array.isArray(form.data.spellbook?.prepared_spells)
+        ? [...form.data.spellbook.prepared_spells]
+        : [];
+    return list.sort((a, b) => {
+        const lvlDiff = (Number(a.level) || 0) - (Number(b.level) || 0);
+        if (lvlDiff !== 0) return lvlDiff;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+});
 
 const equippedWeapons = computed(() => {
     const items = Array.isArray(form.data.equipment_items) ? form.data.equipment_items : [];
@@ -1285,13 +1623,244 @@ const applyHpDelta = (mode) => {
     }
 };
 
-const fullRest = () => {
+const longRest = () => {
     const max = Math.max(1, Number(form.data.hp.max) || 1);
     form.data.hp.current = max;
+
+    if (form.data.spellbook?.slots) {
+        for (let lvl = 1; lvl <= 9; lvl++) {
+            const slot = form.data.spellbook.slots[String(lvl)];
+            if (slot) slot.used = 0;
+        }
+    }
+
+    if (form.data.death_saves) {
+        form.data.death_saves.successes = 0;
+        form.data.death_saves.failures = 0;
+    }
+
     toast?.success(
-        t('sheet.fullRestToastMsg', { current: max, max }),
-        t('sheet.fullRestToastTitle')
+        t('rest.longRestToastMsg', { current: max, max }),
+        t('rest.longRestToastTitle')
     );
+};
+
+const applyShortRest = ({ count, sides }) => {
+    const rolls = Array.from({ length: count }, () => randomDie(sides));
+    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
+    const totalMod = count * getMod(form.data.stats.con);
+    const total = Math.max(0, diceSum + totalMod);
+
+    const max = Math.max(1, Number(form.data.hp.max) || 1);
+    const cur = Math.max(0, Number(form.data.hp.current) || 0);
+    const cap = Math.max(max, cur);
+    form.data.hp.current = Math.min(cap, cur + total);
+
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: 'hit_die',
+        sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: diceSum,
+        modifier: totalMod,
+        total,
+        isCrit: false,
+        isFumble: false,
+    });
+
+    toast?.success(
+        t('rest.shortRestToastMsg', {
+            rolled: total,
+            current: form.data.hp.current,
+            max,
+        }),
+        t('rest.shortRestToastTitle')
+    );
+};
+
+const toggleDeathSavePip = (field, index) => {
+    if (!canEdit.value || !form.data.death_saves) return;
+    const current = Number(form.data.death_saves[field]) || 0;
+    form.data.death_saves[field] = current === index ? index - 1 : index;
+};
+
+const rollDeathSave = () => {
+    const entry = createRollEntry(nextRollId++, { kind: 'death_save' }, 20, 0, 'normal');
+    commitSheetRoll(entry);
+
+    if (!canEdit.value || !form.data.death_saves) return;
+
+    const rolled = entry.natural;
+    if (rolled === 20) {
+        form.data.hp.current = 1;
+        form.data.death_saves.successes = 0;
+        form.data.death_saves.failures = 0;
+        toast?.success(t('deathSaves.nat20Toast'));
+    } else if (rolled === 1) {
+        form.data.death_saves.failures = Math.min(3, (form.data.death_saves.failures || 0) + 2);
+        toast?.error(t('deathSaves.nat1Toast'));
+    } else if (rolled >= 10) {
+        form.data.death_saves.successes = Math.min(3, (form.data.death_saves.successes || 0) + 1);
+        if (form.data.death_saves.successes === 3) {
+            toast?.success(t('deathSaves.stabilizedToast'));
+        }
+    } else {
+        form.data.death_saves.failures = Math.min(3, (form.data.death_saves.failures || 0) + 1);
+        if (form.data.death_saves.failures === 3) {
+            toast?.error(t('deathSaves.failedToast'));
+        }
+    }
+};
+
+const selectCastingAbility = (ability) => {
+    if (!canEdit.value || !form.data.spellbook) return;
+    form.data.spellbook.casting_ability = ability;
+    manualCastingAbility.value = true;
+};
+
+const getSlot = (lvl) => {
+    const key = String(lvl);
+    if (!form.data.spellbook?.slots?.[key]) {
+        return { max: 0, used: 0 };
+    }
+    return form.data.spellbook.slots[key];
+};
+
+const setSlotMax = (lvl, nextMax) => {
+    if (!canEdit.value || !form.data.spellbook?.slots) return;
+    const key = String(lvl);
+    const safeMax = Math.max(0, Math.min(4, Number(nextMax) || 0));
+    const currentUsed = Number(form.data.spellbook.slots[key]?.used) || 0;
+    form.data.spellbook.slots[key] = {
+        max: safeMax,
+        used: Math.min(currentUsed, safeMax),
+    };
+};
+
+const toggleSpellSlotPip = (lvl, pipIdx) => {
+    if (!canEdit.value || !form.data.spellbook?.slots) return;
+    const slot = form.data.spellbook.slots[String(lvl)];
+    if (!slot || slot.max <= 0) return;
+
+    const available = Math.max(0, slot.max - slot.used);
+    if (pipIdx <= available) {
+        // Spend down to (pipIdx - 1) available
+        slot.used = slot.max - (pipIdx - 1);
+    } else {
+        // Restore up to pipIdx available
+        slot.used = slot.max - pipIdx;
+    }
+};
+
+const autoFillSpellSlots = () => {
+    if (!canEdit.value || !form.data.spellbook) return;
+    const canonCls = canonicalClass(form.class) || form.class;
+    form.data.spellbook.slots = getDefaultSpellSlots(canonCls, Number(form.level) || 1);
+    toast?.success(
+        t('spells.autoFillSlotsToast', {
+            class: localizeClass(form.class),
+            level: form.level || 1,
+        })
+    );
+};
+
+const addSpell = (spellPayload) => {
+    if (!form.data.spellbook) {
+        form.data.spellbook = normalizeSpellbook(null, form.class);
+    }
+    if (!Array.isArray(form.data.spellbook.prepared_spells)) {
+        form.data.spellbook.prepared_spells = [];
+    }
+
+    const uid = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    form.data.spellbook.prepared_spells.push({
+        uid,
+        id: spellPayload.id || null,
+        source: spellPayload.source || 'srd',
+        name: spellPayload.name,
+        name_fa: spellPayload.name_fa || null,
+        level: Number(spellPayload.level) || 0,
+        school: spellPayload.school || 'evocation',
+        casting_time: spellPayload.casting_time || '1 Action',
+        range: spellPayload.range || '60 ft',
+        concentration: !!spellPayload.concentration,
+        ritual: !!spellPayload.ritual,
+        roll_type: spellPayload.roll_type || 'utility',
+        save_ability: spellPayload.save_ability || null,
+        damage_dice: spellPayload.damage_dice || null,
+        damage_type: spellPayload.damage_type || null,
+        add_casting_mod: !!spellPayload.add_casting_mod,
+        description: spellPayload.description || null,
+        description_fa: spellPayload.description_fa || null,
+    });
+
+    toast?.success(t('spells.addedToast', { name: localizeItemName(spellPayload) }));
+};
+
+const removeSpell = (uid) => {
+    if (!form.data.spellbook?.prepared_spells) return;
+    form.data.spellbook.prepared_spells = form.data.spellbook.prepared_spells.filter(
+        (sp) => sp.uid !== uid
+    );
+};
+
+const rollSpellAttackBonus = () => {
+    recordRoll({ kind: 'spell_cast_attack' }, 20, spellStats.value.spellAttackBonus);
+};
+
+const rollSpellDamage = (spell) => {
+    const effects = calculateSpellEffects(spell, spellStats.value);
+    if (!effects.parsedDice) return;
+
+    const rolls = Array.from({ length: effects.parsedDice.count }, () =>
+        randomDie(effects.parsedDice.sides)
+    );
+    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
+    const modifier = effects.totalFlatBonus;
+    const total = diceSum + modifier;
+
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: effects.isHealing ? 'spell_heal' : 'spell_damage',
+        spell,
+        damageType: spell.damage_type || '',
+        sides: effects.parsedDice.sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: diceSum,
+        modifier,
+        total,
+        isCrit: false,
+        isFumble: false,
+    });
+};
+
+const castSpell = (spell) => {
+    const spellLvl = Number(spell.level) || 0;
+    if (canEdit.value && spellLvl >= 1 && form.data.spellbook?.slots) {
+        const slot = form.data.spellbook.slots[String(spellLvl)];
+        if (slot && slot.max > 0 && slot.used < slot.max) {
+            slot.used += 1;
+        } else {
+            toast?.warning(t('spells.noSlotsRemainingToast', { level: spellLvl }));
+        }
+    }
+
+    const effects = calculateSpellEffects(spell, spellStats.value);
+    if (effects.hasAttackRoll) {
+        recordRoll({ kind: 'spell_attack', spell }, 20, spellStats.value.spellAttackBonus);
+        return;
+    }
+
+    if (effects.parsedDice) {
+        rollSpellDamage(spell);
+        return;
+    }
+
+    toast?.info(t('spells.utilityCastToast', { name: localizeItemName(spell) }));
 };
 
 const commitSheetRoll = (entry) => {
@@ -1445,9 +2014,16 @@ const init = async () => {
             const incoming = sheet.data || {};
             const defaults = defaultData();
 
+            const rawClass = sheet.class || '';
+            const canonClass = canonicalClass(rawClass) || rawClass;
+            const hasExplicitAbility = Boolean(incoming.spellbook?.casting_ability);
+            manualCastingAbility.value =
+                hasExplicitAbility &&
+                incoming.spellbook.casting_ability !== inferDefaultCastingAbility(canonClass);
+
             form.name = sheet.name;
             form.race = sheet.race || '';
-            form.class = sheet.class || '';
+            form.class = rawClass;
             form.level = sheet.level;
             form.campaign_id = sheet.campaign_id;
             form.data = {
@@ -1462,6 +2038,11 @@ const init = async () => {
                           uid: item.uid || `eq-loaded-${idx}-${Date.now()}`,
                       }))
                     : [],
+                spellbook: normalizeSpellbook(incoming.spellbook, canonClass),
+                death_saves: {
+                    successes: Math.max(0, Math.min(3, Number(incoming.death_saves?.successes) || 0)),
+                    failures: Math.max(0, Math.min(3, Number(incoming.death_saves?.failures) || 0)),
+                },
             };
 
             customRaceMode.value = Boolean(form.race && !canonicalRace(form.race));
@@ -1500,6 +2081,27 @@ const saveSheet = async () => {
         saving.value = false;
     }
 };
+
+watch(
+    () => form.class,
+    (nextClass) => {
+        if (!manualCastingAbility.value && form.data.spellbook) {
+            form.data.spellbook.casting_ability = inferDefaultCastingAbility(
+                canonicalClass(nextClass) || nextClass
+            );
+        }
+    }
+);
+
+watch(
+    () => Number(form.data.hp.current) || 0,
+    (nextHp, prevHp) => {
+        if (prevHp <= 0 && nextHp > 0 && form.data.death_saves) {
+            form.data.death_saves.successes = 0;
+            form.data.death_saves.failures = 0;
+        }
+    }
+);
 
 watch(
     () => [route.name, route.params.id],

@@ -461,7 +461,10 @@ const buildDiceDescriptors = (event) => {
             } else if (event.isFumble) {
                 variant = 'fumble';
             }
-        } else if (sides === 20 && event.kind !== 'weapon_damage') {
+        } else if (
+            sides === 20 &&
+            !['weapon_damage', 'spell_damage', 'spell_heal', 'hit_die'].includes(event.kind)
+        ) {
             if (event.isCrit) variant = 'crit';
             else if (event.isFumble) variant = 'fumble';
         }

@@ -1,0 +1,203 @@
+import { getAbilityMod, formatSignedMod, parseDiceExpression } from './combatCalc.js';
+
+export const SPELL_SCHOOLS = [
+    'abjuration',
+    'conjuration',
+    'divination',
+    'enchantment',
+    'evocation',
+    'illusion',
+    'necromancy',
+    'transmutation',
+];
+
+export const CASTING_ABILITIES = ['int', 'wis', 'cha'];
+
+export const ROLL_TYPES = ['attack', 'save', 'heal', 'utility'];
+
+export const SAVE_ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+const FULL_CASTERS = ['wizard', 'cleric', 'druid', 'sorcerer', 'bard', 'warlock'];
+const HALF_CASTERS = ['paladin', 'ranger', 'artificer'];
+
+const FULL_CASTER_SLOT_TABLE = [
+    [2],
+    [3],
+    [4, 2],
+    [4, 3],
+    [4, 3, 2],
+    [4, 3, 3],
+    [4, 3, 3, 1],
+    [4, 3, 3, 2],
+    [4, 3, 3, 3, 1],
+    [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2, 1],
+    [4, 3, 3, 3, 2, 1],
+    [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+export const inferDefaultCastingAbility = (className) => {
+    const cls = String(className || '').trim().toLowerCase();
+    if (['wizard', 'artificer'].includes(cls)) return 'int';
+    if (['cleric', 'druid', 'ranger'].includes(cls)) return 'wis';
+    if (['bard', 'paladin', 'sorcerer', 'warlock'].includes(cls)) return 'cha';
+    return 'int';
+};
+
+export const isKnownCasterClass = (className) => {
+    const cls = String(className || '').trim().toLowerCase();
+    return FULL_CASTERS.includes(cls) || HALF_CASTERS.includes(cls);
+};
+
+export const getMaxAccessibleSpellLevel = (className, characterLevel) => {
+    const lvl = Math.max(1, Math.min(20, Number(characterLevel) || 1));
+    const cls = String(className || '').trim().toLowerCase();
+
+    if (FULL_CASTERS.includes(cls)) {
+        return Math.min(9, Math.ceil(lvl / 2));
+    }
+    if (HALF_CASTERS.includes(cls)) {
+        return lvl < 2 ? 0 : Math.min(5, Math.ceil(lvl / 4));
+    }
+    return Math.min(4, Math.ceil(lvl / 6));
+};
+
+export const inferHitDieSides = (className) => {
+    const cls = String(className || '').trim().toLowerCase();
+    if (cls === 'barbarian') return 12;
+    if (['fighter', 'paladin', 'ranger'].includes(cls)) return 10;
+    if (['sorcerer', 'wizard'].includes(cls)) return 6;
+    return 8;
+};
+
+export const createEmptySlots = () => {
+    const slots = {};
+    for (let lvl = 1; lvl <= 9; lvl++) {
+        slots[String(lvl)] = { max: 0, used: 0 };
+    }
+    return slots;
+};
+
+export const getDefaultSpellSlots = (className, characterLevel) => {
+    const lvl = Math.max(1, Math.min(20, Number(characterLevel) || 1));
+    const cls = String(className || '').trim().toLowerCase();
+    const slots = createEmptySlots();
+
+    if (cls === 'warlock') {
+        const pactLevel = Math.min(5, Math.ceil(lvl / 2));
+        const pactCount = lvl === 1 ? 1 : lvl <= 10 ? 2 : lvl <= 16 ? 3 : 4;
+        slots[String(pactLevel)] = { max: pactCount, used: 0 };
+        return slots;
+    }
+
+    let effLevel = 0;
+    if (FULL_CASTERS.includes(cls)) {
+        effLevel = lvl;
+    } else if (HALF_CASTERS.includes(cls)) {
+        effLevel = lvl < 2 ? 0 : Math.ceil(lvl / 2);
+    }
+
+    if (effLevel <= 0) return slots;
+
+    const row = FULL_CASTER_SLOT_TABLE[effLevel - 1] || [];
+    row.forEach((maxCount, idx) => {
+        slots[String(idx + 1)] = { max: Math.min(4, maxCount), used: 0 };
+    });
+
+    return slots;
+};
+
+export const normalizeSpellbook = (rawSpellbook, className = '') => {
+    const incoming = rawSpellbook && typeof rawSpellbook === 'object' ? rawSpellbook : {};
+    const ability = CASTING_ABILITIES.includes(incoming.casting_ability)
+        ? incoming.casting_ability
+        : inferDefaultCastingAbility(className);
+
+    const slots = createEmptySlots();
+    const incomingSlots = incoming.slots && typeof incoming.slots === 'object' ? incoming.slots : {};
+
+    for (let lvl = 1; lvl <= 9; lvl++) {
+        const key = String(lvl);
+        const raw = incomingSlots[key] || {};
+        const max = Math.max(0, Math.min(4, Number(raw.max) || 0));
+        const used = Math.max(0, Math.min(max, Number(raw.used) || 0));
+        slots[key] = { max, used };
+    }
+
+    const prepared = Array.isArray(incoming.prepared_spells)
+        ? incoming.prepared_spells.map((sp, idx) => ({
+              ...sp,
+              uid: sp.uid || `sp-loaded-${idx}-${Date.now()}`,
+              level: Math.max(0, Math.min(9, Number(sp.level) || 0)),
+          }))
+        : [];
+
+    return {
+        casting_ability: ability,
+        slots,
+        prepared_spells: prepared,
+    };
+};
+
+export const calculateSpellcastingStats = (sheet) => {
+    const level = Math.max(1, Number(sheet?.level) || 1);
+    const profBonus = Math.ceil(level / 4) + 1;
+    const rawAbility = sheet?.data?.spellbook?.casting_ability;
+    const castingAbility = CASTING_ABILITIES.includes(rawAbility)
+        ? rawAbility
+        : inferDefaultCastingAbility(sheet?.class);
+
+    const castingMod = getAbilityMod(sheet?.data?.stats?.[castingAbility]);
+    const spellAttackBonus = profBonus + castingMod;
+    const spellSaveDc = 8 + profBonus + castingMod;
+
+    return {
+        castingAbility,
+        castingMod,
+        formattedCastingMod: formatSignedMod(castingMod),
+        profBonus,
+        spellAttackBonus,
+        formattedSpellAttack: formatSignedMod(spellAttackBonus),
+        spellSaveDc,
+    };
+};
+
+export const calculateSpellEffects = (spell, spellStats) => {
+    const parsedDice = parseDiceExpression(spell?.damage_dice || '');
+    const modAdd = spell?.add_casting_mod ? (Number(spellStats?.castingMod) || 0) : 0;
+
+    let baseDice = '';
+    let totalFlatBonus = modAdd;
+    let diceFormula = '';
+
+    if (parsedDice) {
+        baseDice = `${parsedDice.count}d${parsedDice.sides}`;
+        totalFlatBonus = parsedDice.flatBonus + modAdd;
+        if (totalFlatBonus > 0) {
+            diceFormula = `${baseDice} + ${totalFlatBonus}`;
+        } else if (totalFlatBonus < 0) {
+            diceFormula = `${baseDice} - ${Math.abs(totalFlatBonus)}`;
+        } else {
+            diceFormula = baseDice;
+        }
+    } else if (spell?.damage_dice) {
+        baseDice = String(spell.damage_dice).trim();
+        diceFormula = baseDice;
+    }
+
+    return {
+        parsedDice,
+        totalFlatBonus,
+        diceFormula,
+        hasAttackRoll: spell?.roll_type === 'attack',
+        hasSave: spell?.roll_type === 'save' && !!spell?.save_ability,
+        isHealing: spell?.roll_type === 'heal' || spell?.damage_type === 'healing',
+    };
+};

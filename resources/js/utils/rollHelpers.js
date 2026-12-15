@@ -22,6 +22,15 @@ export const setPrivateRoll = (nextValue) => {
     }
 };
 
+export const MULTI_DIE_ROLL_KINDS = [
+    'weapon_damage',
+    'spell_damage',
+    'spell_heal',
+    'hit_die',
+];
+
+export const isMultiDieRollKind = (kind) => MULTI_DIE_ROLL_KINDS.includes(kind);
+
 export const randomDie = (sides) => Math.floor(Math.random() * sides) + 1;
 
 export const buildRollTitle = (entry, helpers) => {
@@ -37,12 +46,31 @@ export const buildRollTitle = (entry, helpers) => {
     if (entry.kind === 'initiative') {
         return t('dice.initiativeTitle');
     }
+    if (entry.kind === 'spell_cast_attack') {
+        return t('spells.spellAttackTitle');
+    }
+    if (entry.kind === 'death_save') {
+        return t('deathSaves.rollTitle');
+    }
+    if (entry.kind === 'hit_die') {
+        return t('rest.hitDieRollTitle', { die: `d${entry.sides}` });
+    }
     if (entry.kind === 'weapon_attack') {
         return `${localizeItemName(entry.item)} — ${t('dice.attackSuffix')}`;
     }
     if (entry.kind === 'weapon_damage') {
         const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
         return `${localizeItemName(entry.item)} — ${t('dice.damageSuffix')}${dmgLabel}`;
+    }
+    if (entry.kind === 'spell_attack') {
+        return `${localizeItemName(entry.spell)} — ${t('dice.attackSuffix')}`;
+    }
+    if (entry.kind === 'spell_heal') {
+        return `${localizeItemName(entry.spell)} — ${t('spells.healSuffix')}`;
+    }
+    if (entry.kind === 'spell_damage') {
+        const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
+        return `${localizeItemName(entry.spell)} — ${t('dice.damageSuffix')}${dmgLabel}`;
     }
     if (entry.kind === 'die') {
         return t('dice.quickDieTitle', { sides: entry.sides });
@@ -61,7 +89,7 @@ export const buildRollFormula = (entry) => {
               ? ` + ${modifier}`
               : ` - ${Math.abs(modifier)}`;
 
-    if (entry.kind === 'weapon_damage') {
+    if (isMultiDieRollKind(entry.kind)) {
         return `${entry.rolls.length}d${entry.sides} [${entry.rolls.join(', ')}]${modPart}`;
     }
 
@@ -94,6 +122,7 @@ export const createRollEntry = (id, meta, sides, modifier = 0, rollMode = 'norma
         key: meta.key || '',
         label: meta.label || '',
         item: meta.item || null,
+        spell: meta.spell || null,
         damageType: meta.damageType || '',
         sides,
         mode: rollMode,
