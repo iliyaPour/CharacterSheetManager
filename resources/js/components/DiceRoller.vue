@@ -112,24 +112,33 @@
                             <span class="text-xs font-semibold uppercase tracking-wider text-slate-300 truncate">
                                 {{ rollTitle(displayedRoll) }}
                             </span>
-                            <span
-                                v-if="displayedRoll.isCrit"
-                                class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shrink-0"
-                            >
-                                {{ t('dice.natural20') }}
-                            </span>
-                            <span
-                                v-else-if="displayedRoll.isFumble"
-                                class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0"
-                            >
-                                {{ t('dice.natural1') }}
-                            </span>
-                            <span
-                                v-else-if="displayedRoll.kind !== 'weapon_damage' && displayedRoll.mode !== 'normal' && displayedRoll.sides === 20"
-                                class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
-                            >
-                                {{ displayedRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
-                            </span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span
+                                    v-if="displayedRoll.isPrivate"
+                                    class="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200"
+                                >
+                                    <AppIcon name="eye-off" icon-class="w-2.5 h-2.5" />
+                                    <span>{{ t('dice.privateBadge') }}</span>
+                                </span>
+                                <span
+                                    v-if="displayedRoll.isCrit"
+                                    class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 shrink-0"
+                                >
+                                    {{ t('dice.natural20') }}
+                                </span>
+                                <span
+                                    v-else-if="displayedRoll.isFumble"
+                                    class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0"
+                                >
+                                    {{ t('dice.natural1') }}
+                                </span>
+                                <span
+                                    v-else-if="displayedRoll.kind !== 'weapon_damage' && displayedRoll.mode !== 'normal' && displayedRoll.sides === 20"
+                                    class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0"
+                                >
+                                    {{ displayedRoll.mode === 'adv' ? t('dice.advantageLabel') : t('dice.disadvantageLabel') }}
+                                </span>
+                            </div>
                         </div>
 
                         <div class="mt-2 flex items-baseline justify-between gap-3">
@@ -203,26 +212,49 @@
                         </button>
                     </div>
 
-                    <!-- 3D Dice Animation Toggle -->
-                    <div class="flex items-center justify-between gap-2 pt-1">
-                        <span class="text-[11px] text-slate-400 font-medium">
-                            {{ t('dice.dice3dLabel') }}
-                        </span>
-                        <button
-                            type="button"
-                            @click="toggle3DDice"
-                            :aria-pressed="use3DDice"
-                            :title="t('dice.toggle3dTitle')"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
-                            :class="
-                                use3DDice
-                                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
-                                    : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                            "
-                        >
-                            <AppIcon :name="use3DDice ? 'd20' : 'zap'" icon-class="w-3.5 h-3.5" />
-                            <span>{{ use3DDice ? t('dice.dice3dOn') : t('dice.dice3dOff') }}</span>
-                        </button>
+                    <!-- Dice Tray Settings (3D & Private Mode) -->
+                    <div class="pt-1 space-y-2 border-t border-slate-800/60">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-400 font-medium">
+                                {{ t('dice.dice3dLabel') }}
+                            </span>
+                            <button
+                                type="button"
+                                @click="toggle3DDice"
+                                :aria-pressed="use3DDice"
+                                :title="t('dice.toggle3dTitle')"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer shrink-0"
+                                :class="
+                                    use3DDice
+                                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                                "
+                            >
+                                <AppIcon :name="use3DDice ? 'd20' : 'zap'" icon-class="w-3.5 h-3.5" />
+                                <span>{{ use3DDice ? t('dice.dice3dOn') : t('dice.dice3dOff') }}</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-slate-400 font-medium inline-flex items-center gap-1.5">
+                                <AppIcon name="eye-off" icon-class="w-3.5 h-3.5 text-violet-400 shrink-0" />
+                                <span>{{ t('dice.privateRollLabel') }}</span>
+                            </span>
+                            <button
+                                type="button"
+                                @click="setPrivateRoll(!isPrivateRoll)"
+                                :aria-pressed="isPrivateRoll"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer shrink-0"
+                                :class="
+                                    isPrivateRoll
+                                        ? 'bg-violet-500/20 border-violet-400/50 text-violet-200 hover:bg-violet-500/30'
+                                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                                "
+                            >
+                                <AppIcon :name="isPrivateRoll ? 'eye-off' : 'eye'" icon-class="w-3.5 h-3.5" />
+                                <span>{{ isPrivateRoll ? t('dice.privateOn') : t('dice.privateOff') }}</span>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Compact History -->
@@ -275,6 +307,12 @@
             <span class="font-display text-xs font-bold tracking-wider uppercase">
                 {{ open ? t('dice.hideTrayBtn') : t('dice.rollerBtn') }}
             </span>
+            <AppIcon
+                v-if="isPrivateRoll"
+                name="eye-off"
+                icon-class="w-3.5 h-3.5 text-violet-300 shrink-0"
+                :title="t('dice.privateRollLabel')"
+            />
             <span
                 v-if="!open && displayedRoll && !isRolling3D"
                 dir="ltr"
@@ -297,6 +335,7 @@
 import { ref, computed, watch, defineAsyncComponent, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
+import { buildRollTitle, isPrivateRoll, setPrivateRoll } from '../utils/rollHelpers';
 
 const Dice3DOverlay = defineAsyncComponent(() => import('./Dice3DOverlay.vue'));
 
@@ -434,29 +473,14 @@ const modes = computed(() => [
     { key: 'dis', label: t('dice.modeDis') },
 ]);
 
-const rollTitle = (entry) => {
-    if (!entry) return '';
-    if (entry.kind === 'ability') {
-        return t('dice.checkTitle', { label: abilityLabel(entry.key) });
-    }
-    if (entry.kind === 'skill') {
-        return t('dice.checkTitle', { label: skillLabel(entry.key) });
-    }
-    if (entry.kind === 'initiative') {
-        return t('dice.initiativeTitle');
-    }
-    if (entry.kind === 'weapon_attack') {
-        return `${localizeItemName(entry.item)} — ${t('dice.attackSuffix')}`;
-    }
-    if (entry.kind === 'weapon_damage') {
-        const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
-        return `${localizeItemName(entry.item)} — ${t('dice.damageSuffix')}${dmgLabel}`;
-    }
-    if (entry.kind === 'die') {
-        return t('dice.quickDieTitle', { sides: entry.sides });
-    }
-    return entry.label || '';
-};
+const rollTitle = (entry) =>
+    buildRollTitle(entry, {
+        t,
+        abilityLabel,
+        skillLabel,
+        localizeItemName,
+        localizeDamageType,
+    });
 
 const rollCardClass = computed(() => {
     if (!displayedRoll.value) return 'bg-slate-950 border-slate-800';

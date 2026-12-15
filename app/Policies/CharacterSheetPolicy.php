@@ -19,7 +19,7 @@ class CharacterSheetPolicy
     /**
      * Determine whether the user can view the model.
      */
-   public function view(User $user, CharacterSheet $sheet): bool
+    public function view(User $user, CharacterSheet $sheet): bool
     {
         if ($sheet->user_id === $user->id) {
             return true;
@@ -30,9 +30,16 @@ class CharacterSheetPolicy
         }
 
         $campaign = $sheet->campaign;
+        if (! $campaign) {
+            return false;
+        }
 
-        return $campaign->dm_id === $user->id
-            || $campaign->players()->where('user_id', $user->id)->exists();
+        if ($campaign->dm_id === $user->id) {
+            return true;
+        }
+
+        return $campaign->players_can_view_sheets === true
+            && $campaign->players()->where('users.id', $user->id)->exists();
     }
 
     public function update(User $user, CharacterSheet $sheet): bool

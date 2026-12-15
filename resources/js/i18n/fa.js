@@ -156,6 +156,16 @@ export default {
         acShort: 'زره',
         speedShort: 'سرعت {speed} فوت',
         viewSheet: 'مشاهده شیت',
+        privacyToggleLabel: 'اجازه مشاهده شیت هم‌تیمی‌ها به بازیکنان',
+        privacyPublicHint: 'بازیکنان می‌توانند جزئیات کامل شیت هم‌تیمی‌ها را ببینند',
+        privacyPrivateHint: 'شیت هم‌تیمی‌ها مخفی است (فقط وضعیت سلامت)',
+        privacySaving: 'در حال ذخیره...',
+        privacyUpdatedPublicToast: 'مشاهده شیت هم‌تیمی‌ها برای بازیکنان فعال شد.',
+        privacyUpdatedPrivateToast: 'شیت هم‌تیمی‌ها از دید سایر بازیکنان مخفی شد.',
+        privacyUpdateError: 'تغییر تنظیمات حریم خصوصی کمپین انجام نشد.',
+        sheetsLockedBanner: 'مشاهده جزئیات کامل شیت هم‌تیمی‌ها توسط بازیگردان محدود شده است.',
+        sheetHiddenByDm: 'مخفی‌شده توسط بازیگردان',
+        healthStatusLabel: 'وضعیت',
     },
 
     join: {
@@ -207,6 +217,20 @@ export default {
         toggle3dTitle: 'تغییر وضعیت نمایش تاس سه‌بعدی',
         rolling3d: 'در حال پرتاب تاس سه‌بعدی...',
         clickToDismiss: 'برای بستن کلیک کنید',
+        privateRollLabel: 'تاس مخفی (فقط برای DM)',
+        privateBadge: 'مخفی',
+        privateOn: 'مخفی',
+        privateOff: 'عمومی',
+    },
+
+    rollFeed: {
+        title: 'گزارش زنده تاس‌های کمپین',
+        drawerBtn: 'گزارش تاس‌ها',
+        liveBadge: 'زنده',
+        empty: 'هنوز تاسی ثبت نشده است. اولین تاس را بریزید تا در میز نمایش داده شود!',
+        loadError: 'دریافت گزارش تاس‌ها ناموفق بود.',
+        closeBtn: 'بستن گزارش تاس‌ها',
+        dmRoller: 'بازیگردان (DM)',
     },
 
     sheet: {
@@ -369,6 +393,7 @@ export default {
         dmOnlyCreateItem: 'فقط بازیگردان می‌تواند آیتم کمپین بسازد.',
         dmOnlyUpdateItem: 'فقط بازیگردان می‌تواند آیتم کمپین را ویرایش کند.',
         dmOnlyDeleteItem: 'فقط بازیگردان می‌تواند آیتم کمپین را حذف کند.',
+        dmOnlyUpdateSettings: 'فقط بازیگردان می‌تواند تنظیمات کمپین را تغییر دهد.',
     },
 
     itemTypes: {

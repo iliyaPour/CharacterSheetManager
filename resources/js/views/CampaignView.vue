@@ -27,7 +27,7 @@
         </router-link>
     </div>
 
-    <div v-else-if="campaign" class="space-y-6 sm:space-y-8">
+    <div v-else-if="campaign" class="space-y-6 sm:space-y-8 pb-20">
         <!-- Back Navigation -->
         <div class="flex items-center justify-between">
             <router-link
@@ -148,6 +148,15 @@
             </span>
         </section>
 
+        <!-- Live Campaign Dice Feed -->
+        <section>
+            <CampaignRollFeed
+                :campaign-id="campaign.id"
+                :is-dm="isDm"
+                :incoming-roll="latestBroadcastRoll"
+            />
+        </section>
+
         <!-- Party Character Sheets -->
         <section class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -170,6 +179,76 @@
                 </router-link>
             </div>
 
+            <!-- DM Sheet Visibility Control -->
+            <div
+                v-if="isDm"
+                class="rounded-2xl bg-slate-950/75 border border-slate-800/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-start"
+            >
+                <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <span
+                        class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"
+                        :class="
+                            campaign.players_can_view_sheets
+                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                                : 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                        "
+                    >
+                        <AppIcon :name="campaign.players_can_view_sheets ? 'eye' : 'lock'" icon-class="w-4 h-4" />
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-xs sm:text-sm font-semibold text-slate-100">
+                            {{ t('campaign.privacyToggleLabel') }}
+                        </p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">
+                            {{
+                                updatingPrivacy
+                                    ? t('campaign.privacySaving')
+                                    : campaign.players_can_view_sheets
+                                      ? t('campaign.privacyPublicHint')
+                                      : t('campaign.privacyPrivateHint')
+                            }}
+                        </p>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="!!campaign.players_can_view_sheets"
+                    :disabled="updatingPrivacy"
+                    @click="toggleSheetPrivacy"
+                    class="inline-flex items-center self-start sm:self-center shrink-0 cursor-pointer disabled:opacity-50"
+                    :aria-label="t('campaign.privacyToggleLabel')"
+                >
+                    <span
+                        class="relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-200"
+                        :class="
+                            campaign.players_can_view_sheets
+                                ? 'bg-emerald-500/80 border-emerald-400'
+                                : 'bg-slate-800 border-slate-700'
+                        "
+                    >
+                        <span
+                            class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200"
+                            :class="
+                                campaign.players_can_view_sheets
+                                    ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                    : 'ltr:translate-x-1 rtl:-translate-x-1'
+                            "
+                        ></span>
+                    </span>
+                </button>
+            </div>
+
+            <!-- Player Privacy Info Strip -->
+            <div
+                v-else-if="!campaign.players_can_view_sheets"
+                class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2 text-start"
+            >
+                <AppIcon name="lock" icon-class="w-4 h-4 text-amber-400 shrink-0" />
+                <span>{{ t('campaign.sheetsLockedBanner') }}</span>
+            </div>
+
             <div
                 v-if="!campaign.character_sheets || campaign.character_sheets.length === 0"
                 class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
@@ -185,11 +264,17 @@
             </div>
 
             <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                <router-link
+                <component
+                    :is="sheet.can_view !== false ? 'router-link' : 'div'"
                     v-for="sheet in campaign.character_sheets"
                     :key="sheet.id"
-                    :to="{ name: 'sheet-detail', params: { id: sheet.id } }"
-                    class="fantasy-card group rounded-2xl p-4 sm:p-5 hover:border-amber-400/70 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between text-start min-w-0"
+                    :to="sheet.can_view !== false ? { name: 'sheet-detail', params: { id: sheet.id } } : undefined"
+                    class="fantasy-card group rounded-2xl p-4 sm:p-5 transition duration-200 flex flex-col justify-between text-start min-w-0"
+                    :class="
+                        sheet.can_view !== false
+                            ? 'hover:border-amber-400/70 hover:-translate-y-0.5'
+                            : 'border-slate-800/80 bg-slate-950/55 opacity-95'
+                    "
                 >
                     <div class="space-y-3">
                         <div class="flex items-center justify-between gap-2 text-xs">
@@ -203,7 +288,10 @@
                         </div>
 
                         <div>
-                            <h3 class="font-display text-lg font-bold text-white group-hover:text-amber-300 transition truncate">
+                            <h3
+                                class="font-display text-lg font-bold text-white transition truncate"
+                                :class="{ 'group-hover:text-amber-300': sheet.can_view !== false }"
+                            >
                                 {{ sheet.name }}
                             </h3>
                             <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
@@ -216,8 +304,11 @@
                             </div>
                         </div>
 
-                        <!-- Live HP Bar & AC Shield -->
-                        <div class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3">
+                        <!-- Live HP Bar & AC Shield (when viewable) -->
+                        <div
+                            v-if="sheet.can_view !== false"
+                            class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3"
+                        >
                             <div class="flex-1 min-w-0 space-y-1.5">
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
@@ -244,9 +335,30 @@
                                 </span>
                             </div>
                         </div>
+
+                        <!-- Generalized Status Badge (when hidden by DM) -->
+                        <div
+                            v-else
+                            class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center justify-between gap-2"
+                        >
+                            <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                <AppIcon name="heart" icon-class="w-3.5 h-3.5 text-rose-400/80 shrink-0" />
+                                <span>{{ t('campaign.healthStatusLabel') }}</span>
+                            </span>
+
+                            <span
+                                class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
+                                :class="healthStatusMeta(sheet.health_status).class"
+                            >
+                                {{ healthStatusMeta(sheet.health_status).label }}
+                            </span>
+                        </div>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <div
+                        v-if="sheet.can_view !== false"
+                        class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs"
+                    >
                         <span class="text-slate-500 font-mono tabular-nums">
                             {{ t('campaign.speedShort', { speed: sheet.data?.speed ?? 30 }) }}
                         </span>
@@ -255,7 +367,18 @@
                             <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
                         </span>
                     </div>
-                </router-link>
+
+                    <div
+                        v-else
+                        class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-500"
+                        :title="t('campaign.sheetHiddenByDm')"
+                    >
+                        <span class="inline-flex items-center gap-1.5">
+                            <AppIcon name="lock" icon-class="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+                            <span>{{ t('campaign.sheetHiddenByDm') }}</span>
+                        </span>
+                    </div>
+                </component>
             </div>
         </section>
 
@@ -410,6 +533,16 @@
             @close="itemModalOpen = false"
             @saved="onItemSaved"
         />
+
+        <!-- Built-in Quick D20 Dice Roller -->
+        <DiceRoller
+            v-model:open="diceOpen"
+            v-model:roll-mode="rollMode"
+            :last-roll="lastRoll"
+            :history="rollHistory"
+            @roll-die="rollQuickDie"
+            @clear-history="clearDiceHistory"
+        />
     </div>
 </template>
 
@@ -420,13 +553,22 @@ import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
+import CampaignRollFeed from '../components/CampaignRollFeed.vue';
+import DiceRoller from '../components/DiceRoller.vue';
 import { useI18n } from '../composables/useI18n';
+import {
+    createRollEntry,
+    broadcastCampaignRoll,
+    isPrivateRoll,
+} from '../utils/rollHelpers';
 
 const route = useRoute();
 const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
 const {
     t,
+    abilityLabel,
+    skillLabel,
     localizeRace,
     localizeClass,
     localizeItemName,
@@ -438,15 +580,102 @@ const {
     translateApiMessage,
 } = useI18n();
 
+const rollI18nHelpers = {
+    t,
+    abilityLabel,
+    skillLabel,
+    localizeItemName,
+    localizeDamageType,
+};
+
 const loading = ref(true);
 const error = ref('');
 const campaign = ref(null);
 const isDm = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
+const updatingPrivacy = ref(false);
 
 const itemModalOpen = ref(false);
 const editingItem = ref(null);
+
+// Built-in Dice Roller & Live Roll Feed sync
+const diceOpen = ref(false);
+const rollMode = ref('normal');
+const lastRoll = ref(null);
+const rollHistory = ref([]);
+const latestBroadcastRoll = ref(null);
+let nextRollId = 1;
+
+const healthStatusMeta = (status) => {
+    switch (status) {
+        case 'unconscious':
+            return {
+                label: t('hp.unconscious'),
+                class: 'bg-rose-500/20 border-rose-500/50 text-rose-300',
+            };
+        case 'critical':
+            return {
+                label: t('hp.critical'),
+                class: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
+            };
+        case 'bloodied':
+            return {
+                label: t('hp.bloodied'),
+                class: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+            };
+        default:
+            return {
+                label: t('hp.healthy'),
+                class: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300',
+            };
+    }
+};
+
+const toggleSheetPrivacy = async () => {
+    if (!campaign.value || !isDm.value || updatingPrivacy.value) return;
+    updatingPrivacy.value = true;
+    const nextValue = !campaign.value.players_can_view_sheets;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, {
+            players_can_view_sheets: nextValue,
+        });
+        campaign.value.players_can_view_sheets = Boolean(
+            data.players_can_view_sheets ?? nextValue
+        );
+        toast?.success(
+            campaign.value.players_can_view_sheets
+                ? t('campaign.privacyUpdatedPublicToast')
+                : t('campaign.privacyUpdatedPrivateToast')
+        );
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'campaign.privacyUpdateError'));
+    } finally {
+        updatingPrivacy.value = false;
+    }
+};
+
+const rollQuickDie = (sides) => {
+    if (!campaign.value) return;
+    const entry = createRollEntry(nextRollId++, { kind: 'die' }, sides, 0, rollMode.value);
+    entry.isPrivate = isPrivateRoll.value;
+
+    lastRoll.value = entry;
+    rollHistory.value = [entry, ...rollHistory.value].slice(0, 10);
+    diceOpen.value = true;
+
+    broadcastCampaignRoll(campaign.value.id, entry, rollI18nHelpers, {
+        characterName: isDm.value ? t('rollFeed.dmRoller') : '',
+        isPrivate: entry.isPrivate,
+    }).then((saved) => {
+        if (saved) latestBroadcastRoll.value = saved;
+    });
+};
+
+const clearDiceHistory = () => {
+    rollHistory.value = lastRoll.value ? [lastRoll.value] : [];
+};
 
 const formatTableMembers = (count) => {
     const safeCount = Number(count) || 1;

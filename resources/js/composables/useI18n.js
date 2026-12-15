@@ -90,11 +90,13 @@ const KNOWN_API_MESSAGE_MAP = {
     'Invalid invite code.': 'apiErrors.invalidInviteCode',
     'You are dm of this campaign': 'apiErrors.alreadyDm',
     'you are not a member of this campaign.': 'apiErrors.notMember',
+    'You are not a member of this campaign.': 'apiErrors.notMember',
     'You are not part of this campaign.': 'apiErrors.notPartOfCampaign',
     'This action is unauthorized.': 'apiErrors.unauthorized',
     'Only the DM can create campaign items.': 'apiErrors.dmOnlyCreateItem',
     'Only the DM can update campaign items.': 'apiErrors.dmOnlyUpdateItem',
     'Only the DM can delete campaign items.': 'apiErrors.dmOnlyDeleteItem',
+    'Only the DM can update campaign settings.': 'apiErrors.dmOnlyUpdateSettings',
 };
 
 export function useI18n() {

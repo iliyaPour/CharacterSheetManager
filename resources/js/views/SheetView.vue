@@ -138,8 +138,23 @@
                 <!-- Actions -->
                 <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto shrink-0">
                     <button
+                        v-if="form.campaign_id"
                         type="button"
-                        @click="diceOpen = !diceOpen"
+                        @click="toggleRollFeed"
+                        class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer"
+                        :class="
+                            rollFeedOpen
+                                ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-emerald-300'
+                        "
+                    >
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                        <span>{{ t('rollFeed.drawerBtn') }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="toggleDiceTray"
                         class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-amber-300 transition cursor-pointer"
                     >
                         <AppIcon name="d20" icon-class="w-4 h-4" />
@@ -934,6 +949,29 @@
             </div>
         </section>
 
+        <!-- Live Party Roll Feed Quick Drawer -->
+        <Transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="opacity-0 translate-y-3 scale-95"
+            enter-to-class="opacity-100 translate-y-0 scale-100"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0 scale-100"
+            leave-to-class="opacity-0 translate-y-2 scale-95"
+        >
+            <div
+                v-if="form.campaign_id && rollFeedOpen"
+                class="fixed bottom-16 sm:bottom-4 start-3 sm:start-4 z-30 w-[min(calc(100vw-1.5rem),22.5rem)] max-h-[75dvh]"
+            >
+                <CampaignRollFeed
+                    :campaign-id="form.campaign_id"
+                    :incoming-roll="latestBroadcastRoll"
+                    compact
+                    closable
+                    @close="rollFeedOpen = false"
+                />
+            </div>
+        </Transition>
+
         <!-- Built-in Quick D20 Dice Roller -->
         <DiceRoller
             v-model:open="diceOpen"
@@ -961,10 +999,17 @@ import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import DiceRoller from '../components/DiceRoller.vue';
+import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import EquipmentItemCard from '../components/EquipmentItemCard.vue';
 import ItemPickerModal from '../components/ItemPickerModal.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateWeaponStats } from '../utils/combatCalc';
+import {
+    randomDie,
+    createRollEntry,
+    broadcastCampaignRoll,
+    isPrivateRoll,
+} from '../utils/rollHelpers';
 
 const route = useRoute();
 const router = useRouter();
@@ -977,12 +1022,21 @@ const {
     localizeRace,
     localizeClass,
     localizeItemName,
+    localizeDamageType,
     canonicalRace,
     canonicalClass,
     raceOptions,
     classOptions,
     translateApiMessage,
 } = useI18n();
+
+const rollI18nHelpers = {
+    t,
+    abilityLabel,
+    skillLabel,
+    localizeItemName,
+    localizeDamageType,
+};
 
 const isCreate = computed(() => route.name === 'sheet-create');
 const loading = ref(true);
@@ -1003,12 +1057,28 @@ const itemPickerOpen = ref(false);
 const customRaceMode = ref(false);
 const customClassMode = ref(false);
 
-// Built-in D20 Dice Roller State
+// Built-in D20 Dice Roller & Campaign Roll Feed State
 const diceOpen = ref(false);
+const rollFeedOpen = ref(false);
 const rollMode = ref('normal');
 const lastRoll = ref(null);
 const rollHistory = ref([]);
+const latestBroadcastRoll = ref(null);
 let nextRollId = 1;
+
+const toggleRollFeed = () => {
+    rollFeedOpen.value = !rollFeedOpen.value;
+    if (rollFeedOpen.value && typeof window !== 'undefined' && window.innerWidth < 640) {
+        diceOpen.value = false;
+    }
+};
+
+const toggleDiceTray = () => {
+    diceOpen.value = !diceOpen.value;
+    if (diceOpen.value && typeof window !== 'undefined' && window.innerWidth < 640) {
+        rollFeedOpen.value = false;
+    }
+};
 
 const abilityKeys = [
     { key: 'str', short: 'STR' },
@@ -1224,43 +1294,28 @@ const fullRest = () => {
     );
 };
 
-const randomDie = (sides) => Math.floor(Math.random() * sides) + 1;
-
-const recordRoll = (meta, sides, modifier = 0) => {
-    const useAdvantage = sides === 20 && rollMode.value !== 'normal';
-    const rolls = useAdvantage ? [randomDie(sides), randomDie(sides)] : [randomDie(sides)];
-
-    let chosenIndex = 0;
-    if (useAdvantage) {
-        if (rollMode.value === 'adv') {
-            chosenIndex = rolls[1] > rolls[0] ? 1 : 0;
-        } else {
-            chosenIndex = rolls[1] < rolls[0] ? 1 : 0;
-        }
-    }
-
-    const natural = rolls[chosenIndex];
-    const total = natural + modifier;
-
-    const entry = {
-        id: nextRollId++,
-        kind: meta.kind,
-        key: meta.key || '',
-        label: meta.label || '',
-        sides,
-        mode: rollMode.value,
-        rolls,
-        chosenIndex,
-        natural,
-        modifier,
-        total,
-        isCrit: sides === 20 && natural === 20,
-        isFumble: sides === 20 && natural === 1,
-    };
-
+const commitSheetRoll = (entry) => {
+    entry.isPrivate = isPrivateRoll.value;
     lastRoll.value = entry;
     rollHistory.value = [entry, ...rollHistory.value].slice(0, 10);
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+        rollFeedOpen.value = false;
+    }
     diceOpen.value = true;
+
+    if (form.campaign_id) {
+        broadcastCampaignRoll(form.campaign_id, entry, rollI18nHelpers, {
+            characterName: canEdit.value ? (form.name?.trim() || ownerName.value) : '',
+            isPrivate: entry.isPrivate,
+        }).then((saved) => {
+            if (saved) latestBroadcastRoll.value = saved;
+        });
+    }
+};
+
+const recordRoll = (meta, sides, modifier = 0) => {
+    const entry = createRollEntry(nextRollId++, meta, sides, modifier, rollMode.value);
+    commitSheetRoll(entry);
 };
 
 const rollCheck = (meta, modifier) => {
@@ -1292,7 +1347,7 @@ const rollWeaponDamage = (item) => {
     const modifier = calc.totalFlatBonus;
     const total = diceSum + modifier;
 
-    const entry = {
+    commitSheetRoll({
         id: nextRollId++,
         kind: 'weapon_damage',
         item,
@@ -1306,11 +1361,7 @@ const rollWeaponDamage = (item) => {
         total,
         isCrit: false,
         isFumble: false,
-    };
-
-    lastRoll.value = entry;
-    rollHistory.value = [entry, ...rollHistory.value].slice(0, 10);
-    diceOpen.value = true;
+    });
 };
 
 const addEquipmentItem = (catalogItem) => {
@@ -1376,6 +1427,8 @@ const init = async () => {
     loading.value = true;
     loadError.value = '';
     savedMessage.value = '';
+    latestBroadcastRoll.value = null;
+    rollFeedOpen.value = false;
 
     try {
         if (isCreate.value) {

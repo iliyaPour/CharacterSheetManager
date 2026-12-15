@@ -7,7 +7,15 @@ use Illuminate\Support\Str;
 
 class Campaign extends Model
 {
-    protected $fillable = ['dm_id', 'name', 'description', 'invite_code'];
+    protected $fillable = ['dm_id', 'name', 'description', 'invite_code', 'players_can_view_sheets'];
+
+    protected $attributes = [
+        'players_can_view_sheets' => true,
+    ];
+
+    protected $casts = [
+        'players_can_view_sheets' => 'boolean',
+    ];
 
     protected static function booted(): void
     {
@@ -40,5 +48,19 @@ class Campaign extends Model
     public function items()
     {
         return $this->hasMany(CampaignItem::class);
+    }
+
+    public function rolls()
+    {
+        return $this->hasMany(CampaignRoll::class);
+    }
+
+    /**
+     * Check whether the given user is either the DM or a joined player in this campaign.
+     */
+    public function isMember(User $user): bool
+    {
+        return $this->dm_id === $user->id
+            || $this->players()->where('users.id', $user->id)->exists();
     }
 }

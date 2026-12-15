@@ -156,6 +156,16 @@ export default {
         acShort: 'AC',
         speedShort: 'SPD {speed} ft',
         viewSheet: 'View Sheet',
+        privacyToggleLabel: 'Allow players to view party sheets',
+        privacyPublicHint: 'Players can inspect teammates’ full sheets',
+        privacyPrivateHint: 'Teammate sheets are hidden (health status only)',
+        privacySaving: 'Updating...',
+        privacyUpdatedPublicToast: 'Party character sheets are now visible to players.',
+        privacyUpdatedPrivateToast: 'Party character sheets are now hidden from other players.',
+        privacyUpdateError: 'Could not update campaign privacy settings.',
+        sheetsLockedBanner: 'Full party sheets are currently hidden by the DM.',
+        sheetHiddenByDm: 'Sheet hidden by DM',
+        healthStatusLabel: 'Condition',
     },
 
     join: {
@@ -207,6 +217,20 @@ export default {
         toggle3dTitle: 'Toggle 3D Dice Animation',
         rolling3d: 'Rolling 3D dice...',
         clickToDismiss: 'Click to dismiss',
+        privateRollLabel: 'Private Roll (DM Only)',
+        privateBadge: 'Private',
+        privateOn: 'Secret',
+        privateOff: 'Public',
+    },
+
+    rollFeed: {
+        title: 'Live Party Roll Log',
+        drawerBtn: 'Roll Log',
+        liveBadge: 'Live',
+        empty: 'No rolls recorded yet. Roll any check, attack, or die to share it with your table!',
+        loadError: 'Could not sync roll feed.',
+        closeBtn: 'Close roll log',
+        dmRoller: 'DM',
     },
 
     sheet: {
@@ -369,6 +393,7 @@ export default {
         dmOnlyCreateItem: 'Only the DM can create campaign items.',
         dmOnlyUpdateItem: 'Only the DM can update campaign items.',
         dmOnlyDeleteItem: 'Only the DM can delete campaign items.',
+        dmOnlyUpdateSettings: 'Only the DM can update campaign settings.',
     },
 
     itemTypes: {

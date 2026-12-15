@@ -62,12 +62,11 @@ class CampaignController extends Controller
     {
         $user = $request->user();
 
-        $isMember = $campaign->dm_id === $user->id
-            || $campaign->players()->where('user_id', $user->id)->exists();
-
-        if (! $isMember) {
+        if (! $campaign->isMember($user)) {
             return response()->json(['message' => 'you are not a member of this campaign.'], 403);
         }
+
+        $isDm = $campaign->dm_id === $user->id;
 
         $campaign->load([
             'dm:id,name',
@@ -76,10 +75,66 @@ class CampaignController extends Controller
             'items' => fn ($query) => $query->latest(),
         ]);
 
+        $campaign->setRelation(
+            'characterSheets',
+            $campaign->characterSheets->map(function ($sheet) use ($isDm, $user, $campaign) {
+                $canView = $isDm
+                    || $sheet->user_id === $user->id
+                    || (bool) $campaign->players_can_view_sheets;
+
+                $rawData = is_array($sheet->data) ? $sheet->data : [];
+                $sheet->setAttribute('health_status', $this->resolveHealthStatus($rawData));
+                $sheet->setAttribute('can_view', $canView);
+
+                if (! $canView) {
+                    $sheet->setAttribute('data', null);
+                }
+
+                return $sheet;
+            })
+        );
+
         return response()->json([
             'campaign' => $campaign,
-            'is_dm' => $campaign->dm_id === $user->id,
+            'is_dm' => $isDm,
         ]);
+    }
+
+    public function updateSettings(Request $request, Campaign $campaign)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can update campaign settings.'], 403);
+        }
+
+        $validated = $request->validate([
+            'players_can_view_sheets' => ['required', 'boolean'],
+        ]);
+
+        $campaign->update($validated);
+
+        return response()->json([
+            'campaign' => $campaign,
+            'players_can_view_sheets' => $campaign->players_can_view_sheets,
+        ]);
+    }
+
+    private function resolveHealthStatus(array $data): string
+    {
+        $current = max(0, (int) data_get($data, 'hp.current', 10));
+        $max = max(1, (int) data_get($data, 'hp.max', 10));
+        $percentage = min(100, (int) round(($current / $max) * 100));
+
+        if ($current <= 0) {
+            return 'unconscious';
+        }
+        if ($percentage <= 25) {
+            return 'critical';
+        }
+        if ($percentage <= 50) {
+            return 'bloodied';
+        }
+
+        return 'healthy';
     }
 
     public function destroy(Request $request, Campaign $campaign){
