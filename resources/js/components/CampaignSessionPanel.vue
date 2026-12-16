@@ -86,35 +86,32 @@
                 @submit.prevent="scheduleSession"
                 class="rounded-xl bg-slate-950/75 border border-slate-800/80 p-3 space-y-2.5"
             >
-                <div class="grid sm:grid-cols-12 gap-2.5">
-                    <div class="sm:col-span-6">
-                        <input
-                            v-model.trim="scheduleForm.title"
-                            type="text"
-                            dir="auto"
-                            :placeholder="t('sessions.titlePlaceholder')"
-                            class="fantasy-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm"
-                        />
-                    </div>
-                    <div class="sm:col-span-4">
-                        <input
-                            v-model="scheduleForm.scheduled_at"
-                            type="datetime-local"
-                            dir="ltr"
-                            required
-                            :aria-label="t('sessions.dateTimeLabel')"
-                            class="fantasy-input w-full px-3 py-2 rounded-xl text-xs font-mono"
-                        />
-                    </div>
-                    <div class="sm:col-span-2">
-                        <button
-                            type="submit"
-                            :disabled="scheduling"
-                            class="w-full h-full min-h-[36px] px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                        >
-                            {{ scheduling ? t('sessions.schedulingBtn') : t('sessions.scheduleBtn') }}
-                        </button>
-                    </div>
+                <div>
+                    <input
+                        v-model.trim="scheduleForm.title"
+                        type="text"
+                        dir="auto"
+                        :placeholder="t('sessions.titlePlaceholder')"
+                        class="fantasy-input w-full px-3 py-2 rounded-xl text-xs sm:text-sm"
+                    />
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <input
+                        v-model="scheduleForm.scheduled_at"
+                        type="datetime-local"
+                        dir="ltr"
+                        required
+                        :aria-label="t('sessions.dateTimeLabel')"
+                        class="fantasy-input flex-1 min-w-0 w-full px-3 py-2 rounded-xl text-xs font-mono"
+                    />
+                    <button
+                        type="submit"
+                        :disabled="scheduling"
+                        class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                        <AppIcon name="calendar" icon-class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ scheduling ? t('sessions.schedulingBtn') : t('sessions.scheduleBtn') }}</span>
+                    </button>
                 </div>
             </form>
 
