@@ -50,8 +50,9 @@
                 aria-hidden="true"
             ></div>
 
-            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
-                <div class="space-y-3 text-start max-w-2xl min-w-0">
+            <div class="relative z-10 space-y-4">
+                <!-- Top Badges & DM Control Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         <span
                             class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border"
@@ -81,47 +82,102 @@
                         </span>
                     </div>
 
-                    <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight break-words">
-                        {{ campaign.name }}
-                    </h1>
-                    <p class="text-sm text-slate-300 leading-relaxed">
-                        {{ campaign.description || t('campaign.noDescription') }}
-                    </p>
-                </div>
-
-                <!-- Sleek Invite Box -->
-                <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 w-full lg:w-auto lg:min-w-[290px] max-w-full shadow-inner shrink-0">
-                    <div class="flex flex-wrap items-center justify-between gap-2.5">
-                        <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">
-                            {{ t('campaign.inviteCodeLabel') }}
-                        </span>
-                        <button
-                            type="button"
-                            dir="ltr"
-                            @click="copyInviteCode"
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-sm sm:text-base tracking-[0.2em] transition cursor-pointer"
-                            :title="t('campaign.copyCodeTitle')"
+                    <!-- Quick Session Status & DM Gear Trigger -->
+                    <div v-if="isDm || activeSession" class="flex flex-wrap items-center gap-2 ms-auto">
+                        <!-- Live Session Pill -->
+                        <div
+                            v-if="activeSession"
+                            class="inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] sm:min-h-[38px] rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-bold"
                         >
-                            <span>{{ campaign.invite_code }}</span>
-                            <AppIcon :name="codeCopied ? 'check' : 'copy'" icon-class="w-3.5 h-3.5" />
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                                <span>{{ t('dmSettings.liveSessionBadge') }}</span>
+                            </span>
+                            <span dir="ltr" class="font-mono tabular-nums text-rose-100 inline-block">
+                                {{ formatElapsedTimer(activeSession.started_at, tickNow) }}
+                            </span>
+                            <button
+                                v-if="isDm"
+                                type="button"
+                                :disabled="endingSessionIds.has(activeSession.id)"
+                                @click="quickEndSession"
+                                class="ms-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-[11px] transition cursor-pointer disabled:opacity-50"
+                            >
+                                <AppIcon name="stop" icon-class="w-3 h-3" />
+                                <span>{{ t('dmSettings.quickEndSession') }}</span>
+                            </button>
+                        </div>
+
+                        <!-- Quick Start Session Button (DM when idle) -->
+                        <button
+                            v-else-if="isDm"
+                            type="button"
+                            :disabled="quickStarting"
+                            @click="quickStartSession"
+                            class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 border border-emerald-500/40 text-emerald-300 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                        >
+                            <AppIcon name="play" icon-class="w-3.5 h-3.5" />
+                            <span>{{ quickStarting ? t('sessions.startingBtn') : t('dmSettings.quickStartSession') }}</span>
+                        </button>
+
+                        <!-- Prominent DM Settings Gear Button -->
+                        <button
+                            v-if="isDm"
+                            type="button"
+                            @click="openDmSettings('sessions')"
+                            class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 hover:text-white font-bold text-xs transition cursor-pointer shadow-sm"
+                        >
+                            <AppIcon name="settings" icon-class="w-4 h-4 text-amber-400 shrink-0" />
+                            <span>{{ t('dmSettings.buttonLabel') }}</span>
                         </button>
                     </div>
+                </div>
 
-                    <button
-                        type="button"
-                        @click="copyInviteLink"
-                        class="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 border"
-                        :class="
-                            copied
-                                ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                                : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-100'
-                        "
-                    >
-                        <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4 shrink-0" />
-                        <span>
-                            {{ copied ? t('campaign.inviteLinkCopied') : t('campaign.copyInviteLink') }}
-                        </span>
-                    </button>
+                <!-- Hero Title & Invite Box -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
+                    <div class="space-y-2.5 text-start max-w-2xl min-w-0">
+                        <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight break-words">
+                            {{ campaign.name }}
+                        </h1>
+                        <p class="text-sm text-slate-300 leading-relaxed">
+                            {{ campaign.description || t('campaign.noDescription') }}
+                        </p>
+                    </div>
+
+                    <!-- Sleek Invite Box -->
+                    <div class="bg-slate-950/90 border border-slate-800/90 rounded-2xl p-4 sm:p-5 space-y-3 w-full lg:w-auto lg:min-w-[290px] max-w-full shadow-inner shrink-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                            <span class="text-xs uppercase tracking-wider font-semibold text-slate-400">
+                                {{ t('campaign.inviteCodeLabel') }}
+                            </span>
+                            <button
+                                type="button"
+                                dir="ltr"
+                                @click="copyInviteCode"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-sm sm:text-base tracking-[0.2em] transition cursor-pointer"
+                                :title="t('campaign.copyCodeTitle')"
+                            >
+                                <span>{{ campaign.invite_code }}</span>
+                                <AppIcon :name="codeCopied ? 'check' : 'copy'" icon-class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="copyInviteLink"
+                            class="w-full min-h-[44px] sm:min-h-[38px] py-2.5 px-4 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 border"
+                            :class="
+                                copied
+                                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700/80 text-slate-100'
+                            "
+                        >
+                            <AppIcon :name="copied ? 'check' : 'copy'" icon-class="w-4 h-4 shrink-0" />
+                            <span>
+                                {{ copied ? t('campaign.inviteLinkCopied') : t('campaign.copyInviteLink') }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </section>
@@ -153,22 +209,6 @@
             </span>
         </section>
 
-        <!-- Live Campaign Dice Feed & Session Scheduler -->
-        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-            <CampaignRollFeed
-                :campaign-id="campaign.id"
-                :is-dm="isDm"
-                :incoming-roll="latestBroadcastRoll"
-            />
-            <CampaignSessionPanel
-                :campaign-id="campaign.id"
-                :is-dm="isDm"
-                :sessions="campaign.sessions || []"
-                :requires-force-close="requiresForceClose"
-                @refresh="fetchCampaign({ silent: true })"
-            />
-        </section>
-
         <!-- Party Character Sheets -->
         <section class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -191,70 +231,9 @@
                 </router-link>
             </div>
 
-            <!-- DM Sheet Visibility Control -->
-            <div
-                v-if="isDm"
-                class="rounded-2xl bg-slate-950/75 border border-slate-800/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-start"
-            >
-                <div class="flex items-start sm:items-center gap-2.5 min-w-0">
-                    <span
-                        class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"
-                        :class="
-                            campaign.players_can_view_sheets
-                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                                : 'bg-amber-500/15 border-amber-500/35 text-amber-400'
-                        "
-                    >
-                        <AppIcon :name="campaign.players_can_view_sheets ? 'eye' : 'lock'" icon-class="w-4 h-4" />
-                    </span>
-                    <div class="min-w-0">
-                        <p class="text-xs sm:text-sm font-semibold text-slate-100">
-                            {{ t('campaign.privacyToggleLabel') }}
-                        </p>
-                        <p class="text-[11px] text-slate-400 mt-0.5">
-                            {{
-                                updatingPrivacy
-                                    ? t('campaign.privacySaving')
-                                    : campaign.players_can_view_sheets
-                                      ? t('campaign.privacyPublicHint')
-                                      : t('campaign.privacyPrivateHint')
-                            }}
-                        </p>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    role="switch"
-                    :aria-checked="!!campaign.players_can_view_sheets"
-                    :disabled="updatingPrivacy"
-                    @click="toggleSheetPrivacy"
-                    class="inline-flex items-center self-start sm:self-center shrink-0 cursor-pointer disabled:opacity-50"
-                    :aria-label="t('campaign.privacyToggleLabel')"
-                >
-                    <span
-                        class="relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-200"
-                        :class="
-                            campaign.players_can_view_sheets
-                                ? 'bg-emerald-500/80 border-emerald-400'
-                                : 'bg-slate-800 border-slate-700'
-                        "
-                    >
-                        <span
-                            class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200"
-                            :class="
-                                campaign.players_can_view_sheets
-                                    ? 'ltr:translate-x-6 rtl:-translate-x-6'
-                                    : 'ltr:translate-x-1 rtl:-translate-x-1'
-                            "
-                        ></span>
-                    </span>
-                </button>
-            </div>
-
             <!-- Player Privacy Info Strip -->
             <div
-                v-else-if="!campaign.players_can_view_sheets"
+                v-if="!isDm && !campaign.players_can_view_sheets"
                 class="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-200 flex items-center gap-2 text-start"
             >
                 <AppIcon name="lock" icon-class="w-4 h-4 text-amber-400 shrink-0" />
@@ -394,15 +373,23 @@
             </div>
         </section>
 
-        <!-- Ephemeral Session Handouts & Ambience -->
+        <!-- Live Party Roll Log -->
+        <CampaignRollFeed
+            :campaign-id="campaign.id"
+            :is-dm="isDm"
+            :incoming-roll="latestBroadcastRoll"
+        />
+
+        <!-- Active Shared Handouts & Ambience Player (hidden when empty) -->
         <CampaignMediaPanel
+            viewer-only
             :campaign-id="campaign.id"
             :is-dm="isDm"
             :media="campaign.media || []"
             @refresh="fetchCampaign({ silent: true })"
         />
 
-        <!-- Campaign Homebrew Armory -->
+        <!-- Campaign Homebrew Armory (Read-only Showcase) -->
         <section class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="text-start">
@@ -418,37 +405,28 @@
                 <button
                     v-if="isDm"
                     type="button"
-                    @click="openCreateItem"
-                    class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition shrink-0 cursor-pointer"
+                    @click="openDmSettings('armory')"
+                    class="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] text-xs font-semibold px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-amber-300 hover:text-amber-200 transition shrink-0 cursor-pointer"
                 >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('armory.createBtn') }}</span>
+                    <AppIcon name="settings" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('dmSettings.manageInSettingsBtn') }}</span>
                 </button>
             </div>
 
             <div
                 v-if="!campaign.items || campaign.items.length === 0"
-                class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
+                class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-8 text-center"
             >
                 <p class="text-slate-400 text-sm">
                     {{ isDm ? t('armory.emptyDm') : t('armory.emptyPlayer') }}
                 </p>
-                <button
-                    v-if="isDm"
-                    type="button"
-                    @click="openCreateItem"
-                    class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition cursor-pointer"
-                >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('armory.createBtn') }}</span>
-                </button>
             </div>
 
             <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div
                     v-for="item in campaign.items"
                     :key="item.id"
-                    class="fantasy-card rounded-2xl p-4 sm:p-5 border-amber-500/20 hover:border-amber-400/50 transition flex flex-col justify-between gap-4 text-start min-w-0"
+                    class="fantasy-card rounded-2xl p-4 sm:p-5 border-amber-500/20 hover:border-amber-400/50 transition flex flex-col justify-between gap-3 text-start min-w-0"
                 >
                     <div class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -462,7 +440,7 @@
                                     dir="ltr"
                                     class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 inline-block tabular-nums"
                                 >
-                                    {{ t('armory.magicTag', { bonus: item.magic_bonus > 0 ? item.magic_bonus : item.magic_bonus }) }}
+                                    {{ t('armory.magicTag', { bonus: item.magic_bonus }) }}
                                 </span>
                                 <span
                                     v-if="item.ac_bonus"
@@ -519,31 +497,26 @@
                             {{ localizeItemDesc(item) }}
                         </p>
                     </div>
-
-                    <div
-                        v-if="isDm"
-                        class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-end gap-2"
-                    >
-                        <button
-                            type="button"
-                            @click="openEditItem(item)"
-                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 px-2.5 py-1.5 rounded-lg hover:bg-amber-500/10 transition cursor-pointer"
-                        >
-                            <AppIcon name="edit" icon-class="w-3.5 h-3.5" />
-                            <span>{{ t('armory.editBtn') }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            @click="deleteItem(item)"
-                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-rose-400 px-2.5 py-1.5 rounded-lg hover:bg-rose-500/10 transition cursor-pointer"
-                        >
-                            <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
-                            <span>{{ t('common.delete') }}</span>
-                        </button>
-                    </div>
                 </div>
             </div>
         </section>
+
+        <!-- DM Control Center Modal -->
+        <DmSettingsModal
+            v-if="isDm"
+            :open="dmSettingsOpen"
+            :initial-tab="dmSettingsTab"
+            :campaign="campaign"
+            :requires-force-close="requiresForceClose"
+            :updating-privacy="updatingPrivacy"
+            :suppress-escape="itemModalOpen"
+            @close="dmSettingsOpen = false"
+            @refresh="fetchCampaign({ silent: true })"
+            @toggle-privacy="toggleSheetPrivacy"
+            @create-item="openCreateItem"
+            @edit-item="openEditItem"
+            @delete-item="deleteItem"
+        />
 
         <!-- DM Homebrew Item Modal -->
         <CampaignItemModal
@@ -567,18 +540,22 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, inject } from 'vue';
+import { ref, computed, onMounted, watch, inject } from 'vue';
 import { useRoute } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
-import CampaignSessionPanel from '../components/CampaignSessionPanel.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
+import DmSettingsModal from '../components/DmSettingsModal.vue';
 import DiceRoller from '../components/DiceRoller.vue';
 import { useI18n } from '../composables/useI18n';
-import { useSessionHub, formatPlaytime } from '../composables/useSessionHub';
+import {
+    useSessionHub,
+    formatPlaytime,
+    formatElapsedTimer,
+} from '../composables/useSessionHub';
 import {
     createRollEntry,
     broadcastCampaignRoll,
@@ -590,6 +567,7 @@ const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
 const {
     t,
+    lang,
     abilityLabel,
     skillLabel,
     localizeRace,
@@ -619,10 +597,53 @@ const requiresForceClose = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
 const updatingPrivacy = ref(false);
-const { sessionVersion } = useSessionHub();
+const quickStarting = ref(false);
+
+const dmSettingsOpen = ref(false);
+const dmSettingsTab = ref('sessions');
+
+const {
+    sessionVersion,
+    tickNow,
+    endingSessionIds,
+    fetchReminders,
+    endActiveSession,
+} = useSessionHub();
 
 const itemModalOpen = ref(false);
 const editingItem = ref(null);
+
+const activeSession = computed(() =>
+    (campaign.value?.sessions || []).find((s) => s.status === 'active') || null
+);
+
+const openDmSettings = (tab = 'sessions') => {
+    dmSettingsTab.value = tab;
+    dmSettingsOpen.value = true;
+};
+
+const quickStartSession = async () => {
+    if (!campaign.value || !isDm.value || quickStarting.value) return;
+    quickStarting.value = true;
+    try {
+        await api.post(`/campaigns/${campaign.value.id}/sessions/start`, {});
+        toast?.success(t('sessions.startedToast'));
+        await fetchReminders({ toast, t, lang: lang.value });
+        await fetchCampaign({ silent: true });
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'sessions.startError'));
+    } finally {
+        quickStarting.value = false;
+    }
+};
+
+const quickEndSession = async () => {
+    if (!activeSession.value || !isDm.value) return;
+    const res = await endActiveSession(activeSession.value, { toast, t, translateApiMessage });
+    if (res) {
+        await fetchCampaign({ silent: true });
+    }
+};
 
 // Built-in Dice Roller & Live Roll Feed sync
 const diceOpen = ref(false);

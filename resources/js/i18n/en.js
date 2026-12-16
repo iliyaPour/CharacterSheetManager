@@ -712,4 +712,25 @@ export default {
         ambienceLabel: 'Ambience Audio',
         lightboxClose: 'Close preview',
     },
+
+    dmSettings: {
+        buttonLabel: 'DM Settings',
+        modalTitle: 'DM Control Center',
+        modalSubtitle: 'Manage sessions, table privacy, temporary media, and homebrew gear.',
+        closeAria: 'Close DM settings',
+        tabSessions: 'Session & Schedule',
+        tabPrivacy: 'Table Privacy',
+        tabMedia: 'Handouts & Media',
+        tabArmory: 'Homebrew Armory',
+        privacyTitle: 'Party Sheet Visibility',
+        privacyDesc:
+            'Choose whether players can open and inspect teammates’ full character sheets, or only view general condition badges.',
+        armoryHint:
+            'Forge campaign-exclusive weapons, armor, and wondrous items available to your players.',
+        manageInSettingsBtn: 'Manage in DM Settings',
+        activeMediaCount: '{count} shared items active',
+        quickStartSession: 'Start Session',
+        quickEndSession: 'End Session',
+        liveSessionBadge: 'Session Live',
+    },
 };

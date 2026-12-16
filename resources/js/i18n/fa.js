@@ -712,4 +712,25 @@ export default {
         ambienceLabel: 'موسیقی محیطی',
         lightboxClose: 'بستن پیش‌نمایش',
     },
+
+    dmSettings: {
+        buttonLabel: 'تنظیمات DM',
+        modalTitle: 'مرکز کنترل بازیگردان',
+        modalSubtitle: 'مدیریت جلسات، حریم خصوصی میز، رسانه‌های موقت و تجهیزات اختصاصی.',
+        closeAria: 'بستن تنظیمات DM',
+        tabSessions: 'جلسه و یادآوری‌ها',
+        tabPrivacy: 'حریم خصوصی میز',
+        tabMedia: 'رسانه و موسیقی جلسه',
+        tabArmory: 'زرادخانه اختصاصی',
+        privacyTitle: 'نمایش کرکتر شیت هم‌تیمی‌ها',
+        privacyDesc:
+            'تعیین کنید بازیکنان بتوانند کرکتر شیت کامل هم‌تیمی‌های خود را باز کنند و ببینند، یا فقط نشانگر وضعیت کلی سلامتی نمایش داده شود.',
+        armoryHint:
+            'سلاح‌ها، زره‌ها و آیتم‌های جادویی اختصاصی این کمپین را بسازید و در اختیار بازیکنان بگذارید.',
+        manageInSettingsBtn: 'مدیریت در تنظیمات DM',
+        activeMediaCount: '{count} فایل فعال',
+        quickStartSession: 'شروع جلسه',
+        quickEndSession: 'پایان جلسه',
+        liveSessionBadge: 'جلسه زنده',
+    },
 };

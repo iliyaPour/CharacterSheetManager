@@ -1,7 +1,16 @@
 <template>
-    <div class="fantasy-card rounded-2xl border border-slate-800/90 overflow-hidden flex flex-col">
-        <!-- Header -->
-        <div class="px-4 py-3 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-2">
+    <div
+        :class="
+            embedded
+                ? 'flex flex-col space-y-4 text-start'
+                : 'fantasy-card rounded-2xl border border-slate-800/90 overflow-hidden flex flex-col'
+        "
+    >
+        <!-- Header (standalone mode) -->
+        <div
+            v-if="!embedded"
+            class="px-4 py-3 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-2"
+        >
             <div class="flex items-center gap-2.5 min-w-0 text-start">
                 <span class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-400 flex items-center justify-center shrink-0">
                     <AppIcon name="calendar" icon-class="w-4 h-4" />
@@ -21,14 +30,33 @@
                 type="button"
                 :disabled="starting"
                 @click="startSession()"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50"
+                class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50"
             >
                 <AppIcon name="play" icon-class="w-3.5 h-3.5" />
                 <span>{{ starting ? t('sessions.startingBtn') : t('sessions.startNowBtn') }}</span>
             </button>
         </div>
 
-        <div class="p-4 space-y-4 text-start flex-1">
+        <!-- Embedded Quick Start Header -->
+        <div
+            v-else-if="isDm && !activeSession"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/75 border border-slate-800/80 p-3.5"
+        >
+            <p class="text-xs text-slate-400 min-w-0 flex-1">
+                {{ t('sessions.panelSubtitle') }}
+            </p>
+            <button
+                type="button"
+                :disabled="starting"
+                @click="startSession()"
+                class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50 w-full sm:w-auto"
+            >
+                <AppIcon name="play" icon-class="w-3.5 h-3.5" />
+                <span>{{ starting ? t('sessions.startingBtn') : t('sessions.startNowBtn') }}</span>
+            </button>
+        </div>
+
+        <div :class="embedded ? 'space-y-4 text-start' : 'p-4 space-y-4 text-start flex-1'">
             <!-- Active Session Banner -->
             <div
                 v-if="activeSession"
@@ -107,7 +135,7 @@
                     <button
                         type="submit"
                         :disabled="scheduling"
-                        class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                        class="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
                         <AppIcon name="calendar" icon-class="w-3.5 h-3.5 shrink-0" />
                         <span>{{ scheduling ? t('sessions.schedulingBtn') : t('sessions.scheduleBtn') }}</span>
@@ -203,6 +231,10 @@ const props = defineProps({
         default: () => [],
     },
     requiresForceClose: {
+        type: Boolean,
+        default: false,
+    },
+    embedded: {
         type: Boolean,
         default: false,
     },

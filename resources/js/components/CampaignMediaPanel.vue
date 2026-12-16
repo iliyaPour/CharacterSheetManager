@@ -1,7 +1,17 @@
 <template>
-    <section class="fantasy-card rounded-2xl border border-slate-800/90 overflow-hidden">
-        <!-- Header -->
-        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+    <section
+        v-if="!viewerOnly || media.length > 0"
+        :class="
+            embedded
+                ? 'space-y-4 text-start'
+                : 'fantasy-card rounded-2xl border border-slate-800/90 overflow-hidden'
+        "
+    >
+        <!-- Header (standalone / viewerOnly card) -->
+        <div
+            v-if="!embedded"
+            class="px-4 sm:px-5 py-3.5 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3"
+        >
             <div class="flex items-center gap-2.5 text-start min-w-0">
                 <span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
                     <AppIcon name="image" icon-class="w-4 h-4" />
@@ -21,11 +31,11 @@
                     {{ t('media.ephemeralNote') }}
                 </span>
                 <button
-                    v-if="isDm && media.length > 0"
+                    v-if="isDm && !viewerOnly && media.length > 0"
                     type="button"
                     :disabled="clearing"
                     @click="clearAllMedia"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                    class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                 >
                     <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
                     <span>{{ clearing ? t('media.clearingBtn') : t('media.clearAllBtn') }}</span>
@@ -33,10 +43,30 @@
             </div>
         </div>
 
-        <div class="p-4 sm:p-5 space-y-5 text-start">
+        <!-- Embedded Toolbar (inside DM Settings Modal) -->
+        <div
+            v-else-if="isDm"
+            class="flex flex-wrap items-center justify-between gap-2.5"
+        >
+            <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-slate-400">
+                {{ t('media.ephemeralNote') }}
+            </span>
+            <button
+                v-if="media.length > 0"
+                type="button"
+                :disabled="clearing"
+                @click="clearAllMedia"
+                class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+            >
+                <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                <span>{{ clearing ? t('media.clearingBtn') : t('media.clearAllBtn') }}</span>
+            </button>
+        </div>
+
+        <div :class="embedded ? 'space-y-4 text-start' : 'p-4 sm:p-5 space-y-5 text-start'">
             <!-- DM Upload Box -->
             <div
-                v-if="isDm"
+                v-if="isDm && !viewerOnly"
                 class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-3.5 sm:p-4 space-y-3"
             >
                 <div class="flex flex-wrap gap-1.5">
@@ -161,10 +191,10 @@
                                 </p>
                             </div>
                             <button
-                                v-if="isDm"
+                                v-if="isDm && !viewerOnly"
                                 type="button"
                                 @click="deleteMedia(img)"
-                                class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                                class="p-2 sm:p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
                                 :aria-label="t('common.delete')"
                             >
                                 <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
@@ -196,10 +226,10 @@
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <span class="text-[10px] text-slate-500">{{ formatExpiry(track.expires_at) }}</span>
                                 <button
-                                    v-if="isDm"
+                                    v-if="isDm && !viewerOnly"
                                     type="button"
                                     @click="deleteMedia(track)"
-                                    class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                                    class="p-2 sm:p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
                                     :aria-label="t('common.delete')"
                                 >
                                     <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
@@ -230,7 +260,8 @@
             >
                 <div
                     v-if="lightboxItem"
-                    class="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+                    data-media-lightbox="true"
+                    class="fixed inset-0 z-[65] flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md"
                     @click.self="lightboxItem = null"
                 >
                     <div class="w-full max-w-5xl flex items-center justify-between gap-3 mb-3 text-white">
@@ -280,6 +311,14 @@ const props = defineProps({
     media: {
         type: Array,
         default: () => [],
+    },
+    embedded: {
+        type: Boolean,
+        default: false,
+    },
+    viewerOnly: {
+        type: Boolean,
+        default: false,
     },
 });
 
