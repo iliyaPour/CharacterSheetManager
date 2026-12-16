@@ -402,6 +402,7 @@ export default {
         dmOnlyUploadMedia: 'فقط بازیگردان می‌تواند رسانه موقت جلسه آپلود کند.',
         dmOnlyDeleteMedia: 'فقط بازیگردان می‌تواند رسانه جلسه را حذف کند.',
         invalidMediaInput: 'لطفاً یک فایل معتبر یا لینک صوتی وارد کنید.',
+        dmOnlyDeleteCampaign: 'فقط بازیگردان می‌تواند این کمپین را حذف کند.',
     },
 
     itemTypes: {
@@ -732,5 +733,16 @@ export default {
         quickStartSession: 'شروع جلسه',
         quickEndSession: 'پایان جلسه',
         liveSessionBadge: 'جلسه زنده',
+        dangerZoneTitle: 'منطقه خطر (Danger Zone)',
+        dangerZoneDesc:
+            'با حذف دائمی «{name}»، تمام گزارش تاس‌ها، جلسات، آیتم‌های اختصاصی و رسانه‌های آپلودشده برای همیشه پاک می‌شوند. کرکتر شیت‌های بازیکنان بدون حذف شدن، به‌صورت امن از این کمپین جدا می‌شوند.',
+        deleteCampaignBtn: 'حذف کمپین',
+        deletingCampaignBtn: 'در حال حذف...',
+        deleteConfirmTitle: 'حذف دائمی کمپین',
+        deleteConfirmMsg:
+            'آیا کمپین «{name}» برای همیشه حذف شود؟ تمام گزارش تاس‌ها، جلسات، آیتم‌های اختصاصی و فایل‌های رسانه پاک می‌شوند. کرکتر شیت‌های بازیکنان حذف نمی‌شوند و فقط از این کمپین جدا خواهند شد.',
+        deleteConfirmBtn: 'بله، حذف کمپین',
+        deletedCampaignToast: 'کمپین «{name}» حذف شد.',
+        deleteCampaignError: 'حذف این کمپین انجام نشد.',
     },
 };

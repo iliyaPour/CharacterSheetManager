@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Services\SessionLifecycleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class CampaignController extends Controller
 {
@@ -153,12 +154,18 @@ class CampaignController extends Controller
         return 'healthy';
     }
 
-    public function destroy(Request $request, Campaign $campaign){
-        if($campaign->dm_id !== $request->user()->id){
+    public function destroy(Request $request, Campaign $campaign, SessionLifecycleService $lifecycle)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
             return response()->json(['message' => 'Only DM can delete the campaign.'], 403);
         }
+
+        $lifecycle->purgeCampaignMedia($campaign->id);
+        Storage::disk('public')->deleteDirectory("session-media/{$campaign->id}");
+
+        $campaign->characterSheets()->update(['campaign_id' => null]);
         $campaign->delete();
-    
+
         return response()->json(['message' => 'Campaign deleted successfully.']);
     }
 }

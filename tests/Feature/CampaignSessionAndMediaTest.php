@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignItem;
 use App\Models\CampaignMedia;
+use App\Models\CampaignRoll;
 use App\Models\CampaignSession;
+use App\Models\CharacterSheet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -207,5 +210,80 @@ class CampaignSessionAndMediaTest extends TestCase
         $this->deleteJson("/api/campaigns/{$campaign->id}/media")->assertOk();
         Storage::disk('public')->assertMissing($activePath);
         $this->assertSame(0, CampaignMedia::where('campaign_id', $campaign->id)->count());
+    }
+
+    public function test_dm_can_delete_campaign_and_cleanup_media_while_unlinking_sheets(): void
+    {
+        Storage::fake('public');
+
+        $dm = User::factory()->create();
+        $player = User::factory()->create();
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Curse of Strahd',
+        ]);
+        $campaign->players()->attach($player->id);
+
+        $sheet = CharacterSheet::create([
+            'user_id' => $player->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Ireena Kolyana',
+            'race' => 'Human',
+            'class' => 'Fighter',
+            'level' => 3,
+            'data' => ['hp' => ['current' => 24, 'max' => 24]],
+        ]);
+
+        CampaignItem::create([
+            'campaign_id' => $campaign->id,
+            'name' => 'Sunsword',
+            'type' => 'weapon',
+            'attack_stat' => 'finesse',
+        ]);
+
+        CampaignSession::create([
+            'campaign_id' => $campaign->id,
+            'title' => 'Barovia Arrival',
+            'scheduled_at' => now()->addDay(),
+            'status' => 'scheduled',
+        ]);
+
+        CampaignRoll::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $player->id,
+            'character_name' => 'Ireena Kolyana',
+            'roll_label' => 'Perception Check',
+            'formula' => '1d20 + 2',
+            'total' => 17,
+        ]);
+
+        $mediaPath = $this->fakePng('barovia-map.png')->store("session-media/{$campaign->id}", 'public');
+        CampaignMedia::create([
+            'campaign_id' => $campaign->id,
+            'media_type' => 'image',
+            'title' => 'Barovia Map',
+            'file_path' => $mediaPath,
+            'expires_at' => now()->addHours(12),
+        ]);
+
+        // Player cannot delete campaign
+        Sanctum::actingAs($player);
+        $this->deleteJson("/api/campaigns/{$campaign->id}")->assertForbidden();
+
+        // DM deletes campaign -> removes campaign, media files/dir, sessions, items, rolls; preserves and unlinks sheet
+        Sanctum::actingAs($dm);
+        $this->deleteJson("/api/campaigns/{$campaign->id}")->assertOk();
+
+        $this->assertDatabaseMissing('campaigns', ['id' => $campaign->id]);
+        $this->assertSame(0, CampaignItem::where('campaign_id', $campaign->id)->count());
+        $this->assertSame(0, CampaignSession::where('campaign_id', $campaign->id)->count());
+        $this->assertSame(0, CampaignRoll::where('campaign_id', $campaign->id)->count());
+        $this->assertSame(0, CampaignMedia::where('campaign_id', $campaign->id)->count());
+        Storage::disk('public')->assertMissing($mediaPath);
+        $this->assertFalse(Storage::disk('public')->exists("session-media/{$campaign->id}"));
+
+        $sheet->refresh();
+        $this->assertNull($sheet->campaign_id);
+        $this->assertSame('Ireena Kolyana', $sheet->name);
     }
 }

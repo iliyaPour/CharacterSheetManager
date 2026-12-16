@@ -166,6 +166,41 @@
                                     </button>
                                 </div>
                             </div>
+
+                            <!-- Danger Zone -->
+                            <div class="rounded-2xl bg-rose-950/20 border border-rose-500/35 p-4 sm:p-5 space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="alert" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-rose-200">
+                                            {{ t('dmSettings.dangerZoneTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-rose-200/80 leading-relaxed">
+                                            {{ t('dmSettings.dangerZoneDesc', { name: campaign.name }) }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-rose-500/20 flex justify-end">
+                                    <button
+                                        type="button"
+                                        :disabled="deletingCampaign"
+                                        @click="$emit('delete-campaign')"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="trash" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                deletingCampaign
+                                                    ? t('dmSettings.deletingCampaignBtn')
+                                                    : t('dmSettings.deleteCampaignBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Tab 3: Handouts & Ambience -->
@@ -272,6 +307,41 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Danger Zone -->
+                            <div class="rounded-2xl bg-rose-950/20 border border-rose-500/35 p-4 sm:p-5 space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="alert" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-rose-200">
+                                            {{ t('dmSettings.dangerZoneTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-rose-200/80 leading-relaxed">
+                                            {{ t('dmSettings.dangerZoneDesc', { name: campaign.name }) }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-rose-500/20 flex justify-end">
+                                    <button
+                                        type="button"
+                                        :disabled="deletingCampaign"
+                                        @click="$emit('delete-campaign')"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="trash" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                deletingCampaign
+                                                    ? t('dmSettings.deletingCampaignBtn')
+                                                    : t('dmSettings.deleteCampaignBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -308,6 +378,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    deletingCampaign: {
+        type: Boolean,
+        default: false,
+    },
     suppressEscape: {
         type: Boolean,
         default: false,
@@ -318,6 +392,7 @@ const emit = defineEmits([
     'close',
     'refresh',
     'toggle-privacy',
+    'delete-campaign',
     'create-item',
     'edit-item',
     'delete-item',

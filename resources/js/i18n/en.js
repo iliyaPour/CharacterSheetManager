@@ -402,6 +402,7 @@ export default {
         dmOnlyUploadMedia: 'Only the DM can upload session media.',
         dmOnlyDeleteMedia: 'Only the DM can delete session media.',
         invalidMediaInput: 'Please provide a valid file or audio URL.',
+        dmOnlyDeleteCampaign: 'Only the DM can delete this campaign.',
     },
 
     itemTypes: {
@@ -732,5 +733,16 @@ export default {
         quickStartSession: 'Start Session',
         quickEndSession: 'End Session',
         liveSessionBadge: 'Session Live',
+        dangerZoneTitle: 'Danger Zone',
+        dangerZoneDesc:
+            'Permanently delete "{name}" along with all party roll logs, scheduled/past sessions, homebrew items, and uploaded media. Player character sheets will be safely unlinked without deleting their characters.',
+        deleteCampaignBtn: 'Delete Campaign',
+        deletingCampaignBtn: 'Deleting...',
+        deleteConfirmTitle: 'Delete Campaign Permanently',
+        deleteConfirmMsg:
+            'Delete "{name}" permanently? All campaign roll logs, sessions, homebrew items, and uploaded media files will be destroyed. Player character sheets will stay intact and be unlinked from this campaign.',
+        deleteConfirmBtn: 'Yes, Delete Campaign',
+        deletedCampaignToast: 'Campaign "{name}" has been deleted.',
+        deleteCampaignError: 'Could not delete this campaign.',
     },
 };

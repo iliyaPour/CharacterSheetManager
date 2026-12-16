@@ -105,6 +105,7 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can upload session media.': 'apiErrors.dmOnlyUploadMedia',
     'Only the DM can delete session media.': 'apiErrors.dmOnlyDeleteMedia',
     'Please provide a valid file or audio URL.': 'apiErrors.invalidMediaInput',
+    'Only DM can delete the campaign.': 'apiErrors.dmOnlyDeleteCampaign',
 };
 
 export function useI18n() {

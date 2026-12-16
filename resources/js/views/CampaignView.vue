@@ -509,10 +509,12 @@
             :campaign="campaign"
             :requires-force-close="requiresForceClose"
             :updating-privacy="updatingPrivacy"
+            :deleting-campaign="deletingCampaign"
             :suppress-escape="itemModalOpen"
             @close="dmSettingsOpen = false"
             @refresh="fetchCampaign({ silent: true })"
             @toggle-privacy="toggleSheetPrivacy"
+            @delete-campaign="deleteCampaign"
             @create-item="openCreateItem"
             @edit-item="openEditItem"
             @delete-item="deleteItem"
@@ -541,7 +543,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch, inject } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
@@ -563,6 +565,7 @@ import {
 } from '../utils/rollHelpers';
 
 const route = useRoute();
+const router = useRouter();
 const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
 const {
@@ -597,6 +600,7 @@ const requiresForceClose = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
 const updatingPrivacy = ref(false);
+const deletingCampaign = ref(false);
 const quickStarting = ref(false);
 
 const dmSettingsOpen = ref(false);
@@ -699,6 +703,36 @@ const toggleSheetPrivacy = async () => {
         toast?.error(translateApiMessage(err.response?.data?.message, 'campaign.privacyUpdateError'));
     } finally {
         updatingPrivacy.value = false;
+    }
+};
+
+const deleteCampaign = async () => {
+    if (!campaign.value || !isDm.value || deletingCampaign.value) return;
+
+    const campaignName = campaign.value.name;
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('dmSettings.deleteConfirmTitle'),
+              message: t('dmSettings.deleteConfirmMsg', { name: campaignName }),
+              confirmLabel: t('dmSettings.deleteConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    deletingCampaign.value = true;
+    try {
+        await api.delete(`/campaigns/${campaign.value.id}`);
+        dmSettingsOpen.value = false;
+        await fetchReminders({ toast, t, lang: lang.value });
+        toast?.success(t('dmSettings.deletedCampaignToast', { name: campaignName }));
+        router.push('/');
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.deleteCampaignError'));
+    } finally {
+        deletingCampaign.value = false;
     }
 };
 
