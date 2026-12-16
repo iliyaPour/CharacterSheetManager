@@ -494,6 +494,129 @@
         <line x1="4" y1="12" x2="20" y2="12" />
         <line x1="4" y1="18" x2="20" y2="18" />
     </svg>
+
+    <!-- Bell (Reminders) -->
+    <svg
+        v-else-if="name === 'bell'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </svg>
+
+    <!-- Calendar (Schedule) -->
+    <svg
+        v-else-if="name === 'calendar'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+
+    <!-- Clock (Timer / Playtime) -->
+    <svg
+        v-else-if="name === 'clock'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="9.5" />
+        <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+
+    <!-- Play (Start Session) -->
+    <svg
+        v-else-if="name === 'play'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+    >
+        <polygon points="6 4 20 12 6 20 6 4" />
+    </svg>
+
+    <!-- Stop (End Session) -->
+    <svg
+        v-else-if="name === 'stop'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+    >
+        <rect x="5.5" y="5.5" width="13" height="13" rx="2.5" />
+    </svg>
+
+    <!-- Image (Handouts) -->
+    <svg
+        v-else-if="name === 'image'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="8.5" cy="9.5" r="1.5" />
+        <path d="M21 15l-5-5L5 20" />
+    </svg>
+
+    <!-- Music / Ambience -->
+    <svg
+        v-else-if="name === 'music'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M9 18V5l12-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="16" r="3" />
+    </svg>
+
+    <!-- Upload -->
+    <svg
+        v-else-if="name === 'upload'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+    </svg>
 </template>
 
 <script setup>

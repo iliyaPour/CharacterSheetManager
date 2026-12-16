@@ -7,14 +7,23 @@ use Illuminate\Support\Str;
 
 class Campaign extends Model
 {
-    protected $fillable = ['dm_id', 'name', 'description', 'invite_code', 'players_can_view_sheets'];
+    protected $fillable = [
+        'dm_id',
+        'name',
+        'description',
+        'invite_code',
+        'players_can_view_sheets',
+        'total_play_minutes',
+    ];
 
     protected $attributes = [
         'players_can_view_sheets' => true,
+        'total_play_minutes' => 0,
     ];
 
     protected $casts = [
         'players_can_view_sheets' => 'boolean',
+        'total_play_minutes' => 'integer',
     ];
 
     protected static function booted(): void
@@ -53,6 +62,16 @@ class Campaign extends Model
     public function rolls()
     {
         return $this->hasMany(CampaignRoll::class);
+    }
+
+    public function sessions()
+    {
+        return $this->hasMany(CampaignSession::class);
+    }
+
+    public function media()
+    {
+        return $this->hasMany(CampaignMedia::class);
     }
 
     /**

@@ -74,6 +74,11 @@
                         <span class="text-xs px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-400">
                             {{ formatTableMembers((campaign.players?.length || 0) + 1) }}
                         </span>
+
+                        <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300">
+                            <AppIcon name="clock" icon-class="w-3.5 h-3.5" />
+                            <span>{{ formatPlaytime(campaign.total_play_minutes, t) }}</span>
+                        </span>
                     </div>
 
                     <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight break-words">
@@ -148,12 +153,19 @@
             </span>
         </section>
 
-        <!-- Live Campaign Dice Feed -->
-        <section>
+        <!-- Live Campaign Dice Feed & Session Scheduler -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
             <CampaignRollFeed
                 :campaign-id="campaign.id"
                 :is-dm="isDm"
                 :incoming-roll="latestBroadcastRoll"
+            />
+            <CampaignSessionPanel
+                :campaign-id="campaign.id"
+                :is-dm="isDm"
+                :sessions="campaign.sessions || []"
+                :requires-force-close="requiresForceClose"
+                @refresh="fetchCampaign({ silent: true })"
             />
         </section>
 
@@ -382,6 +394,14 @@
             </div>
         </section>
 
+        <!-- Ephemeral Session Handouts & Ambience -->
+        <CampaignMediaPanel
+            :campaign-id="campaign.id"
+            :is-dm="isDm"
+            :media="campaign.media || []"
+            @refresh="fetchCampaign({ silent: true })"
+        />
+
         <!-- Campaign Homebrew Armory -->
         <section class="space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -554,8 +574,11 @@ import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
+import CampaignSessionPanel from '../components/CampaignSessionPanel.vue';
+import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
 import DiceRoller from '../components/DiceRoller.vue';
 import { useI18n } from '../composables/useI18n';
+import { useSessionHub, formatPlaytime } from '../composables/useSessionHub';
 import {
     createRollEntry,
     broadcastCampaignRoll,
@@ -592,9 +615,11 @@ const loading = ref(true);
 const error = ref('');
 const campaign = ref(null);
 const isDm = ref(false);
+const requiresForceClose = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
 const updatingPrivacy = ref(false);
+const { sessionVersion } = useSessionHub();
 
 const itemModalOpen = ref(false);
 const editingItem = ref(null);
@@ -684,8 +709,10 @@ const formatTableMembers = (count) => {
         : t('campaign.tableMembersPlural', { count: safeCount });
 };
 
-const fetchCampaign = async () => {
-    loading.value = true;
+const fetchCampaign = async ({ silent = false } = {}) => {
+    if (!silent) {
+        loading.value = true;
+    }
     error.value = '';
     try {
         const { data } = await api.get(`/campaigns/${route.params.id}`);
@@ -693,9 +720,18 @@ const fetchCampaign = async () => {
         if (!Array.isArray(campaign.value.items)) {
             campaign.value.items = [];
         }
+        if (!Array.isArray(campaign.value.sessions)) {
+            campaign.value.sessions = [];
+        }
+        if (!Array.isArray(campaign.value.media)) {
+            campaign.value.media = [];
+        }
         isDm.value = data.is_dm;
+        requiresForceClose.value = !!data.requires_force_close;
     } catch (err) {
-        error.value = translateApiMessage(err.response?.data?.message, 'campaign.loadError');
+        if (!silent) {
+            error.value = translateApiMessage(err.response?.data?.message, 'campaign.loadError');
+        }
     } finally {
         loading.value = false;
     }
@@ -772,6 +808,7 @@ const copyInviteLink = async () => {
     }
 };
 
-watch(() => route.params.id, fetchCampaign);
-onMounted(fetchCampaign);
+watch(() => route.params.id, () => fetchCampaign({ silent: false }));
+watch(sessionVersion, () => fetchCampaign({ silent: true }));
+onMounted(() => fetchCampaign({ silent: false }));
 </script>

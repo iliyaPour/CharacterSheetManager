@@ -3,7 +3,9 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\CampaignItemController;
+use App\Http\Controllers\Api\CampaignMediaController;
 use App\Http\Controllers\Api\CampaignRollController;
+use App\Http\Controllers\Api\CampaignSessionController;
 use App\Http\Controllers\Api\CharacterSheetController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,12 +16,25 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
 
+    Route::get('/reminders', [CampaignSessionController::class, 'reminders']);
+
     Route::get('/campaigns', [CampaignController::class, 'index']);
     Route::post('/campaigns', [CampaignController::class, 'store']);
     Route::post('/campaigns/join', [CampaignController::class, 'join']);
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
     Route::patch('/campaigns/{campaign}/settings', [CampaignController::class, 'updateSettings']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
+
+    Route::post('/campaigns/{campaign}/sessions', [CampaignSessionController::class, 'store']);
+    Route::post('/campaigns/{campaign}/sessions/start', [CampaignSessionController::class, 'start']);
+    Route::post('/sessions/{session}/heartbeat', [CampaignSessionController::class, 'heartbeat']);
+    Route::post('/campaigns/{campaign}/sessions/{session}/end', [CampaignSessionController::class, 'end']);
+    Route::delete('/campaigns/{campaign}/sessions/{session}', [CampaignSessionController::class, 'destroy']);
+
+    Route::get('/campaigns/{campaign}/media', [CampaignMediaController::class, 'index']);
+    Route::post('/campaigns/{campaign}/media', [CampaignMediaController::class, 'store']);
+    Route::delete('/campaigns/{campaign}/media', [CampaignMediaController::class, 'clear']);
+    Route::delete('/campaigns/{campaign}/media/{media}', [CampaignMediaController::class, 'destroy']);
 
     Route::get('/campaigns/{campaign}/items', [CampaignItemController::class, 'index']);
     Route::post('/campaigns/{campaign}/items', [CampaignItemController::class, 'store']);

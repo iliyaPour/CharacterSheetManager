@@ -188,9 +188,15 @@
                             </button>
                         </div>
 
-                        <h3 class="font-display font-bold text-lg text-white group-hover:text-amber-300 transition break-words">
-                            {{ camp.name }}
-                        </h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-display font-bold text-lg text-white group-hover:text-amber-300 transition break-words min-w-0">
+                                {{ camp.name }}
+                            </h3>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-800 text-amber-200/90 shrink-0">
+                                <AppIcon name="clock" icon-class="w-3 h-3 text-amber-400" />
+                                <span>{{ formatPlaytime(camp.total_play_minutes, t) }}</span>
+                            </span>
+                        </div>
                         <p class="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
                             {{ camp.description || t('dashboard.noCampaignDescription') }}
                         </p>
@@ -227,9 +233,15 @@
                             </span>
                         </div>
 
-                        <h3 class="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition break-words">
-                            {{ camp.name }}
-                        </h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-display font-bold text-lg text-white group-hover:text-emerald-300 transition break-words min-w-0">
+                                {{ camp.name }}
+                            </h3>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-800 text-emerald-200/90 shrink-0">
+                                <AppIcon name="clock" icon-class="w-3 h-3 text-emerald-400" />
+                                <span>{{ formatPlaytime(camp.total_play_minutes, t) }}</span>
+                            </span>
+                        </div>
                         <p class="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
                             {{ camp.description || t('dashboard.noCampaignDescription') }}
                         </p>
@@ -382,17 +394,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, inject } from 'vue';
+import { ref, reactive, onMounted, watch, inject } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import { useI18n } from '../composables/useI18n';
+import { useSessionHub, formatPlaytime } from '../composables/useSessionHub';
 
 const router = useRouter();
 const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
 const { t, localizeRace, localizeClass, translateApiMessage } = useI18n();
+const { sessionVersion } = useSessionHub();
 
 const loading = ref(true);
 const hostedCampaigns = ref([]);
@@ -504,5 +518,6 @@ const deleteSheet = async (sheet) => {
     }
 };
 
+watch(sessionVersion, fetchData);
 onMounted(fetchData);
 </script>

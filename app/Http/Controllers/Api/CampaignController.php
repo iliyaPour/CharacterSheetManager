@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Services\SessionLifecycleService;
 use Illuminate\Http\Request;
 
 class CampaignController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SessionLifecycleService $lifecycle)
     {
+        $lifecycle->reconcileCampaignSessions();
+
         $user = $request->user();
 
         return response()->json([
@@ -58,13 +61,17 @@ class CampaignController extends Controller
     ]);
     }
 
-   public function show(Request $request, Campaign $campaign)
+   public function show(Request $request, Campaign $campaign, SessionLifecycleService $lifecycle)
     {
         $user = $request->user();
 
         if (! $campaign->isMember($user)) {
             return response()->json(['message' => 'you are not a member of this campaign.'], 403);
         }
+
+        $lifecycle->reconcileCampaignSessions($campaign->id);
+        $lifecycle->purgeExpiredMedia($campaign->id);
+        $campaign->refresh();
 
         $isDm = $campaign->dm_id === $user->id;
 
@@ -73,6 +80,12 @@ class CampaignController extends Controller
             'players:id,name',
             'characterSheets.user:id,name',
             'items' => fn ($query) => $query->latest(),
+            'sessions' => fn ($query) => $query
+                ->whereIn('status', ['active', 'scheduled', 'completed'])
+                ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END")
+                ->orderBy('scheduled_at')
+                ->limit(25),
+            'media' => fn ($query) => $query->latest(),
         ]);
 
         $campaign->setRelation(
@@ -94,9 +107,12 @@ class CampaignController extends Controller
             })
         );
 
+        $activeSession = $campaign->sessions->firstWhere('status', 'active');
+
         return response()->json([
             'campaign' => $campaign,
             'is_dm' => $isDm,
+            'requires_force_close' => (bool) ($activeSession?->requires_force_close ?? false),
         ]);
     }
 

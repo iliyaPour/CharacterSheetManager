@@ -97,6 +97,14 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can update campaign items.': 'apiErrors.dmOnlyUpdateItem',
     'Only the DM can delete campaign items.': 'apiErrors.dmOnlyDeleteItem',
     'Only the DM can update campaign settings.': 'apiErrors.dmOnlyUpdateSettings',
+    'Only the DM can manage campaign sessions.': 'apiErrors.dmOnlyManageSessions',
+    'A session is already active in this campaign.': 'apiErrors.sessionAlreadyActive',
+    'Only scheduled sessions can be started.': 'apiErrors.onlyScheduledStart',
+    'This session is not currently active.': 'apiErrors.sessionNotActive',
+    'End an active session before deleting it.': 'apiErrors.endActiveBeforeDelete',
+    'Only the DM can upload session media.': 'apiErrors.dmOnlyUploadMedia',
+    'Only the DM can delete session media.': 'apiErrors.dmOnlyDeleteMedia',
+    'Please provide a valid file or audio URL.': 'apiErrors.invalidMediaInput',
 };
 
 export function useI18n() {

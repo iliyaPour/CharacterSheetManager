@@ -30,6 +30,7 @@
                 <!-- Desktop & Tablet Landscape Navigation -->
                 <nav class="hidden md:flex items-center gap-2 lg:gap-2.5 shrink-0">
                     <LangToggle />
+                    <RemindersMenu />
 
                     <router-link
                         to="/"
@@ -81,6 +82,7 @@
                 <!-- Mobile Controls (< 768px) -->
                 <div class="flex md:hidden items-center gap-1.5 shrink-0">
                     <LangToggle />
+                    <RemindersMenu />
 
                     <router-link
                         to="/sheets/create"
@@ -169,6 +171,77 @@
             </Transition>
         </header>
 
+        <!-- Mandatory Force-Close Session Warning Bar (> 5 Hours Active) -->
+        <div
+            v-if="isAuthenticated && forceCloseSession"
+            class="bg-rose-950/90 border-b border-rose-500/50 text-rose-100 px-3 sm:px-6 py-2.5 z-30"
+            role="alert"
+        >
+            <div class="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+                <div class="flex items-center gap-2 text-start">
+                    <AppIcon name="alert" icon-class="w-4 h-4 text-rose-400 shrink-0" />
+                    <span class="font-medium">
+                        {{ t('reminders.forceCloseBanner', { campaign: forceCloseSession.campaign?.name || '' }) }}
+                    </span>
+                </div>
+                <button
+                    type="button"
+                    :disabled="endingSessionIds.has(forceCloseSession.id)"
+                    @click="handleHudEndSession(forceCloseSession)"
+                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                    <AppIcon name="stop" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('reminders.endSessionBtn') }}</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Floating Live Session HUD Timer -->
+        <Transition
+            enter-active-class="transition duration-200 ease-out"
+            enter-from-class="opacity-0 translate-y-2 scale-95"
+            enter-to-class="opacity-100 translate-y-0 scale-100"
+            leave-active-class="transition duration-150 ease-in"
+            leave-from-class="opacity-100 translate-y-0 scale-100"
+            leave-to-class="opacity-0 translate-y-2 scale-95"
+        >
+            <div
+                v-if="isAuthenticated && primaryActiveSession"
+                class="fixed bottom-3 start-3 sm:top-[4.5rem] sm:bottom-auto sm:start-4 z-30 max-w-[calc(100vw-8.5rem)] sm:max-w-md"
+            >
+                <div class="rounded-2xl bg-slate-900/95 border border-rose-500/45 shadow-[0_12px_32px_-8px_rgba(244,63,94,0.4)] backdrop-blur-xl px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5">
+                    <router-link
+                        :to="{ name: 'campaign', params: { id: primaryActiveSession.campaign_id } }"
+                        class="flex items-center gap-2 min-w-0 hover:opacity-90 transition"
+                    >
+                        <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 shrink-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+                            <span>{{ t('reminders.liveBadge') }}</span>
+                        </span>
+
+                        <span dir="ltr" class="font-mono text-xs sm:text-sm font-extrabold text-white tabular-nums inline-block shrink-0">
+                            {{ formatElapsedTimer(primaryActiveSession.started_at, tickNow) }}
+                        </span>
+
+                        <span class="hidden sm:inline text-xs text-slate-300 truncate max-w-[130px] hover:text-amber-300">
+                            {{ primaryActiveSession.campaign?.name }}
+                        </span>
+                    </router-link>
+
+                    <button
+                        v-if="primaryActiveSession.is_dm"
+                        type="button"
+                        :disabled="endingSessionIds.has(primaryActiveSession.id)"
+                        @click="handleHudEndSession(primaryActiveSession)"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-[11px] transition cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                        <AppIcon name="stop" icon-class="w-3 h-3" />
+                        <span>{{ t('reminders.endSessionBtn') }}</span>
+                    </button>
+                </div>
+            </div>
+        </Transition>
+
         <!-- Main Route Workspace -->
         <main
             class="flex-1 w-full mx-auto px-3 sm:px-5 lg:px-6"
@@ -200,13 +273,30 @@ import { useRouter, useRoute } from 'vue-router';
 import api from './api';
 import AppIcon from './components/AppIcon.vue';
 import LangToggle from './components/LangToggle.vue';
+import RemindersMenu from './components/RemindersMenu.vue';
 import ToastContainer from './components/ToastContainer.vue';
 import ConfirmModal from './components/ConfirmModal.vue';
 import { useI18n } from './composables/useI18n';
+import { useSessionHub, formatElapsedTimer } from './composables/useSessionHub';
 
 const router = useRouter();
 const route = useRoute();
-const { t } = useI18n();
+const { t, lang, translateApiMessage } = useI18n();
+const {
+    activeSessions,
+    primaryActiveSession,
+    tickNow,
+    endingSessionIds,
+    fetchReminders,
+    endActiveSession,
+    startHubLoops,
+    stopHubLoops,
+    clearSessionHub,
+} = useSessionHub();
+
+const forceCloseSession = computed(() =>
+    activeSessions.value.find((s) => s.requires_force_close && s.is_dm) || null
+);
 
 const currentUser = ref(null);
 const mobileMenuOpen = ref(false);
@@ -226,12 +316,21 @@ const handleEscapeKey = (e) => {
     }
 };
 
+const handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible' && isAuthenticated.value) {
+        fetchReminders({ toast, t, lang: lang.value });
+    }
+};
+
 onMounted(() => {
     window.addEventListener('keydown', handleEscapeKey);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onUnmounted(() => {
     window.removeEventListener('keydown', handleEscapeKey);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    stopHubLoops();
 });
 
 const isAuthenticated = computed(() => {
@@ -325,12 +424,26 @@ const loadCurrentUser = async () => {
     }
 };
 
-watch(isAuthenticated, () => {
-    loadCurrentUser();
-}, { immediate: true });
+watch(
+    isAuthenticated,
+    (authed) => {
+        loadCurrentUser();
+        if (authed) {
+            startHubLoops({ toast, t, lang: lang.value });
+        } else {
+            clearSessionHub();
+        }
+    },
+    { immediate: true }
+);
+
+const handleHudEndSession = (sess) => {
+    endActiveSession(sess, { toast, t, translateApiMessage });
+};
 
 const logout = async () => {
     mobileMenuOpen.value = false;
+    clearSessionHub();
     try {
         await api.post('/logout');
     } catch (_) {
