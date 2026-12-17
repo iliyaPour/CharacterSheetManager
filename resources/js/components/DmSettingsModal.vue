@@ -790,6 +790,243 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Tab 6: Combat Settings & Bestiary -->
+                        <div v-else-if="activeTab === 'combat'" class="space-y-5">
+                            <!-- Combat Settings Form -->
+                            <form
+                                @submit.prevent="submitCombatSettings"
+                                class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4"
+                            >
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="sword" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-white">
+                                            {{ t('combatSettings.title') }}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('combatSettings.subtitle') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Enable Combat Mode Toggle -->
+                                <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-100">
+                                            {{ t('combatSettings.enableLabel') }}
+                                        </p>
+                                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                            {{
+                                                combatForm.enabled
+                                                    ? t('combatSettings.enableOnHint')
+                                                    : t('combatSettings.enableOffHint')
+                                            }}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="combatForm.enabled"
+                                        @click="combatForm.enabled = !combatForm.enabled"
+                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer"
+                                        :aria-label="t('combatSettings.enableLabel')"
+                                    >
+                                        <span
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
+                                            :class="
+                                                combatForm.enabled
+                                                    ? 'bg-emerald-500/85 border-emerald-400'
+                                                    : 'bg-slate-800 border-slate-700'
+                                            "
+                                        >
+                                            <span
+                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                                                :class="
+                                                    combatForm.enabled
+                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
+                                                "
+                                            ></span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Monster HP Visibility -->
+                                <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                        {{ t('combatSettings.hpVisibilityLabel') }}
+                                    </label>
+                                    <div class="grid sm:grid-cols-3 gap-2">
+                                        <button
+                                            v-for="opt in hpVisibilityOptions"
+                                            :key="opt.key"
+                                            type="button"
+                                            @click="combatForm.monster_hp_visibility = opt.key"
+                                            class="min-h-[44px] p-2.5 rounded-xl border text-start transition cursor-pointer space-y-0.5"
+                                            :class="
+                                                combatForm.monster_hp_visibility === opt.key
+                                                    ? 'bg-amber-500/15 border-amber-400/65 text-amber-200'
+                                                    : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                            "
+                                        >
+                                            <span class="block text-xs font-bold">{{ opt.label }}</span>
+                                            <span class="block text-[10px] text-slate-400 leading-snug">{{ opt.hint }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Initiative Mode -->
+                                <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                        {{ t('combatSettings.initiativeModeLabel') }}
+                                    </label>
+                                    <div class="grid sm:grid-cols-2 gap-2">
+                                        <button
+                                            v-for="opt in initiativeModeOptions"
+                                            :key="opt.key"
+                                            type="button"
+                                            @click="combatForm.initiative_mode = opt.key"
+                                            class="min-h-[44px] p-2.5 rounded-xl border text-start transition cursor-pointer space-y-0.5"
+                                            :class="
+                                                combatForm.initiative_mode === opt.key
+                                                    ? 'bg-sky-500/15 border-sky-400/65 text-sky-200'
+                                                    : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                            "
+                                        >
+                                            <span class="block text-xs font-bold">{{ opt.label }}</span>
+                                            <span class="block text-[10px] text-slate-400 leading-snug">{{ opt.hint }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-slate-800/80 flex justify-end">
+                                    <button
+                                        type="submit"
+                                        :disabled="savingCombatSettings"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="save" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                savingCombatSettings
+                                                    ? t('combatSettings.savingBtn')
+                                                    : t('combatSettings.saveBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- Campaign Bestiary Manager -->
+                            <div class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="flex items-start gap-3 min-w-0">
+                                        <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
+                                            <AppIcon name="skull" icon-class="w-5 h-5" />
+                                        </span>
+                                        <div class="min-w-0 space-y-0.5">
+                                            <h3 class="font-display text-base font-bold text-white">
+                                                {{ t('bestiary.title') }}
+                                            </h3>
+                                            <p class="text-xs text-slate-400 leading-relaxed">
+                                                {{ t('bestiary.subtitle') }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        @click="$emit('create-monster')"
+                                        class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-slate-950 font-bold text-xs transition shrink-0 cursor-pointer"
+                                    >
+                                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                                        <span>{{ t('bestiary.createBtn') }}</span>
+                                    </button>
+                                </div>
+
+                                <div
+                                    v-if="!campaign.monsters || campaign.monsters.length === 0"
+                                    class="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-7 text-center text-xs text-slate-400"
+                                >
+                                    {{ t('bestiary.empty') }}
+                                </div>
+
+                                <div v-else class="space-y-2.5">
+                                    <div
+                                        v-for="monster in campaign.monsters"
+                                        :key="monster.id"
+                                        class="rounded-2xl bg-slate-900/75 border p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
+                                        :class="
+                                            monster.is_boss
+                                                ? 'border-rose-500/40 hover:border-rose-400/65'
+                                                : 'border-slate-800/90 hover:border-amber-500/35'
+                                        "
+                                    >
+                                        <div class="min-w-0 space-y-1.5">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-display text-sm sm:text-base font-bold text-white truncate">
+                                                    {{ localizeItemName(monster) }}
+                                                </span>
+                                                <span
+                                                    v-if="monster.is_boss"
+                                                    class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200"
+                                                >
+                                                    <AppIcon name="crown" icon-class="w-3 h-3 text-amber-300" />
+                                                    <span>{{ t('bestiary.bossBadge') }}</span>
+                                                </span>
+                                            </div>
+
+                                            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                <span
+                                                    dir="ltr"
+                                                    class="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-rose-300 font-mono font-bold tabular-nums inline-block"
+                                                >
+                                                    {{ t('bestiary.hpShort') }} {{ monster.hp_max }}
+                                                </span>
+                                                <span
+                                                    dir="ltr"
+                                                    class="px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-300 font-mono font-bold tabular-nums inline-block"
+                                                >
+                                                    {{ t('bestiary.acShort') }} {{ monster.ac }}
+                                                </span>
+                                                <span
+                                                    dir="ltr"
+                                                    class="px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-300 font-mono font-bold tabular-nums inline-block"
+                                                >
+                                                    {{ t('bestiary.initShort') }} {{ monster.initiative_bonus >= 0 ? `+${monster.initiative_bonus}` : monster.initiative_bonus }}
+                                                </span>
+                                                <span class="px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                                                    {{ t('bestiary.actionsCount', { count: (monster.actions || []).length }) }}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center justify-end gap-2 shrink-0">
+                                            <button
+                                                type="button"
+                                                @click="$emit('edit-monster', monster)"
+                                                class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-semibold text-amber-300 transition cursor-pointer"
+                                            >
+                                                <AppIcon name="edit" icon-class="w-3.5 h-3.5" />
+                                                <span>{{ t('bestiary.editBtn') }}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="$emit('delete-monster', monster)"
+                                                class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/35 text-xs font-semibold text-slate-400 hover:text-rose-300 transition cursor-pointer"
+                                            >
+                                                <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                                <span>{{ t('common.delete') }}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -830,6 +1067,10 @@ const props = defineProps({
         default: false,
     },
     savingLevelRange: {
+        type: Boolean,
+        default: false,
+    },
+    savingCombatSettings: {
         type: Boolean,
         default: false,
     },
@@ -877,6 +1118,7 @@ const emit = defineEmits([
     'save-details',
     'save-rules',
     'save-level-range',
+    'save-combat-settings',
     'toggle-stats-lock',
     'party-long-rest',
     'clear-rolls',
@@ -888,6 +1130,9 @@ const emit = defineEmits([
     'create-item',
     'edit-item',
     'delete-item',
+    'create-monster',
+    'edit-monster',
+    'delete-monster',
 ]);
 
 const {
@@ -910,6 +1155,12 @@ const detailsForm = reactive({
     max_level: 20,
 });
 
+const combatForm = reactive({
+    enabled: true,
+    monster_hp_visibility: 'status',
+    initiative_mode: 'manual',
+});
+
 const syncDetailsForm = () => {
     if (!props.campaign) return;
     detailsForm.name = props.campaign.name || '';
@@ -918,6 +1169,11 @@ const syncDetailsForm = () => {
     detailsForm.theme_color = props.campaign.theme_color || 'amber';
     detailsForm.min_level = Number(props.campaign.min_level) || 1;
     detailsForm.max_level = Number(props.campaign.max_level) || 20;
+
+    const cs = props.campaign.combat_settings || {};
+    combatForm.enabled = cs.enabled !== undefined ? Boolean(cs.enabled) : true;
+    combatForm.monster_hp_visibility = cs.monster_hp_visibility || 'status';
+    combatForm.initiative_mode = cs.initiative_mode || 'manual';
 };
 
 watch(
@@ -989,6 +1245,47 @@ const submitLevelRange = () => {
     });
 };
 
+const hpVisibilityOptions = computed(() => [
+    {
+        key: 'hidden',
+        label: t('combatSettings.hpHidden'),
+        hint: t('combatSettings.hpHiddenHint'),
+    },
+    {
+        key: 'status',
+        label: t('combatSettings.hpStatus'),
+        hint: t('combatSettings.hpStatusHint'),
+    },
+    {
+        key: 'exact',
+        label: t('combatSettings.hpExact'),
+        hint: t('combatSettings.hpExactHint'),
+    },
+]);
+
+const initiativeModeOptions = computed(() => [
+    {
+        key: 'manual',
+        label: t('combatSettings.initManual'),
+        hint: t('combatSettings.initManualHint'),
+    },
+    {
+        key: 'auto',
+        label: t('combatSettings.initAuto'),
+        hint: t('combatSettings.initAutoHint'),
+    },
+]);
+
+const submitCombatSettings = () => {
+    emit('save-combat-settings', {
+        enabled: Boolean(combatForm.enabled),
+        monster_hp_visibility: combatForm.monster_hp_visibility || 'status',
+        initiative_mode: combatForm.initiative_mode || 'manual',
+    });
+};
+
+const monsterCount = computed(() => (props.campaign?.monsters || []).length);
+
 const hasLiveSession = computed(() =>
     (props.campaign?.sessions || []).some((s) => s.status === 'active')
 );
@@ -1038,6 +1335,13 @@ const tabs = computed(() => [
         label: t('dmSettings.tabArmory'),
         icon: 'flame',
         badge: itemCount.value > 0 ? String(itemCount.value) : '',
+        badgeTone: 'neutral',
+    },
+    {
+        key: 'combat',
+        label: t('dmSettings.tabCombat'),
+        icon: 'skull',
+        badge: monsterCount.value > 0 ? String(monsterCount.value) : '',
         badgeTone: 'neutral',
     },
 ]);

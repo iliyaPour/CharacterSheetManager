@@ -7,6 +7,12 @@ use Illuminate\Support\Str;
 
 class Campaign extends Model
 {
+    public const DEFAULT_COMBAT_SETTINGS = [
+        'enabled' => true,
+        'monster_hp_visibility' => 'status',
+        'initiative_mode' => 'manual',
+    ];
+
     protected $fillable = [
         'dm_id',
         'name',
@@ -19,6 +25,7 @@ class Campaign extends Model
         'lock_sheet_stats',
         'min_level',
         'max_level',
+        'combat_settings',
         'total_play_minutes',
     ];
 
@@ -29,6 +36,7 @@ class Campaign extends Model
         'lock_sheet_stats' => false,
         'min_level' => 1,
         'max_level' => 20,
+        'combat_settings' => '{"enabled":true,"monster_hp_visibility":"status","initiative_mode":"manual"}',
         'total_play_minutes' => 0,
     ];
 
@@ -38,8 +46,31 @@ class Campaign extends Model
         'lock_sheet_stats' => 'boolean',
         'min_level' => 'integer',
         'max_level' => 'integer',
+        'combat_settings' => 'array',
         'total_play_minutes' => 'integer',
     ];
+
+    public function getCombatSettingsAttribute($value): array
+    {
+        $decoded = is_string($value)
+            ? json_decode($value, true)
+            : (is_array($value) ? $value : []);
+
+        return array_merge(
+            self::DEFAULT_COMBAT_SETTINGS,
+            is_array($decoded) ? $decoded : []
+        );
+    }
+
+    public function setCombatSettingsAttribute($value): void
+    {
+        $merged = array_merge(
+            self::DEFAULT_COMBAT_SETTINGS,
+            is_array($value) ? $value : []
+        );
+
+        $this->attributes['combat_settings'] = json_encode($merged);
+    }
 
     public static function generateUniqueInviteCode(): string
     {
@@ -77,6 +108,11 @@ class Campaign extends Model
     public function items()
     {
         return $this->hasMany(CampaignItem::class);
+    }
+
+    public function monsters()
+    {
+        return $this->hasMany(CampaignMonster::class);
     }
 
     public function rolls()

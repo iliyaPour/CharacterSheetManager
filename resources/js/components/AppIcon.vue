@@ -653,6 +653,26 @@
         <line x1="16" y1="19" x2="16" y2="22" />
         <line x1="19" y1="16" x2="22" y2="16" />
     </svg>
+
+    <!-- Skull (Bestiary / Bosses) -->
+    <svg
+        v-else-if="name === 'skull'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M9 18h6" />
+        <path d="M10 22v-4" />
+        <path d="M14 22v-4" />
+        <path d="M6 15a8 8 0 1 1 12 0l-1 3H7l-1-3Z" />
+        <circle cx="9.5" cy="11.5" r="1.2" />
+        <circle cx="14.5" cy="11.5" r="1.2" />
+    </svg>
 </template>
 
 <script setup>

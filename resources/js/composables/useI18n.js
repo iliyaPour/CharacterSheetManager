@@ -114,6 +114,9 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can grant a party long rest.': 'apiErrors.dmOnlyPartyLongRest',
     'Only the DM can clear the campaign roll log.': 'apiErrors.dmOnlyClearRolls',
     'Maximum level must be greater than or equal to minimum level.': 'apiErrors.invalidLevelRange',
+    'Only the DM can create campaign monsters.': 'apiErrors.dmOnlyCreateMonster',
+    'Only the DM can update campaign monsters.': 'apiErrors.dmOnlyUpdateMonster',
+    'Only the DM can delete campaign monsters.': 'apiErrors.dmOnlyDeleteMonster',
 };
 
 export function useI18n() {

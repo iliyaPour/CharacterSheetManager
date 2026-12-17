@@ -603,6 +603,7 @@
             :saving-details="savingDetails"
             :saving-rules="savingRules"
             :saving-level-range="savingLevelRange"
+            :saving-combat-settings="savingCombatSettings"
             :updating-stats-lock="updatingStatsLock"
             :granting-rest="grantingRest"
             :clearing-rolls="clearingRolls"
@@ -611,12 +612,13 @@
             :regenerating-code="regeneratingCode"
             :deleting-campaign="deletingCampaign"
             :moderating-player-id="moderatingPlayerId"
-            :suppress-escape="itemModalOpen"
+            :suppress-escape="itemModalOpen || monsterModalOpen"
             @close="dmSettingsOpen = false"
             @refresh="fetchCampaign({ silent: true })"
             @save-details="saveCampaignDetails"
             @save-rules="saveTableRules"
             @save-level-range="saveLevelRange"
+            @save-combat-settings="saveCombatSettings"
             @toggle-stats-lock="toggleStatsLock"
             @party-long-rest="grantPartyLongRest"
             @clear-rolls="clearCampaignRolls"
@@ -628,6 +630,9 @@
             @create-item="openCreateItem"
             @edit-item="openEditItem"
             @delete-item="deleteItem"
+            @create-monster="openCreateMonster"
+            @edit-monster="openEditMonster"
+            @delete-monster="deleteMonster"
         />
 
         <!-- DM Homebrew Item Modal -->
@@ -637,6 +642,15 @@
             :item="editingItem"
             @close="itemModalOpen = false"
             @saved="onItemSaved"
+        />
+
+        <!-- DM Bestiary Monster / Boss Modal -->
+        <CampaignMonsterModal
+            :open="monsterModalOpen"
+            :campaign-id="campaign.id"
+            :monster="editingMonster"
+            @close="monsterModalOpen = false"
+            @saved="onMonsterSaved"
         />
 
         <!-- Built-in Quick D20 Dice Roller -->
@@ -658,6 +672,7 @@ import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
+import CampaignMonsterModal from '../components/CampaignMonsterModal.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
 import DmSettingsModal from '../components/DmSettingsModal.vue';
@@ -712,6 +727,7 @@ const codeCopied = ref(false);
 const savingDetails = ref(false);
 const savingRules = ref(false);
 const savingLevelRange = ref(false);
+const savingCombatSettings = ref(false);
 const updatingStatsLock = ref(false);
 const grantingRest = ref(false);
 const clearingRolls = ref(false);
@@ -766,6 +782,8 @@ const {
 
 const itemModalOpen = ref(false);
 const editingItem = ref(null);
+const monsterModalOpen = ref(false);
+const editingMonster = ref(null);
 
 const activeSession = computed(() =>
     (campaign.value?.sessions || []).find((s) => s.status === 'active') || null
@@ -937,6 +955,23 @@ const saveLevelRange = async (payload) => {
         toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
     } finally {
         savingLevelRange.value = false;
+    }
+};
+
+const saveCombatSettings = async (payload) => {
+    if (!campaign.value || !isDm.value || savingCombatSettings.value) return;
+    savingCombatSettings.value = true;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, {
+            combat_settings: payload,
+        });
+        campaign.value.combat_settings = data.combat_settings || payload;
+        toast?.success(t('combatSettings.savedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combatSettings.saveError'));
+    } finally {
+        savingCombatSettings.value = false;
     }
 };
 
@@ -1192,6 +1227,9 @@ const fetchCampaign = async ({ silent = false } = {}) => {
         if (!Array.isArray(campaign.value.media)) {
             campaign.value.media = [];
         }
+        if (!Array.isArray(campaign.value.monsters)) {
+            campaign.value.monsters = [];
+        }
         isDm.value = data.is_dm;
         requiresForceClose.value = !!data.requires_force_close;
     } catch (err) {
@@ -1248,6 +1286,54 @@ const deleteItem = async (item) => {
         toast?.success(t('armory.deletedToast', { name: displayName }));
     } catch (err) {
         toast?.error(translateApiMessage(err.response?.data?.message, 'armory.deleteError'));
+    }
+};
+
+const openCreateMonster = () => {
+    editingMonster.value = null;
+    monsterModalOpen.value = true;
+};
+
+const openEditMonster = (monster) => {
+    editingMonster.value = monster;
+    monsterModalOpen.value = true;
+};
+
+const onMonsterSaved = ({ monster, isEdit }) => {
+    monsterModalOpen.value = false;
+    if (!campaign.value) return;
+
+    if (isEdit) {
+        campaign.value.monsters = (campaign.value.monsters || []).map((existing) =>
+            existing.id === monster.id ? monster : existing
+        );
+        toast?.success(t('bestiary.updatedToast', { name: localizeItemName(monster) }));
+    } else {
+        campaign.value.monsters = [monster, ...(campaign.value.monsters || [])];
+        toast?.success(t('bestiary.createdToast', { name: localizeItemName(monster) }));
+    }
+};
+
+const deleteMonster = async (monster) => {
+    const displayName = localizeItemName(monster);
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('bestiary.deleteConfirmTitle'),
+              message: t('bestiary.deleteConfirmMsg', { name: displayName }),
+              confirmLabel: t('bestiary.deleteConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    try {
+        await api.delete(`/campaigns/${campaign.value.id}/monsters/${monster.id}`);
+        campaign.value.monsters = (campaign.value.monsters || []).filter((m) => m.id !== monster.id);
+        toast?.success(t('bestiary.deletedToast', { name: displayName }));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'bestiary.deleteError'));
     }
 };
 

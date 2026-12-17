@@ -86,7 +86,7 @@ class CampaignController extends Controller
 
         $isDm = $campaign->dm_id === $user->id;
 
-        $campaign->load([
+        $relations = [
             'dm:id,name',
             'players:id,name',
             'characterSheets.user:id,name',
@@ -97,7 +97,13 @@ class CampaignController extends Controller
                 ->orderBy('scheduled_at')
                 ->limit(25),
             'media' => fn ($query) => $query->latest(),
-        ]);
+        ];
+
+        if ($isDm) {
+            $relations['monsters'] = fn ($query) => $query->latest();
+        }
+
+        $campaign->load($relations);
 
         $campaign->setRelation(
             'characterSheets',
@@ -143,7 +149,18 @@ class CampaignController extends Controller
             'lock_sheet_stats' => ['sometimes', 'required', 'boolean'],
             'min_level' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
             'max_level' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
+            'combat_settings' => ['sometimes', 'array'],
+            'combat_settings.enabled' => ['sometimes', 'required', 'boolean'],
+            'combat_settings.monster_hp_visibility' => ['sometimes', 'required', Rule::in(['hidden', 'status', 'exact'])],
+            'combat_settings.initiative_mode' => ['sometimes', 'required', Rule::in(['auto', 'manual'])],
         ]);
+
+        if (isset($validated['combat_settings'])) {
+            $validated['combat_settings'] = array_merge(
+                $campaign->combat_settings,
+                $validated['combat_settings']
+            );
+        }
 
         $effectiveMin = array_key_exists('min_level', $validated)
             ? (int) $validated['min_level']
@@ -166,6 +183,7 @@ class CampaignController extends Controller
             'players_can_view_sheets' => $campaign->players_can_view_sheets,
             'is_locked' => $campaign->is_locked,
             'lock_sheet_stats' => $campaign->lock_sheet_stats,
+            'combat_settings' => $campaign->combat_settings,
         ]);
     }
 
