@@ -461,6 +461,7 @@
             :campaign-id="campaign.id"
             :is-dm="isDm"
             :incoming-roll="latestBroadcastRoll"
+            :clear-nonce="rollFeedClearNonce"
         />
 
         <!-- Active Shared Handouts & Ambience Player (hidden when empty) -->
@@ -592,6 +593,9 @@
             :campaign="campaign"
             :requires-force-close="requiresForceClose"
             :saving-details="savingDetails"
+            :saving-rules="savingRules"
+            :granting-rest="grantingRest"
+            :clearing-rolls="clearingRolls"
             :updating-privacy="updatingPrivacy"
             :updating-lock="updatingLock"
             :regenerating-code="regeneratingCode"
@@ -601,6 +605,9 @@
             @close="dmSettingsOpen = false"
             @refresh="fetchCampaign({ silent: true })"
             @save-details="saveCampaignDetails"
+            @save-rules="saveTableRules"
+            @party-long-rest="grantPartyLongRest"
+            @clear-rolls="clearCampaignRolls"
             @toggle-privacy="toggleSheetPrivacy"
             @toggle-lock="toggleTableLock"
             @regenerate-code="regenerateInviteCode"
@@ -691,6 +698,10 @@ const requiresForceClose = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
 const savingDetails = ref(false);
+const savingRules = ref(false);
+const grantingRest = ref(false);
+const clearingRolls = ref(false);
+const rollFeedClearNonce = ref(0);
 const updatingPrivacy = ref(false);
 const updatingLock = ref(false);
 const regeneratingCode = ref(false);
@@ -816,7 +827,6 @@ const saveCampaignDetails = async (payload) => {
         const updated = data.campaign || payload;
         campaign.value.name = updated.name ?? payload.name;
         campaign.value.description = updated.description ?? null;
-        campaign.value.table_rules = updated.table_rules ?? null;
         campaign.value.theme_color = updated.theme_color || payload.theme_color || 'amber';
         toast?.success(t('dmSettings.detailsSavedToast'));
         await fetchReminders({ toast, t, lang: lang.value });
@@ -824,6 +834,78 @@ const saveCampaignDetails = async (payload) => {
         toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
     } finally {
         savingDetails.value = false;
+    }
+};
+
+const saveTableRules = async (payload) => {
+    if (!campaign.value || !isDm.value || savingRules.value) return;
+    savingRules.value = true;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, payload);
+        const updated = data.campaign || payload;
+        campaign.value.table_rules = updated.table_rules ?? null;
+        toast?.success(t('dmSettings.rulesSavedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
+    } finally {
+        savingRules.value = false;
+    }
+};
+
+const grantPartyLongRest = async () => {
+    if (!campaign.value || !isDm.value || grantingRest.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('dmSettings.partyLongRestConfirmTitle'),
+              message: t('dmSettings.partyLongRestConfirmMsg'),
+              confirmLabel: t('dmSettings.partyLongRestConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    grantingRest.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${campaign.value.id}/party-long-rest`);
+        await fetchCampaign({ silent: true });
+        toast?.success(
+            t('dmSettings.partyLongRestToast', { count: data.restored_count ?? 0 })
+        );
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.partyLongRestError'));
+    } finally {
+        grantingRest.value = false;
+    }
+};
+
+const clearCampaignRolls = async () => {
+    if (!campaign.value || !isDm.value || clearingRolls.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('dmSettings.clearRollsConfirmTitle'),
+              message: t('dmSettings.clearRollsConfirmMsg'),
+              confirmLabel: t('dmSettings.clearRollsConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    clearingRolls.value = true;
+    try {
+        await api.delete(`/campaigns/${campaign.value.id}/rolls`);
+        latestBroadcastRoll.value = null;
+        rollFeedClearNonce.value += 1;
+        toast?.success(t('dmSettings.clearRollsToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.clearRollsError'));
+    } finally {
+        clearingRolls.value = false;
     }
 };
 

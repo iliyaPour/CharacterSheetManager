@@ -133,20 +133,6 @@
                                         ></textarea>
                                     </div>
 
-                                    <div>
-                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                                            {{ t('dmSettings.rulesLabel') }}
-                                        </label>
-                                        <textarea
-                                            v-model="detailsForm.table_rules"
-                                            rows="3"
-                                            dir="auto"
-                                            maxlength="5000"
-                                            :placeholder="t('dmSettings.rulesPlaceholder')"
-                                            class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm leading-relaxed"
-                                        ></textarea>
-                                    </div>
-
                                     <!-- Banner Theme Color Selector -->
                                     <div>
                                         <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -421,7 +407,133 @@
                             </div>
                         </div>
 
-                        <!-- Tab 2: Session & Schedule -->
+                        <!-- Tab 2: Table Rules & Quick Actions -->
+                        <div v-else-if="activeTab === 'actions'" class="space-y-5">
+                            <!-- House / Table Rules Editor -->
+                            <form
+                                @submit.prevent="submitRules"
+                                class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4"
+                            >
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="scroll" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-white">
+                                            {{ t('dmSettings.rulesEditorTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.rulesEditorDesc') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <textarea
+                                        v-model="detailsForm.table_rules"
+                                        rows="4"
+                                        dir="auto"
+                                        maxlength="5000"
+                                        :placeholder="t('dmSettings.rulesPlaceholder')"
+                                        class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm leading-relaxed"
+                                    ></textarea>
+                                </div>
+
+                                <div class="pt-3 border-t border-slate-800/80 flex justify-end">
+                                    <button
+                                        type="submit"
+                                        :disabled="savingRules"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="save" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                savingRules
+                                                    ? t('dmSettings.savingDetailsBtn')
+                                                    : t('dmSettings.saveRulesBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- One-Click Party Quick Actions -->
+                            <div class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4">
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="zap" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-white">
+                                            {{ t('dmSettings.quickActionsTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.quickActionsDesc') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <!-- Grant Party Long Rest -->
+                                <div class="rounded-xl bg-emerald-950/20 border border-emerald-500/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                                    <div class="min-w-0 space-y-1">
+                                        <p class="text-sm font-bold text-emerald-200 flex items-center gap-2">
+                                            <AppIcon name="sparkles" icon-class="w-4 h-4 text-amber-300 shrink-0" />
+                                            <span>{{ t('dmSettings.partyLongRestTitle') }}</span>
+                                        </p>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.partyLongRestDesc') }}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        :disabled="grantingRest"
+                                        @click="$emit('party-long-rest')"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-amber-400 hover:from-emerald-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50 w-full sm:w-auto shadow-sm"
+                                    >
+                                        <AppIcon name="refresh" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                grantingRest
+                                                    ? t('dmSettings.partyLongRestWorking')
+                                                    : t('dmSettings.partyLongRestBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Clear Party Roll Log -->
+                                <div class="rounded-xl bg-rose-950/20 border border-rose-500/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                                    <div class="min-w-0 space-y-1">
+                                        <p class="text-sm font-bold text-rose-200 flex items-center gap-2">
+                                            <AppIcon name="d20" icon-class="w-4 h-4 text-amber-400 shrink-0" />
+                                            <span>{{ t('dmSettings.clearRollsTitle') }}</span>
+                                        </p>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.clearRollsDesc') }}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        :disabled="clearingRolls"
+                                        @click="$emit('clear-rolls')"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer shrink-0 disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="trash" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                clearingRolls
+                                                    ? t('dmSettings.clearRollsWorking')
+                                                    : t('dmSettings.clearRollsBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Session & Schedule -->
                         <div v-else-if="activeTab === 'sessions'">
                             <CampaignSessionPanel
                                 embedded
@@ -573,6 +685,18 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    savingRules: {
+        type: Boolean,
+        default: false,
+    },
+    grantingRest: {
+        type: Boolean,
+        default: false,
+    },
+    clearingRolls: {
+        type: Boolean,
+        default: false,
+    },
     updatingPrivacy: {
         type: Boolean,
         default: false,
@@ -603,6 +727,9 @@ const emit = defineEmits([
     'close',
     'refresh',
     'save-details',
+    'save-rules',
+    'party-long-rest',
+    'clear-rolls',
     'toggle-privacy',
     'toggle-lock',
     'regenerate-code',
@@ -691,8 +818,13 @@ const submitDetails = () => {
     emit('save-details', {
         name: detailsForm.name,
         description: detailsForm.description || null,
-        table_rules: detailsForm.table_rules || null,
         theme_color: detailsForm.theme_color || 'amber',
+    });
+};
+
+const submitRules = () => {
+    emit('save-rules', {
+        table_rules: detailsForm.table_rules || null,
     });
 };
 
@@ -712,6 +844,13 @@ const tabs = computed(() => [
         key: 'campaign',
         label: t('dmSettings.tabCampaign'),
         icon: 'crown',
+        badge: '',
+        badgeTone: 'neutral',
+    },
+    {
+        key: 'actions',
+        label: t('dmSettings.tabActions'),
+        icon: 'zap',
         badge: '',
         badgeTone: 'neutral',
     },

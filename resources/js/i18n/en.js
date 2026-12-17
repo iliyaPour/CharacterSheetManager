@@ -435,6 +435,8 @@ export default {
         dmOnlyUnlinkSheet: 'Only the DM can unlink character sheets from this campaign.',
         campaignLocked: 'This campaign table is currently locked by the DM.',
         dmOnlyRegenCode: 'Only the DM can regenerate the campaign invite code.',
+        dmOnlyPartyLongRest: 'Only the DM can grant a party long rest.',
+        dmOnlyClearRolls: 'Only the DM can clear the campaign roll log.',
     },
 
     itemTypes: {
@@ -753,6 +755,7 @@ export default {
         closeAria: 'Close DM settings',
         tabSessions: 'Session & Schedule',
         tabCampaign: 'Campaign & Invites',
+        tabActions: 'Table Rules & Quick Actions',
         tabPrivacy: 'Table Privacy',
         tabMedia: 'Handouts & Media',
         tabArmory: 'Homebrew Armory',
@@ -792,6 +795,36 @@ export default {
         regenConfirmBtn: 'Regenerate Code',
         regenCodeToast: 'New invite code generated: {code}',
         regenCodeError: 'Could not regenerate invite code.',
+        rulesEditorTitle: 'House & Table Rules',
+        rulesEditorDesc:
+            'Set shared table expectations, house rules, or session guidelines displayed on the campaign page.',
+        saveRulesBtn: 'Save Table Rules',
+        rulesSavedToast: 'Table rules updated.',
+        quickActionsTitle: 'One-Click Party Quick Actions',
+        quickActionsDesc:
+            'Instantly restore party resources or wipe the live roll feed before a major encounter.',
+        partyLongRestTitle: 'Grant Party Long Rest',
+        partyLongRestDesc:
+            'Restores full HP, resets all leveled spell slots, and clears death saves for every character sheet in this campaign.',
+        partyLongRestBtn: 'Grant Party Long Rest',
+        partyLongRestWorking: 'Restoring Party...',
+        partyLongRestConfirmTitle: 'Grant Party Long Rest',
+        partyLongRestConfirmMsg:
+            'Restore full HP, spell slots, and clear death saves for all character sheets in this campaign?',
+        partyLongRestConfirmBtn: 'Grant Long Rest',
+        partyLongRestToast: 'Long rest granted across {count} character sheets!',
+        partyLongRestError: 'Could not grant party long rest.',
+        clearRollsTitle: 'Clear Party Roll Log',
+        clearRollsDesc:
+            'Deletes all recorded rolls from this campaign’s live roll log so you can start a new session or boss fight clean.',
+        clearRollsBtn: 'Clear Party Roll Log',
+        clearRollsWorking: 'Clearing Log...',
+        clearRollsConfirmTitle: 'Clear Party Roll Log',
+        clearRollsConfirmMsg:
+            'Permanently delete all recorded dice rolls in this campaign’s roll log? This cannot be undone.',
+        clearRollsConfirmBtn: 'Yes, Clear Roll Log',
+        clearRollsToast: 'Campaign roll log cleared.',
+        clearRollsError: 'Could not clear campaign roll log.',
         privacyTitle: 'Party Sheet Visibility',
         privacyDesc:
             'Choose whether players can open and inspect teammates’ full character sheets, or only view general condition badges.',

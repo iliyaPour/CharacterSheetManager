@@ -111,6 +111,8 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can unlink character sheets from this campaign.': 'apiErrors.dmOnlyUnlinkSheet',
     'This campaign table is currently locked by the DM.': 'apiErrors.campaignLocked',
     'Only the DM can regenerate the campaign invite code.': 'apiErrors.dmOnlyRegenCode',
+    'Only the DM can grant a party long rest.': 'apiErrors.dmOnlyPartyLongRest',
+    'Only the DM can clear the campaign roll log.': 'apiErrors.dmOnlyClearRolls',
 };
 
 export function useI18n() {

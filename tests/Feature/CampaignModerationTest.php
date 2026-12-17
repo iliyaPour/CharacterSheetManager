@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignRoll;
 use App\Models\CharacterSheet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -160,5 +161,117 @@ class CampaignModerationTest extends TestCase
         ])->assertOk();
 
         $this->assertTrue($campaign->players()->where('users.id', $outsider->id)->exists());
+    }
+
+    public function test_dm_can_grant_party_long_rest_and_clear_campaign_roll_log(): void
+    {
+        $dm = User::factory()->create();
+        $player = User::factory()->create();
+
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Tomb of Horrors',
+        ]);
+        $otherCampaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Side Quest',
+        ]);
+        $campaign->players()->attach($player->id);
+
+        $casterSheet = CharacterSheet::create([
+            'user_id' => $player->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Lyra',
+            'race' => 'Elf',
+            'class' => 'Wizard',
+            'level' => 5,
+            'data' => [
+                'hp' => ['current' => 3, 'max' => 28],
+                'death_saves' => ['successes' => 2, 'failures' => 1],
+                'spellbook' => [
+                    'casting_ability' => 'int',
+                    'slots' => [
+                        '1' => ['max' => 4, 'used' => 3],
+                        '2' => ['max' => 3, 'used' => 2],
+                    ],
+                ],
+            ],
+        ]);
+
+        // Legacy sheet without spellbook or death_saves initialized
+        $legacySheet = CharacterSheet::create([
+            'user_id' => $dm->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Bram',
+            'race' => 'Dwarf',
+            'class' => 'Fighter',
+            'level' => 4,
+            'data' => [
+                'hp' => ['current' => 11, 'max' => 36],
+            ],
+        ]);
+
+        $otherSheet = CharacterSheet::create([
+            'user_id' => $player->id,
+            'campaign_id' => $otherCampaign->id,
+            'name' => 'Untouched Hero',
+            'race' => 'Human',
+            'class' => 'Rogue',
+            'level' => 2,
+            'data' => [
+                'hp' => ['current' => 5, 'max' => 16],
+            ],
+        ]);
+
+        CampaignRoll::create([
+            'campaign_id' => $campaign->id,
+            'user_id' => $player->id,
+            'character_name' => 'Lyra',
+            'roll_label' => 'Fireball',
+            'formula' => '8d6',
+            'total' => 31,
+        ]);
+
+        CampaignRoll::create([
+            'campaign_id' => $otherCampaign->id,
+            'user_id' => $player->id,
+            'character_name' => 'Untouched Hero',
+            'roll_label' => 'Stealth',
+            'formula' => '1d20 + 5',
+            'total' => 19,
+        ]);
+
+        // Player cannot trigger party long rest or clear rolls
+        Sanctum::actingAs($player);
+        $this->postJson("/api/campaigns/{$campaign->id}/party-long-rest")->assertForbidden();
+        $this->deleteJson("/api/campaigns/{$campaign->id}/rolls")->assertForbidden();
+
+        // DM grants party long rest
+        Sanctum::actingAs($dm);
+        $this->postJson("/api/campaigns/{$campaign->id}/party-long-rest")
+            ->assertOk()
+            ->assertJsonPath('restored_count', 2);
+
+        $casterData = $casterSheet->fresh()->data;
+        $this->assertSame(28, $casterData['hp']['current']);
+        $this->assertSame(['successes' => 0, 'failures' => 0], $casterData['death_saves']);
+        $this->assertSame(4, $casterData['spellbook']['slots']['1']['max']);
+        $this->assertSame(0, $casterData['spellbook']['slots']['1']['used']);
+        $this->assertSame(0, $casterData['spellbook']['slots']['2']['used']);
+
+        $legacyData = $legacySheet->fresh()->data;
+        $this->assertSame(36, $legacyData['hp']['current']);
+        $this->assertSame(['successes' => 0, 'failures' => 0], $legacyData['death_saves']);
+
+        // Other campaign sheet remains untouched
+        $this->assertSame(5, $otherSheet->fresh()->data['hp']['current']);
+
+        // DM clears campaign roll log -> only this campaign's rolls deleted
+        $this->deleteJson("/api/campaigns/{$campaign->id}/rolls")
+            ->assertOk()
+            ->assertJsonPath('deleted_count', 1);
+
+        $this->assertSame(0, CampaignRoll::where('campaign_id', $campaign->id)->count());
+        $this->assertSame(1, CampaignRoll::where('campaign_id', $otherCampaign->id)->count());
     }
 }

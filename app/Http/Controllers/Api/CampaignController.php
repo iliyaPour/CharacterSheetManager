@@ -8,6 +8,7 @@ use App\Models\CharacterSheet;
 use App\Models\User;
 use App\Services\SessionLifecycleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -216,6 +217,62 @@ class CampaignController extends Controller
         $sheet->save();
 
         return response()->json(['message' => 'Character sheet removed from campaign.']);
+    }
+
+    public function partyLongRest(Request $request, Campaign $campaign)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can grant a party long rest.'], 403);
+        }
+
+        $restoredCount = DB::transaction(function () use ($campaign) {
+            $sheets = $campaign->characterSheets()->get();
+
+            foreach ($sheets as $sheet) {
+                $data = is_array($sheet->data) ? $sheet->data : [];
+
+                if (isset($data['hp']) && is_array($data['hp']) && array_key_exists('max', $data['hp'])) {
+                    $data['hp']['current'] = $data['hp']['max'];
+                }
+
+                $data['death_saves'] = [
+                    'successes' => 0,
+                    'failures' => 0,
+                ];
+
+                if (isset($data['spellbook']['slots']) && is_array($data['spellbook']['slots'])) {
+                    foreach ($data['spellbook']['slots'] as $lvl => $slot) {
+                        if (is_array($slot)) {
+                            $data['spellbook']['slots'][$lvl]['used'] = 0;
+                        }
+                    }
+                }
+
+                $sheet->data = $data;
+                $sheet->save();
+            }
+
+            return $sheets->count();
+        });
+
+        return response()->json([
+            'message' => 'Party long rest granted.',
+            'restored_count' => $restoredCount,
+        ]);
+    }
+
+    public function clearRolls(Request $request, Campaign $campaign)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can clear the campaign roll log.'], 403);
+        }
+
+        $deletedCount = $campaign->rolls()->delete();
+
+        return response()->json([
+            'message' => 'Campaign roll log cleared.',
+            'deleted_count' => $deletedCount,
+        ]);
     }
 
     public function destroy(Request $request, Campaign $campaign, SessionLifecycleService $lifecycle)

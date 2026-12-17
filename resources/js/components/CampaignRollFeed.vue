@@ -170,6 +170,10 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    clearNonce: {
+        type: Number,
+        default: 0,
+    },
 });
 
 defineEmits(['close']);
@@ -272,6 +276,14 @@ watch(
     () => props.incomingRoll,
     (next) => {
         if (next) mergeIncomingRoll(next);
+    }
+);
+
+watch(
+    () => props.clearNonce,
+    () => {
+        rolls.value = [];
+        fetchRolls({ silent: false });
     }
 );
 
