@@ -404,6 +404,7 @@ const resolveConfirm = (accepted) => {
 };
 
 provide('confirm', askConfirm);
+provide('currentUser', currentUser);
 
 const loadCurrentUser = async () => {
     if (!isAuthenticated.value) {

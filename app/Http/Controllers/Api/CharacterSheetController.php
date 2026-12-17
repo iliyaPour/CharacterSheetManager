@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
 use App\Models\CharacterSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -39,18 +40,28 @@ class CharacterSheetController extends Controller
             if (! $isMember) {
                 return response()->json(['message' => 'You are not part of this campaign.'], 403);
             }
+
+            $campaign = Campaign::find($validated['campaign_id']);
+            if ($campaign && $user->id !== $campaign->dm_id) {
+                $level = (int) ($validated['level'] ?? 1);
+                if ($level < $campaign->min_level || $level > $campaign->max_level) {
+                    return response()->json([
+                        'message' => "Character level for this campaign must be between {$campaign->min_level} and {$campaign->max_level}.",
+                    ], 422);
+                }
+            }
         }
 
         $sheet = $request->user()->characterSheets()->create($validated);
 
-        return response()->json($sheet->load('campaign:id,name'), 201);
+        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level'), 201);
     }
 
     public function show(Request $request, CharacterSheet $sheet)
     {
         Gate::authorize('view', $sheet);
 
-        $sheet->load(['user:id,name', 'campaign:id,name,dm_id']);
+        $sheet->load(['user:id,name', 'campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level']);
 
         return response()->json([
             'sheet' => $sheet,
@@ -71,8 +82,9 @@ class CharacterSheetController extends Controller
             'data' => ['sometimes', 'required', 'array'],
         ]);
 
+        $user = $request->user();
+
         if (! empty($validated['campaign_id'])) {
-            $user = $request->user();
             $isMember = $user->hostedCampaigns()->where('id', $validated['campaign_id'])->exists()
                 || $user->joinedCampaigns()->where('campaigns.id', $validated['campaign_id'])->exists();
 
@@ -81,9 +93,38 @@ class CharacterSheetController extends Controller
             }
         }
 
+        $existingCampaign = $sheet->campaign;
+        if ($existingCampaign && $existingCampaign->lock_sheet_stats && $user->id !== $existingCampaign->dm_id) {
+            if (array_key_exists('level', $validated)) {
+                $validated['level'] = $sheet->level;
+            }
+            if (isset($validated['data']) && is_array($validated['data'])) {
+                $existingStats = is_array($sheet->data) ? ($sheet->data['stats'] ?? null) : null;
+                if (is_array($existingStats)) {
+                    $validated['data']['stats'] = $existingStats;
+                }
+            }
+        }
+
+        $targetCampaignId = array_key_exists('campaign_id', $validated)
+            ? $validated['campaign_id']
+            : $sheet->campaign_id;
+
+        if (! empty($targetCampaignId)) {
+            $targetCampaign = Campaign::find($targetCampaignId);
+            if ($targetCampaign && $user->id !== $targetCampaign->dm_id) {
+                $effectiveLevel = (int) ($validated['level'] ?? $sheet->level ?? 1);
+                if ($effectiveLevel < $targetCampaign->min_level || $effectiveLevel > $targetCampaign->max_level) {
+                    return response()->json([
+                        'message' => "Character level for this campaign must be between {$targetCampaign->min_level} and {$targetCampaign->max_level}.",
+                    ], 422);
+                }
+            }
+        }
+
         $sheet->update($validated);
 
-        return response()->json($sheet->load('campaign:id,name'));
+        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level'));
     }
 
     public function destroy(CharacterSheet $sheet)

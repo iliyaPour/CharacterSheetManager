@@ -140,7 +140,23 @@ class CampaignController extends Controller
             'theme_color' => ['sometimes', 'required', Rule::in(['amber', 'crimson', 'emerald', 'violet'])],
             'players_can_view_sheets' => ['sometimes', 'required', 'boolean'],
             'is_locked' => ['sometimes', 'required', 'boolean'],
+            'lock_sheet_stats' => ['sometimes', 'required', 'boolean'],
+            'min_level' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
+            'max_level' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
         ]);
+
+        $effectiveMin = array_key_exists('min_level', $validated)
+            ? (int) $validated['min_level']
+            : (int) ($campaign->min_level ?? 1);
+        $effectiveMax = array_key_exists('max_level', $validated)
+            ? (int) $validated['max_level']
+            : (int) ($campaign->max_level ?? 20);
+
+        if ($effectiveMin > $effectiveMax) {
+            return response()->json([
+                'message' => 'Maximum level must be greater than or equal to minimum level.',
+            ], 422);
+        }
 
         $campaign->update($validated);
         $campaign->refresh();
@@ -149,6 +165,7 @@ class CampaignController extends Controller
             'campaign' => $campaign,
             'players_can_view_sheets' => $campaign->players_can_view_sheets,
             'is_locked' => $campaign->is_locked,
+            'lock_sheet_stats' => $campaign->lock_sheet_stats,
         ]);
     }
 

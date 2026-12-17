@@ -193,6 +193,7 @@ export default {
         houseRulesTitle: 'قوانین خانه و میز',
         houseRulesShow: 'مشاهده قوانین',
         houseRulesHide: 'بستن',
+        levelRangeBadge: 'سطح {min}–{max}',
     },
 
     join: {
@@ -299,6 +300,10 @@ export default {
         noCampaignOption: '— خصوصی / بدون کمپین —',
         abilityScoresTitle: 'امتیاز ویژگی‌ها (Abilities)',
         abilityHintPrefix: 'برای پرتاب تاس روی ضریب کلیک کنید:',
+        statsLockedBadge: 'قفل DM',
+        statsLockedHint:
+            'ویژگی‌های اصلی و سطح توسط DM قفل شده است (جان، اسلات، تجهیزات و یادداشت‌ها قابل ویرایش‌اند).',
+        campaignLevelRangeHint: 'مجاز: {min}–{max}',
         rollTag: 'تاس',
         scoreTag: 'امتیاز',
         rollAbilityTitle: 'پرتاب تاس {label}',
@@ -437,6 +442,8 @@ export default {
         dmOnlyRegenCode: 'فقط بازیگردان می‌تواند کد دعوت کمپین را بازسازی کند.',
         dmOnlyPartyLongRest: 'فقط بازیگردان می‌تواند به کل گروه استراحت طولانی بدهد.',
         dmOnlyClearRolls: 'فقط بازیگردان می‌تواند گزارش تاس‌های کمپین را پاک کند.',
+        invalidLevelRange: 'حداکثر سطح باید بزرگ‌تر یا مساوی حداقل سطح باشد.',
+        levelOutOfRange: 'سطح کرکتر در این کمپین باید بین {min} تا {max} باشد.',
     },
 
     itemTypes: {
@@ -850,5 +857,18 @@ export default {
         partyMembersDesc: 'بازیکنان عضو را از میز حذف کنید. کرکتر شیت‌های آن‌ها به‌صورت امن از کمپین جدا می‌شود.',
         noPlayersYet: 'هنوز هیچ بازیکنی به این کمپین نپیوسته است.',
         kickBtn: 'اخراج',
+        lockStatsLabel: 'قفل کردن ویژگی‌ها و سطح در حین بازی',
+        lockStatsLockedHint:
+            'بازیکنان همچنان جان، اسلات جادو، تجهیزات و یادداشت‌ها را ویرایش می‌کنند، اما ویژگی‌های اصلی و سطح قفل هستند',
+        lockStatsOpenHint: 'بازیکنان می‌توانند سطح و ۶ امتیاز ویژگی اصلی را آزادانه ویرایش کنند',
+        statsLockUpdatedToast: 'ویژگی‌های اصلی و سطح کرکتر برای بازیکنان قفل شد.',
+        statsUnlockUpdatedToast: 'قفل ویژگی‌های اصلی و سطح باز شد.',
+        levelRangeTitle: 'بازه مجاز سطح کرکترها',
+        levelRangeDesc:
+            'محدوده مجاز سطح (۱ تا ۲۰) برای کرکترهای غیر DM متصل به این کمپین را تعیین کنید.',
+        minLevelLabel: 'حداقل سطح',
+        maxLevelLabel: 'حداکثر سطح',
+        saveLevelRangeBtn: 'ذخیره بازه سطح',
+        levelRangeSavedToast: 'بازه مجاز سطح کرکترها ذخیره شد.',
     },
 };

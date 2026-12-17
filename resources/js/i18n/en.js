@@ -193,6 +193,7 @@ export default {
         houseRulesTitle: 'House & Table Rules',
         houseRulesShow: 'View rules',
         houseRulesHide: 'Hide',
+        levelRangeBadge: 'LVL {min}–{max}',
     },
 
     join: {
@@ -299,6 +300,10 @@ export default {
         noCampaignOption: '— Private / No Campaign —',
         abilityScoresTitle: 'Ability Scores',
         abilityHintPrefix: 'Click any modifier to roll',
+        statsLockedBadge: 'DM Locked',
+        statsLockedHint:
+            'Core ability scores & level are locked by DM (HP, slots, items & notes remain editable).',
+        campaignLevelRangeHint: 'Allowed: {min}–{max}',
         rollTag: 'Roll',
         scoreTag: 'Score',
         rollAbilityTitle: 'Roll {label} check (1d20 {mod})',
@@ -437,6 +442,8 @@ export default {
         dmOnlyRegenCode: 'Only the DM can regenerate the campaign invite code.',
         dmOnlyPartyLongRest: 'Only the DM can grant a party long rest.',
         dmOnlyClearRolls: 'Only the DM can clear the campaign roll log.',
+        invalidLevelRange: 'Maximum level must be greater than or equal to minimum level.',
+        levelOutOfRange: 'Character level for this campaign must be between {min} and {max}.',
     },
 
     itemTypes: {
@@ -850,5 +857,18 @@ export default {
         partyMembersDesc: 'Remove joined players from the table. Their sheets will be safely unlinked.',
         noPlayersYet: 'No players have joined this campaign yet.',
         kickBtn: 'Kick',
+        lockStatsLabel: 'Lock Core Stats & Level During Play',
+        lockStatsLockedHint:
+            'Players can still update HP, slots, gear & notes, while core ability scores and level stay locked',
+        lockStatsOpenHint: 'Players can freely edit their character level and 6 core ability scores',
+        statsLockUpdatedToast: 'Core stats and character level locked for players.',
+        statsUnlockUpdatedToast: 'Core stats and character level unlocked.',
+        levelRangeTitle: 'Allowed Character Level Range',
+        levelRangeDesc:
+            'Restrict non-DM characters joining or updating in this campaign to a min/max level window (1–20).',
+        minLevelLabel: 'Min Level',
+        maxLevelLabel: 'Max Level',
+        saveLevelRangeBtn: 'Save Level Range',
+        levelRangeSavedToast: 'Allowed level range updated.',
     },
 };

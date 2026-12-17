@@ -272,52 +272,6 @@
                                         <span>{{ t('dmSettings.regenCodeBtn') }}</span>
                                     </button>
                                 </div>
-
-                                <!-- Allow Players to View Party Sheets Toggle -->
-                                <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
-                                    <div class="min-w-0">
-                                        <p class="text-sm font-semibold text-slate-100">
-                                            {{ t('campaign.privacyToggleLabel') }}
-                                        </p>
-                                        <p class="text-xs text-slate-400 mt-0.5">
-                                            {{
-                                                updatingPrivacy
-                                                    ? t('campaign.privacySaving')
-                                                    : campaign.players_can_view_sheets
-                                                      ? t('campaign.privacyPublicHint')
-                                                      : t('campaign.privacyPrivateHint')
-                                            }}
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        :aria-checked="!!campaign.players_can_view_sheets"
-                                        :disabled="updatingPrivacy"
-                                        @click="$emit('toggle-privacy')"
-                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer disabled:opacity-50"
-                                        :aria-label="t('campaign.privacyToggleLabel')"
-                                    >
-                                        <span
-                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
-                                            :class="
-                                                campaign.players_can_view_sheets
-                                                    ? 'bg-emerald-500/85 border-emerald-400'
-                                                    : 'bg-slate-800 border-slate-700'
-                                            "
-                                        >
-                                            <span
-                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
-                                                :class="
-                                                    campaign.players_can_view_sheets
-                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
-                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
-                                                "
-                                            ></span>
-                                        </span>
-                                    </button>
-                                </div>
                             </div>
 
                             <!-- Party Members Moderation -->
@@ -409,6 +363,192 @@
 
                         <!-- Tab 2: Table Rules & Quick Actions -->
                         <div v-else-if="activeTab === 'actions'" class="space-y-5">
+                            <!-- Sheet Stat/Level Locks, Visibility & Level Range -->
+                            <div class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4">
+                                <!-- Lock Core Stats & Level During Play -->
+                                <div class="flex items-center justify-between gap-4">
+                                    <div class="flex items-start gap-3 min-w-0">
+                                        <span
+                                            class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                                            :class="
+                                                campaign.lock_sheet_stats
+                                                    ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                                                    : 'bg-slate-900 border-slate-800 text-slate-400'
+                                            "
+                                        >
+                                            <AppIcon :name="campaign.lock_sheet_stats ? 'lock' : 'shield'" icon-class="w-5 h-5" />
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-semibold text-slate-100">
+                                                {{ t('dmSettings.lockStatsLabel') }}
+                                            </p>
+                                            <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                                {{
+                                                    updatingStatsLock
+                                                        ? t('campaign.privacySaving')
+                                                        : campaign.lock_sheet_stats
+                                                          ? t('dmSettings.lockStatsLockedHint')
+                                                          : t('dmSettings.lockStatsOpenHint')
+                                                }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="!!campaign.lock_sheet_stats"
+                                        :disabled="updatingStatsLock"
+                                        @click="$emit('toggle-stats-lock')"
+                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer disabled:opacity-50"
+                                        :aria-label="t('dmSettings.lockStatsLabel')"
+                                    >
+                                        <span
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
+                                            :class="
+                                                campaign.lock_sheet_stats
+                                                    ? 'bg-amber-500/85 border-amber-400'
+                                                    : 'bg-slate-800 border-slate-700'
+                                            "
+                                        >
+                                            <span
+                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                                                :class="
+                                                    campaign.lock_sheet_stats
+                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
+                                                "
+                                            ></span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Allow Players to View Party Sheets Toggle -->
+                                <div class="pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-4">
+                                    <div class="flex items-start gap-3 min-w-0">
+                                        <span
+                                            class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                                            :class="
+                                                campaign.players_can_view_sheets
+                                                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
+                                                    : 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                                            "
+                                        >
+                                            <AppIcon
+                                                :name="campaign.players_can_view_sheets ? 'eye' : 'lock'"
+                                                icon-class="w-5 h-5"
+                                            />
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-semibold text-slate-100">
+                                                {{ t('campaign.privacyToggleLabel') }}
+                                            </p>
+                                            <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                                {{
+                                                    updatingPrivacy
+                                                        ? t('campaign.privacySaving')
+                                                        : campaign.players_can_view_sheets
+                                                          ? t('campaign.privacyPublicHint')
+                                                          : t('campaign.privacyPrivateHint')
+                                                }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="!!campaign.players_can_view_sheets"
+                                        :disabled="updatingPrivacy"
+                                        @click="$emit('toggle-privacy')"
+                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer disabled:opacity-50"
+                                        :aria-label="t('campaign.privacyToggleLabel')"
+                                    >
+                                        <span
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
+                                            :class="
+                                                campaign.players_can_view_sheets
+                                                    ? 'bg-emerald-500/85 border-emerald-400'
+                                                    : 'bg-slate-800 border-slate-700'
+                                            "
+                                        >
+                                            <span
+                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                                                :class="
+                                                    campaign.players_can_view_sheets
+                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
+                                                "
+                                            ></span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Allowed Character Level Range -->
+                                <form
+                                    @submit.prevent="submitLevelRange"
+                                    class="pt-3.5 border-t border-slate-800/80 space-y-3"
+                                >
+                                    <div class="space-y-0.5">
+                                        <p class="text-sm font-semibold text-slate-100">
+                                            {{ t('dmSettings.levelRangeTitle') }}
+                                        </p>
+                                        <p class="text-xs text-slate-400">
+                                            {{ t('dmSettings.levelRangeDesc') }}
+                                        </p>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
+                                        <div class="sm:col-span-4">
+                                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                                {{ t('dmSettings.minLevelLabel') }}
+                                            </label>
+                                            <input
+                                                v-model.number="detailsForm.min_level"
+                                                type="number"
+                                                dir="ltr"
+                                                min="1"
+                                                max="20"
+                                                required
+                                                class="fantasy-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold tabular-nums text-center"
+                                            />
+                                        </div>
+
+                                        <div class="sm:col-span-4">
+                                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                                {{ t('dmSettings.maxLevelLabel') }}
+                                            </label>
+                                            <input
+                                                v-model.number="detailsForm.max_level"
+                                                type="number"
+                                                dir="ltr"
+                                                min="1"
+                                                max="20"
+                                                required
+                                                class="fantasy-input w-full px-3 py-2 rounded-xl text-sm font-mono font-bold tabular-nums text-center"
+                                            />
+                                        </div>
+
+                                        <div class="col-span-2 sm:col-span-4">
+                                            <button
+                                                type="submit"
+                                                :disabled="savingLevelRange"
+                                                class="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                                            >
+                                                <AppIcon name="save" icon-class="w-3.5 h-3.5 shrink-0" />
+                                                <span>
+                                                    {{
+                                                        savingLevelRange
+                                                            ? t('dmSettings.savingDetailsBtn')
+                                                            : t('dmSettings.saveLevelRangeBtn')
+                                                    }}
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+
                             <!-- House / Table Rules Editor -->
                             <form
                                 @submit.prevent="submitRules"
@@ -689,6 +829,14 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    savingLevelRange: {
+        type: Boolean,
+        default: false,
+    },
+    updatingStatsLock: {
+        type: Boolean,
+        default: false,
+    },
     grantingRest: {
         type: Boolean,
         default: false,
@@ -728,6 +876,8 @@ const emit = defineEmits([
     'refresh',
     'save-details',
     'save-rules',
+    'save-level-range',
+    'toggle-stats-lock',
     'party-long-rest',
     'clear-rolls',
     'toggle-privacy',
@@ -756,6 +906,8 @@ const detailsForm = reactive({
     description: '',
     table_rules: '',
     theme_color: 'amber',
+    min_level: 1,
+    max_level: 20,
 });
 
 const syncDetailsForm = () => {
@@ -764,6 +916,8 @@ const syncDetailsForm = () => {
     detailsForm.description = props.campaign.description || '';
     detailsForm.table_rules = props.campaign.table_rules || '';
     detailsForm.theme_color = props.campaign.theme_color || 'amber';
+    detailsForm.min_level = Number(props.campaign.min_level) || 1;
+    detailsForm.max_level = Number(props.campaign.max_level) || 20;
 };
 
 watch(
@@ -825,6 +979,13 @@ const submitDetails = () => {
 const submitRules = () => {
     emit('save-rules', {
         table_rules: detailsForm.table_rules || null,
+    });
+};
+
+const submitLevelRange = () => {
+    emit('save-level-range', {
+        min_level: Number(detailsForm.min_level) || 1,
+        max_level: Number(detailsForm.max_level) || 20,
     });
 };
 

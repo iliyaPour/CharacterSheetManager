@@ -290,17 +290,34 @@
                 </div>
 
                 <div :class="canEdit ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-6 lg:col-span-12'">
-                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                        {{ t('sheet.fieldLevel') }}
-                    </label>
+                    <div class="flex items-center justify-between gap-1 mb-1.5">
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ t('sheet.fieldLevel') }}
+                        </label>
+                        <span
+                            v-if="statsLocked"
+                            class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-300 shrink-0"
+                            :title="t('sheet.statsLockedHint')"
+                        >
+                            <AppIcon name="lock" icon-class="w-2.5 h-2.5" />
+                            <span>{{ t('sheet.statsLockedBadge') }}</span>
+                        </span>
+                        <span
+                            v-else-if="showLevelRangeHint"
+                            dir="ltr"
+                            class="text-[10px] font-mono font-semibold text-sky-300/90 tabular-nums shrink-0"
+                        >
+                            {{ activeCampaignMeta.min_level }}–{{ activeCampaignMeta.max_level }}
+                        </span>
+                    </div>
                     <input
                         v-model.number="form.level"
-                        :disabled="!canEdit"
+                        :disabled="!canEdit || statsLocked"
                         type="number"
                         dir="ltr"
-                        min="1"
-                        max="20"
-                        class="fantasy-input w-full px-2.5 py-2 rounded-xl text-sm font-mono font-bold tabular-nums text-center"
+                        :min="levelInputBounds.min"
+                        :max="levelInputBounds.max"
+                        class="fantasy-input w-full px-2.5 py-2 rounded-xl text-sm font-mono font-bold tabular-nums text-center disabled:opacity-70"
                     />
                 </div>
 
@@ -324,12 +341,26 @@
         <!-- Ability Scores Bar (6 D&D Stat Medallions) -->
         <section :aria-label="t('sheet.abilityScoresTitle')">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
-                <h2 class="text-xs font-bold uppercase tracking-widest text-slate-400">
-                    {{ t('sheet.abilityScoresTitle') }}
-                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-xs font-bold uppercase tracking-widest text-slate-400">
+                        {{ t('sheet.abilityScoresTitle') }}
+                    </h2>
+                    <span
+                        v-if="statsLocked"
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300"
+                    >
+                        <AppIcon name="lock" icon-class="w-3 h-3 shrink-0" />
+                        <span>{{ t('sheet.statsLockedBadge') }}</span>
+                    </span>
+                </div>
                 <span class="text-[11px] text-slate-500">
-                    {{ t('sheet.abilityHintPrefix') }}
-                    <span dir="ltr" class="font-mono text-amber-400 inline-block tabular-nums">1d20 + mod</span>
+                    <template v-if="statsLocked">
+                        <span class="text-amber-300/85">{{ t('sheet.statsLockedHint') }}</span>
+                    </template>
+                    <template v-else>
+                        {{ t('sheet.abilityHintPrefix') }}
+                        <span dir="ltr" class="font-mono text-amber-400 inline-block tabular-nums">1d20 + mod</span>
+                    </template>
                 </span>
             </div>
 
@@ -367,17 +398,22 @@
                     </button>
 
                     <div class="flex items-center gap-1.5">
+                        <AppIcon
+                            v-if="statsLocked"
+                            name="lock"
+                            icon-class="w-3 h-3 text-amber-400/85 shrink-0"
+                        />
                         <span class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
                             {{ t('sheet.scoreTag') }}
                         </span>
                         <input
                             v-model.number="form.data.stats[stat.key]"
-                            :disabled="!canEdit"
+                            :disabled="!canEdit || statsLocked"
                             type="number"
                             dir="ltr"
                             min="1"
                             max="30"
-                            class="fantasy-input w-14 text-center py-1 rounded-full text-xs font-mono font-bold tabular-nums"
+                            class="fantasy-input w-14 text-center py-1 rounded-full text-xs font-mono font-bold tabular-nums disabled:opacity-70"
                         />
                     </div>
                 </div>
@@ -1320,6 +1356,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const toast = inject('toast', null);
+const currentUser = inject('currentUser', ref(null));
 const {
     isRtl,
     t,
@@ -1352,6 +1389,7 @@ const savedMessage = ref('');
 const canEdit = ref(true);
 const ownerName = ref('');
 const campaignTitle = ref('');
+const sheetCampaignMeta = ref(null);
 const availableCampaigns = ref([]);
 
 const activeTab = ref('skills');
@@ -1987,10 +2025,68 @@ const removeEquipmentItem = (uid) => {
 const loadCampaignOptions = async () => {
     const { data } = await api.get('/campaigns');
     availableCampaigns.value = [
-        ...data.hosted.map((c) => ({ id: c.id, name: c.name, role: 'DM' })),
-        ...data.joined.map((c) => ({ id: c.id, name: c.name, role: 'Player' })),
+        ...data.hosted.map((c) => ({
+            id: c.id,
+            name: c.name,
+            dm_id: c.dm_id,
+            lock_sheet_stats: Boolean(c.lock_sheet_stats),
+            min_level: Number(c.min_level) || 1,
+            max_level: Number(c.max_level) || 20,
+            role: 'DM',
+        })),
+        ...data.joined.map((c) => ({
+            id: c.id,
+            name: c.name,
+            dm_id: c.dm_id,
+            lock_sheet_stats: Boolean(c.lock_sheet_stats),
+            min_level: Number(c.min_level) || 1,
+            max_level: Number(c.max_level) || 20,
+            role: 'Player',
+        })),
     ];
 };
+
+const activeCampaignMeta = computed(() => {
+    if (!form.campaign_id) return null;
+    const fromAvailable = availableCampaigns.value.find(
+        (c) => Number(c.id) === Number(form.campaign_id)
+    );
+    if (fromAvailable) return fromAvailable;
+    if (sheetCampaignMeta.value && Number(sheetCampaignMeta.value.id) === Number(form.campaign_id)) {
+        return sheetCampaignMeta.value;
+    }
+    return null;
+});
+
+const isCampaignDm = computed(() => {
+    const meta = activeCampaignMeta.value;
+    if (!meta) return false;
+    if (meta.role === 'DM') return true;
+    return currentUser.value?.id != null && Number(currentUser.value.id) === Number(meta.dm_id);
+});
+
+const statsLocked = computed(() =>
+    Boolean(!isCreate.value && activeCampaignMeta.value?.lock_sheet_stats && !isCampaignDm.value)
+);
+
+const showLevelRangeHint = computed(() => {
+    const meta = activeCampaignMeta.value;
+    if (!meta || isCampaignDm.value) return false;
+    const min = Number(meta.min_level) || 1;
+    const max = Number(meta.max_level) || 20;
+    return min > 1 || max < 20;
+});
+
+const levelInputBounds = computed(() => {
+    const meta = activeCampaignMeta.value;
+    if (!meta || isCampaignDm.value) {
+        return { min: 1, max: 20 };
+    }
+    return {
+        min: Number(meta.min_level) || 1,
+        max: Number(meta.max_level) || 20,
+    };
+});
 
 const init = async () => {
     loading.value = true;
@@ -2002,6 +2098,7 @@ const init = async () => {
     try {
         if (isCreate.value) {
             resetForm();
+            sheetCampaignMeta.value = null;
             await loadCampaignOptions();
             canEdit.value = true;
         } else {
@@ -2010,6 +2107,7 @@ const init = async () => {
             canEdit.value = data.can_edit;
             ownerName.value = sheet.user?.name || t('common.unknown');
             campaignTitle.value = sheet.campaign?.name || '';
+            sheetCampaignMeta.value = sheet.campaign || null;
 
             const incoming = sheet.data || {};
             const defaults = defaultData();
@@ -2070,7 +2168,9 @@ const saveSheet = async () => {
             toast?.success(t('sheet.characterCreatedToast', { name: data.name }));
             router.replace({ name: 'sheet-detail', params: { id: data.id } });
         } else {
-            await api.put(`/sheets/${route.params.id}`, form);
+            const { data } = await api.put(`/sheets/${route.params.id}`, form);
+            sheetCampaignMeta.value = data.campaign || null;
+            campaignTitle.value = data.campaign?.name || '';
             savedMessage.value = t('sheet.savedBadge');
             toast?.success(t('sheet.characterSavedToast'));
             setTimeout(() => (savedMessage.value = ''), 2500);

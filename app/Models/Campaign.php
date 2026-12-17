@@ -16,6 +16,9 @@ class Campaign extends Model
         'invite_code',
         'players_can_view_sheets',
         'is_locked',
+        'lock_sheet_stats',
+        'min_level',
+        'max_level',
         'total_play_minutes',
     ];
 
@@ -23,12 +26,18 @@ class Campaign extends Model
         'theme_color' => 'amber',
         'players_can_view_sheets' => true,
         'is_locked' => false,
+        'lock_sheet_stats' => false,
+        'min_level' => 1,
+        'max_level' => 20,
         'total_play_minutes' => 0,
     ];
 
     protected $casts = [
         'players_can_view_sheets' => 'boolean',
         'is_locked' => 'boolean',
+        'lock_sheet_stats' => 'boolean',
+        'min_level' => 'integer',
+        'max_level' => 'integer',
         'total_play_minutes' => 'integer',
     ];
 

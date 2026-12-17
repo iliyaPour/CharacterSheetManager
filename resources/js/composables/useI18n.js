@@ -113,6 +113,7 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can regenerate the campaign invite code.': 'apiErrors.dmOnlyRegenCode',
     'Only the DM can grant a party long rest.': 'apiErrors.dmOnlyPartyLongRest',
     'Only the DM can clear the campaign roll log.': 'apiErrors.dmOnlyClearRolls',
+    'Maximum level must be greater than or equal to minimum level.': 'apiErrors.invalidLevelRange',
 };
 
 export function useI18n() {
@@ -173,6 +174,17 @@ export function useI18n() {
     const translateApiMessage = (serverMsg, fallbackKey) => {
         if (serverMsg && KNOWN_API_MESSAGE_MAP[serverMsg]) {
             return translate(KNOWN_API_MESSAGE_MAP[serverMsg]);
+        }
+        if (serverMsg) {
+            const levelMatch = serverMsg.match(
+                /^Character level for this campaign must be between (\d+) and (\d+)\.$/
+            );
+            if (levelMatch) {
+                return translate('apiErrors.levelOutOfRange', {
+                    min: levelMatch[1],
+                    max: levelMatch[2],
+                });
+            }
         }
         return serverMsg || (fallbackKey ? translate(fallbackKey) : '');
     };

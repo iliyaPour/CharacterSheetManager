@@ -82,6 +82,14 @@
                         </span>
 
                         <span
+                            v-if="campaign.min_level > 1 || campaign.max_level < 20"
+                            dir="ltr"
+                            class="inline-flex items-center gap-1 text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 tabular-nums"
+                        >
+                            {{ t('campaign.levelRangeBadge', { min: campaign.min_level ?? 1, max: campaign.max_level ?? 20 }) }}
+                        </span>
+
+                        <span
                             v-if="campaign.is_locked"
                             class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-200"
                         >
@@ -594,6 +602,8 @@
             :requires-force-close="requiresForceClose"
             :saving-details="savingDetails"
             :saving-rules="savingRules"
+            :saving-level-range="savingLevelRange"
+            :updating-stats-lock="updatingStatsLock"
             :granting-rest="grantingRest"
             :clearing-rolls="clearingRolls"
             :updating-privacy="updatingPrivacy"
@@ -606,6 +616,8 @@
             @refresh="fetchCampaign({ silent: true })"
             @save-details="saveCampaignDetails"
             @save-rules="saveTableRules"
+            @save-level-range="saveLevelRange"
+            @toggle-stats-lock="toggleStatsLock"
             @party-long-rest="grantPartyLongRest"
             @clear-rolls="clearCampaignRolls"
             @toggle-privacy="toggleSheetPrivacy"
@@ -699,6 +711,8 @@ const copied = ref(false);
 const codeCopied = ref(false);
 const savingDetails = ref(false);
 const savingRules = ref(false);
+const savingLevelRange = ref(false);
+const updatingStatsLock = ref(false);
 const grantingRest = ref(false);
 const clearingRolls = ref(false);
 const rollFeedClearNonce = ref(0);
@@ -906,6 +920,45 @@ const clearCampaignRolls = async () => {
         toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.clearRollsError'));
     } finally {
         clearingRolls.value = false;
+    }
+};
+
+const saveLevelRange = async (payload) => {
+    if (!campaign.value || !isDm.value || savingLevelRange.value) return;
+    savingLevelRange.value = true;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, payload);
+        const updated = data.campaign || payload;
+        campaign.value.min_level = Number(updated.min_level ?? payload.min_level) || 1;
+        campaign.value.max_level = Number(updated.max_level ?? payload.max_level) || 20;
+        toast?.success(t('dmSettings.levelRangeSavedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
+    } finally {
+        savingLevelRange.value = false;
+    }
+};
+
+const toggleStatsLock = async () => {
+    if (!campaign.value || !isDm.value || updatingStatsLock.value) return;
+    updatingStatsLock.value = true;
+    const nextValue = !campaign.value.lock_sheet_stats;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, {
+            lock_sheet_stats: nextValue,
+        });
+        campaign.value.lock_sheet_stats = Boolean(data.lock_sheet_stats ?? nextValue);
+        toast?.success(
+            campaign.value.lock_sheet_stats
+                ? t('dmSettings.statsLockUpdatedToast')
+                : t('dmSettings.statsUnlockUpdatedToast')
+        );
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
+    } finally {
+        updatingStatsLock.value = false;
     }
 };
 

@@ -274,4 +274,98 @@ class CampaignModerationTest extends TestCase
         $this->assertSame(0, CampaignRoll::where('campaign_id', $campaign->id)->count());
         $this->assertSame(1, CampaignRoll::where('campaign_id', $otherCampaign->id)->count());
     }
+
+    public function test_dm_stat_level_lock_and_allowed_level_range_enforcement(): void
+    {
+        $dm = User::factory()->create();
+        $player = User::factory()->create();
+
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Dragon Heist',
+        ]);
+        $campaign->players()->attach($player->id);
+
+        // DM sets level range 3..5 and enables lock_sheet_stats
+        Sanctum::actingAs($dm);
+        $this->patchJson("/api/campaigns/{$campaign->id}/settings", [
+            'min_level' => 6,
+            'max_level' => 3,
+        ])->assertStatus(422);
+
+        $this->patchJson("/api/campaigns/{$campaign->id}/settings", [
+            'min_level' => 3,
+            'max_level' => 5,
+            'lock_sheet_stats' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('campaign.min_level', 3)
+            ->assertJsonPath('campaign.max_level', 5)
+            ->assertJsonPath('lock_sheet_stats', true);
+
+        // Player cannot create sheet outside 3..5
+        Sanctum::actingAs($player);
+        $this->postJson('/api/sheets', [
+            'name' => 'Too Weak',
+            'level' => 1,
+            'campaign_id' => $campaign->id,
+            'data' => ['stats' => ['str' => 10, 'dex' => 12, 'con' => 10, 'int' => 10, 'wis' => 10, 'cha' => 10]],
+        ])->assertStatus(422);
+
+        // Player creates sheet at level 4 inside allowed range
+        $created = $this->postJson('/api/sheets', [
+            'name' => 'Kaelen',
+            'level' => 4,
+            'campaign_id' => $campaign->id,
+            'data' => [
+                'stats' => ['str' => 16, 'dex' => 14, 'con' => 15, 'int' => 10, 'wis' => 12, 'cha' => 8],
+                'hp' => ['current' => 32, 'max' => 32],
+                'notes' => 'Session 1',
+            ],
+        ])->assertCreated()->json();
+
+        // Show includes lock_sheet_stats, min_level, max_level
+        $this->getJson("/api/sheets/{$created['id']}")
+            ->assertOk()
+            ->assertJsonPath('sheet.campaign.lock_sheet_stats', true)
+            ->assertJsonPath('sheet.campaign.min_level', 3)
+            ->assertJsonPath('sheet.campaign.max_level', 5);
+
+        // When lock_sheet_stats is true, player update preserves level & stats while allowing HP & notes edits
+        $updated = $this->putJson("/api/sheets/{$created['id']}", [
+            'level' => 20,
+            'data' => [
+                'stats' => ['str' => 30, 'dex' => 30, 'con' => 30, 'int' => 30, 'wis' => 30, 'cha' => 30],
+                'hp' => ['current' => 18, 'max' => 32],
+                'notes' => 'Took trap damage',
+            ],
+        ])->assertOk()->json();
+
+        $this->assertSame(4, $updated['level']);
+        $this->assertSame(16, $updated['data']['stats']['str']);
+        $this->assertSame(14, $updated['data']['stats']['dex']);
+        $this->assertSame(18, $updated['data']['hp']['current']);
+        $this->assertSame('Took trap damage', $updated['data']['notes']);
+
+        // DM's own sheet bypasses level range and stat locks
+        Sanctum::actingAs($dm);
+        $dmSheet = $this->postJson('/api/sheets', [
+            'name' => 'DMPC Mentor',
+            'level' => 12,
+            'campaign_id' => $campaign->id,
+            'data' => [
+                'stats' => ['str' => 10, 'dex' => 12, 'con' => 14, 'int' => 20, 'wis' => 16, 'cha' => 14],
+            ],
+        ])->assertCreated()->json();
+
+        $dmUpdated = $this->putJson("/api/sheets/{$dmSheet['id']}", [
+            'level' => 15,
+            'data' => [
+                'stats' => ['str' => 10, 'dex' => 12, 'con' => 14, 'int' => 22, 'wis' => 16, 'cha' => 14],
+            ],
+        ])->assertOk()->json();
+
+        $this->assertSame(15, $dmUpdated['level']);
+        $this->assertSame(22, $dmUpdated['data']['stats']['int']);
+    }
 }
