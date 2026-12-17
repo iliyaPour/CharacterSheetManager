@@ -106,6 +106,11 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can delete session media.': 'apiErrors.dmOnlyDeleteMedia',
     'Please provide a valid file or audio URL.': 'apiErrors.invalidMediaInput',
     'Only DM can delete the campaign.': 'apiErrors.dmOnlyDeleteCampaign',
+    'Only the DM can kick players from this campaign.': 'apiErrors.dmOnlyKickPlayer',
+    'You cannot kick yourself as the DM.': 'apiErrors.cannotKickSelfDm',
+    'Only the DM can unlink character sheets from this campaign.': 'apiErrors.dmOnlyUnlinkSheet',
+    'This campaign table is currently locked by the DM.': 'apiErrors.campaignLocked',
+    'Only the DM can regenerate the campaign invite code.': 'apiErrors.dmOnlyRegenCode',
 };
 
 export function useI18n() {

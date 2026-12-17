@@ -49,7 +49,8 @@ class CharacterSheetPolicy
 
     public function delete(User $user, CharacterSheet $sheet): bool
     {
-        return $sheet->user_id === $user->id;
+        return $user->id === $sheet->user_id
+            || ($sheet->campaign_id !== null && $sheet->campaign && $sheet->campaign->dm_id === $user->id);
     }
 
     /**

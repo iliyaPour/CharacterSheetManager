@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CharacterSheet;
+use App\Models\User;
 use App\Services\SessionLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class CampaignController extends Controller
 {
@@ -52,6 +55,12 @@ class CampaignController extends Controller
                 'message' => 'You are dm of this campaign',
                 'campaign' => $campaign,
                 ]);
+        }
+
+        if ($campaign->is_locked) {
+            return response()->json([
+                'message' => 'This campaign table is currently locked by the DM.',
+            ], 403);
         }
 
     $campaign->players()->syncWithoutDetaching([$user->id]); 
@@ -124,14 +133,36 @@ class CampaignController extends Controller
         }
 
         $validated = $request->validate([
-            'players_can_view_sheets' => ['required', 'boolean'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'table_rules' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'theme_color' => ['sometimes', 'required', Rule::in(['amber', 'crimson', 'emerald', 'violet'])],
+            'players_can_view_sheets' => ['sometimes', 'required', 'boolean'],
+            'is_locked' => ['sometimes', 'required', 'boolean'],
         ]);
 
         $campaign->update($validated);
+        $campaign->refresh();
 
         return response()->json([
             'campaign' => $campaign,
             'players_can_view_sheets' => $campaign->players_can_view_sheets,
+            'is_locked' => $campaign->is_locked,
+        ]);
+    }
+
+    public function regenerateCode(Request $request, Campaign $campaign)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can regenerate the campaign invite code.'], 403);
+        }
+
+        $campaign->invite_code = Campaign::generateUniqueInviteCode();
+        $campaign->save();
+
+        return response()->json([
+            'campaign' => $campaign,
+            'invite_code' => $campaign->invite_code,
         ]);
     }
 
@@ -152,6 +183,39 @@ class CampaignController extends Controller
         }
 
         return 'healthy';
+    }
+
+    public function kickPlayer(Request $request, Campaign $campaign, User $user)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can kick players from this campaign.'], 403);
+        }
+
+        if ($user->id === $campaign->dm_id) {
+            return response()->json(['message' => 'You cannot kick yourself as the DM.'], 422);
+        }
+
+        $campaign->players()->detach($user->id);
+
+        CharacterSheet::where('campaign_id', $campaign->id)
+            ->where('user_id', $user->id)
+            ->update(['campaign_id' => null]);
+
+        return response()->json(['message' => 'Player removed from campaign.']);
+    }
+
+    public function unlinkSheet(Request $request, Campaign $campaign, CharacterSheet $sheet)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can unlink character sheets from this campaign.'], 403);
+        }
+
+        abort_unless($sheet->campaign_id === $campaign->id, 404);
+
+        $sheet->campaign_id = null;
+        $sheet->save();
+
+        return response()->json(['message' => 'Character sheet removed from campaign.']);
     }
 
     public function destroy(Request $request, Campaign $campaign, SessionLifecycleService $lifecycle)

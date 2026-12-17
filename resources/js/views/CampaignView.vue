@@ -42,11 +42,11 @@
         <!-- Campaign Hero Banner -->
         <section
             class="fantasy-card rounded-3xl p-4 sm:p-6 lg:p-8 relative overflow-hidden"
-            :class="isDm ? 'border-amber-500/35' : 'border-emerald-500/30'"
+            :class="[heroTheme.border, heroTheme.gradient]"
         >
             <div
                 class="pointer-events-none absolute -top-20 -end-16 w-72 h-72 rounded-full blur-3xl opacity-25"
-                :class="isDm ? 'bg-amber-500' : 'bg-emerald-500'"
+                :class="heroTheme.glow"
                 aria-hidden="true"
             ></div>
 
@@ -79,6 +79,14 @@
                         <span class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300">
                             <AppIcon name="clock" icon-class="w-3.5 h-3.5" />
                             <span>{{ formatPlaytime(campaign.total_play_minutes, t) }}</span>
+                        </span>
+
+                        <span
+                            v-if="campaign.is_locked"
+                            class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-200"
+                        >
+                            <AppIcon name="lock" icon-class="w-3.5 h-3.5 text-rose-400" />
+                            <span>{{ t('campaign.tableLockedBadge') }}</span>
                         </span>
                     </div>
 
@@ -124,7 +132,7 @@
                         <button
                             v-if="isDm"
                             type="button"
-                            @click="openDmSettings('sessions')"
+                            @click="openDmSettings('campaign')"
                             class="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 hover:text-white font-bold text-xs transition cursor-pointer shadow-sm"
                         >
                             <AppIcon name="settings" icon-class="w-4 h-4 text-amber-400 shrink-0" />
@@ -182,6 +190,35 @@
             </div>
         </section>
 
+        <!-- Collapsible House / Table Rules Notice -->
+        <section
+            v-if="campaign.table_rules && campaign.table_rules.trim()"
+            class="fantasy-card rounded-2xl border border-amber-500/25 overflow-hidden text-start"
+        >
+            <button
+                type="button"
+                @click="rulesExpanded = !rulesExpanded"
+                class="w-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-slate-900/50 hover:bg-slate-900/80 transition cursor-pointer min-h-[44px]"
+                :aria-expanded="rulesExpanded"
+            >
+                <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-200 min-w-0">
+                    <AppIcon name="scroll" icon-class="w-4 h-4 text-amber-400 shrink-0" />
+                    <span class="truncate">{{ t('campaign.houseRulesTitle') }}</span>
+                </span>
+                <span class="text-xs font-semibold text-amber-300 shrink-0">
+                    {{ rulesExpanded ? t('campaign.houseRulesHide') : t('campaign.houseRulesShow') }}
+                </span>
+            </button>
+
+            <div
+                v-if="rulesExpanded"
+                dir="auto"
+                class="px-4 sm:px-5 py-3.5 border-t border-slate-800/80 bg-slate-950/55 text-xs sm:text-sm text-slate-300 leading-relaxed whitespace-pre-line"
+            >
+                {{ campaign.table_rules }}
+            </div>
+        </section>
+
         <!-- Party Roster Chips -->
         <section class="fantasy-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center gap-2.5 text-start">
             <span class="text-xs font-bold uppercase tracking-wider text-slate-400 me-1 flex items-center gap-1.5">
@@ -198,10 +235,22 @@
             <span
                 v-for="player in campaign.players"
                 :key="player.id"
-                class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-slate-200 font-medium"
+                class="inline-flex items-center gap-1.5 text-xs ps-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-200 font-medium"
+                :class="isDm ? 'pe-1' : 'pe-3'"
             >
-                <AppIcon name="sword" icon-class="w-3.5 h-3.5 text-emerald-400" />
+                <AppIcon name="sword" icon-class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>{{ player.name }}</span>
+                <button
+                    v-if="isDm"
+                    type="button"
+                    :disabled="moderatingPlayerId === player.id"
+                    @click="kickPlayer(player)"
+                    class="min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-full text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer shrink-0 disabled:opacity-50"
+                    :title="t('campaign.kickPlayerAria', { name: player.name })"
+                    :aria-label="t('campaign.kickPlayerAria', { name: player.name })"
+                >
+                    <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                </button>
             </span>
 
             <span v-if="!campaign.players || campaign.players.length === 0" class="text-xs text-slate-500 italic">
@@ -255,121 +304,155 @@
             </div>
 
             <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                <component
-                    :is="sheet.can_view !== false ? 'router-link' : 'div'"
+                <div
                     v-for="sheet in campaign.character_sheets"
                     :key="sheet.id"
-                    :to="sheet.can_view !== false ? { name: 'sheet-detail', params: { id: sheet.id } } : undefined"
-                    class="fantasy-card group rounded-2xl p-4 sm:p-5 transition duration-200 flex flex-col justify-between text-start min-w-0"
+                    class="fantasy-card group rounded-2xl transition duration-200 flex flex-col justify-between text-start min-w-0 overflow-hidden"
                     :class="
                         sheet.can_view !== false
                             ? 'hover:border-amber-400/70 hover:-translate-y-0.5'
                             : 'border-slate-800/80 bg-slate-950/55 opacity-95'
                     "
                 >
-                    <div class="space-y-3">
-                        <div class="flex items-center justify-between gap-2 text-xs">
-                            <span class="text-slate-400 truncate">
-                                {{ t('campaign.playerLabel') }}
-                                <strong class="text-slate-200 font-medium">{{ sheet.user?.name }}</strong>
-                            </span>
-                            <span class="font-mono font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
-                                {{ t('dashboard.levelBadge', { level: sheet.level }) }}
-                            </span>
-                        </div>
-
-                        <div>
-                            <h3
-                                class="font-display text-lg font-bold text-white transition truncate"
-                                :class="{ 'group-hover:text-amber-300': sheet.can_view !== false }"
-                            >
-                                {{ sheet.name }}
-                            </h3>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-                                    {{ localizeRace(sheet.race) }}
+                    <component
+                        :is="sheet.can_view !== false ? 'router-link' : 'div'"
+                        :to="sheet.can_view !== false ? { name: 'sheet-detail', params: { id: sheet.id } } : undefined"
+                        class="p-4 sm:p-5 flex-1 flex flex-col justify-between"
+                    >
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span class="text-slate-400 truncate">
+                                    {{ t('campaign.playerLabel') }}
+                                    <strong class="text-slate-200 font-medium">{{ sheet.user?.name }}</strong>
                                 </span>
-                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
-                                    {{ localizeClass(sheet.class) }}
+                                <span class="font-mono font-bold tabular-nums px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
+                                    {{ t('dashboard.levelBadge', { level: sheet.level }) }}
                                 </span>
                             </div>
-                        </div>
 
-                        <!-- Live HP Bar & AC Shield (when viewable) -->
-                        <div
-                            v-if="sheet.can_view !== false"
-                            class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3"
-                        >
-                            <div class="flex-1 min-w-0 space-y-1.5">
-                                <div class="flex items-center justify-between text-xs">
-                                    <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
-                                        <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
-                                        <span>{{ t('campaign.hpShort') }}</span>
+                            <div>
+                                <h3
+                                    class="font-display text-lg font-bold text-white transition truncate"
+                                    :class="{ 'group-hover:text-amber-300': sheet.can_view !== false }"
+                                >
+                                    {{ sheet.name }}
+                                </h3>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                                        {{ localizeRace(sheet.race) }}
                                     </span>
-                                    <span dir="ltr" class="font-mono font-bold tabular-nums inline-block text-slate-200">
-                                        {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
+                                        {{ localizeClass(sheet.class) }}
                                     </span>
                                 </div>
-                                <HpBar
-                                    :current="sheet.data?.hp?.current ?? 10"
-                                    :max="sheet.data?.hp?.max ?? 10"
-                                    compact
-                                />
                             </div>
 
-                            <div class="shrink-0 w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col items-center justify-center text-sky-300">
-                                <span class="text-[9px] font-bold uppercase tracking-wider opacity-80">
-                                    {{ t('campaign.acShort') }}
+                            <!-- Live HP Bar & AC Shield (when viewable) -->
+                            <div
+                                v-if="sheet.can_view !== false"
+                                class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3"
+                            >
+                                <div class="flex-1 min-w-0 space-y-1.5">
+                                    <div class="flex items-center justify-between text-xs">
+                                        <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
+                                            <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
+                                            <span>{{ t('campaign.hpShort') }}</span>
+                                        </span>
+                                        <span dir="ltr" class="font-mono font-bold tabular-nums inline-block text-slate-200">
+                                            {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
+                                        </span>
+                                    </div>
+                                    <HpBar
+                                        :current="sheet.data?.hp?.current ?? 10"
+                                        :max="sheet.data?.hp?.max ?? 10"
+                                        compact
+                                    />
+                                </div>
+
+                                <div class="shrink-0 w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col items-center justify-center text-sky-300">
+                                    <span class="text-[9px] font-bold uppercase tracking-wider opacity-80">
+                                        {{ t('campaign.acShort') }}
+                                    </span>
+                                    <span dir="ltr" class="font-mono text-base font-extrabold tabular-nums leading-none mt-0.5">
+                                        {{ sheet.data?.ac ?? 10 }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Generalized Status Badge (when hidden by DM) -->
+                            <div
+                                v-else
+                                class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center justify-between gap-2"
+                            >
+                                <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                    <AppIcon name="heart" icon-class="w-3.5 h-3.5 text-rose-400/80 shrink-0" />
+                                    <span>{{ t('campaign.healthStatusLabel') }}</span>
                                 </span>
-                                <span dir="ltr" class="font-mono text-base font-extrabold tabular-nums leading-none mt-0.5">
-                                    {{ sheet.data?.ac ?? 10 }}
+
+                                <span
+                                    class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
+                                    :class="healthStatusMeta(sheet.health_status).class"
+                                >
+                                    {{ healthStatusMeta(sheet.health_status).label }}
                                 </span>
                             </div>
                         </div>
 
-                        <!-- Generalized Status Badge (when hidden by DM) -->
+                        <div
+                            v-if="sheet.can_view !== false"
+                            class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs"
+                        >
+                            <span class="text-slate-500 font-mono tabular-nums">
+                                {{ t('campaign.speedShort', { speed: sheet.data?.speed ?? 30 }) }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 font-semibold text-amber-400 group-hover:text-amber-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition">
+                                <span>{{ t('campaign.viewSheet') }}</span>
+                                <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+
                         <div
                             v-else
-                            class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center justify-between gap-2"
+                            class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-500"
+                            :title="t('campaign.sheetHiddenByDm')"
                         >
-                            <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                                <AppIcon name="heart" icon-class="w-3.5 h-3.5 text-rose-400/80 shrink-0" />
-                                <span>{{ t('campaign.healthStatusLabel') }}</span>
-                            </span>
-
-                            <span
-                                class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
-                                :class="healthStatusMeta(sheet.health_status).class"
-                            >
-                                {{ healthStatusMeta(sheet.health_status).label }}
+                            <span class="inline-flex items-center gap-1.5">
+                                <AppIcon name="lock" icon-class="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
+                                <span>{{ t('campaign.sheetHiddenByDm') }}</span>
                             </span>
                         </div>
-                    </div>
+                    </component>
 
+                    <!-- DM Moderation Controls (outside router-link) -->
                     <div
-                        v-if="sheet.can_view !== false"
-                        class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs"
+                        v-if="isDm"
+                        class="px-4 sm:px-5 py-2.5 border-t border-slate-800/80 bg-slate-950/60 flex flex-wrap items-center justify-between gap-2"
                     >
-                        <span class="text-slate-500 font-mono tabular-nums">
-                            {{ t('campaign.speedShort', { speed: sheet.data?.speed ?? 30 }) }}
-                        </span>
-                        <span class="inline-flex items-center gap-1 font-semibold text-amber-400 group-hover:text-amber-300 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 transition">
-                            <span>{{ t('campaign.viewSheet') }}</span>
-                            <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
-                        </span>
-                    </div>
+                        <button
+                            type="button"
+                            :disabled="moderatingSheetId === sheet.id"
+                            @click="unlinkSheet(sheet)"
+                            class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-amber-200 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/30 transition cursor-pointer disabled:opacity-50"
+                            :aria-label="t('campaign.unlinkSheetAria', { name: sheet.name })"
+                            :title="t('campaign.unlinkSheetAria', { name: sheet.name })"
+                        >
+                            <AppIcon name="unlink" icon-class="w-3.5 h-3.5 shrink-0" />
+                            <span>{{ t('campaign.unlinkSheetBtn') }}</span>
+                        </button>
 
-                    <div
-                        v-else
-                        class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-500"
-                        :title="t('campaign.sheetHiddenByDm')"
-                    >
-                        <span class="inline-flex items-center gap-1.5">
-                            <AppIcon name="lock" icon-class="w-3.5 h-3.5 text-amber-400/80 shrink-0" />
-                            <span>{{ t('campaign.sheetHiddenByDm') }}</span>
-                        </span>
+                        <button
+                            type="button"
+                            :disabled="moderatingSheetId === sheet.id"
+                            @click="deletePartySheet(sheet)"
+                            class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-300/90 hover:text-rose-200 hover:bg-rose-500/15 border border-transparent hover:border-rose-500/35 transition cursor-pointer disabled:opacity-50"
+                            :aria-label="t('campaign.deleteSheetAria', { name: sheet.name })"
+                            :title="t('campaign.deleteSheetAria', { name: sheet.name })"
+                        >
+                            <AppIcon name="trash" icon-class="w-3.5 h-3.5 shrink-0" />
+                            <span>{{ t('campaign.deleteSheetBtn') }}</span>
+                        </button>
                     </div>
-                </component>
+                </div>
             </div>
         </section>
 
@@ -508,12 +591,20 @@
             :initial-tab="dmSettingsTab"
             :campaign="campaign"
             :requires-force-close="requiresForceClose"
+            :saving-details="savingDetails"
             :updating-privacy="updatingPrivacy"
+            :updating-lock="updatingLock"
+            :regenerating-code="regeneratingCode"
             :deleting-campaign="deletingCampaign"
+            :moderating-player-id="moderatingPlayerId"
             :suppress-escape="itemModalOpen"
             @close="dmSettingsOpen = false"
             @refresh="fetchCampaign({ silent: true })"
+            @save-details="saveCampaignDetails"
             @toggle-privacy="toggleSheetPrivacy"
+            @toggle-lock="toggleTableLock"
+            @regenerate-code="regenerateInviteCode"
+            @kick-player="kickPlayer"
             @delete-campaign="deleteCampaign"
             @create-item="openCreateItem"
             @edit-item="openEditItem"
@@ -599,12 +690,46 @@ const isDm = ref(false);
 const requiresForceClose = ref(false);
 const copied = ref(false);
 const codeCopied = ref(false);
+const savingDetails = ref(false);
 const updatingPrivacy = ref(false);
+const updatingLock = ref(false);
+const regeneratingCode = ref(false);
 const deletingCampaign = ref(false);
+const moderatingPlayerId = ref(null);
+const moderatingSheetId = ref(null);
 const quickStarting = ref(false);
+const rulesExpanded = ref(false);
 
 const dmSettingsOpen = ref(false);
-const dmSettingsTab = ref('sessions');
+const dmSettingsTab = ref('campaign');
+
+const HERO_THEME_MAP = {
+    amber: {
+        border: 'border-amber-500/35',
+        glow: 'bg-amber-500',
+        gradient: 'bg-gradient-to-br from-amber-500/10 via-transparent to-amber-900/10',
+    },
+    crimson: {
+        border: 'border-rose-500/40',
+        glow: 'bg-rose-500',
+        gradient: 'bg-gradient-to-br from-rose-500/15 via-transparent to-rose-950/20',
+    },
+    emerald: {
+        border: 'border-emerald-500/35',
+        glow: 'bg-emerald-500',
+        gradient: 'bg-gradient-to-br from-emerald-500/12 via-transparent to-emerald-950/20',
+    },
+    violet: {
+        border: 'border-violet-500/40',
+        glow: 'bg-violet-500',
+        gradient: 'bg-gradient-to-br from-violet-500/15 via-transparent to-indigo-950/25',
+    },
+};
+
+const heroTheme = computed(() => {
+    const key = campaign.value?.theme_color || 'amber';
+    return HERO_THEME_MAP[key] || HERO_THEME_MAP.amber;
+});
 
 const {
     sessionVersion,
@@ -621,7 +746,7 @@ const activeSession = computed(() =>
     (campaign.value?.sessions || []).find((s) => s.status === 'active') || null
 );
 
-const openDmSettings = (tab = 'sessions') => {
+const openDmSettings = (tab = 'campaign') => {
     dmSettingsTab.value = tab;
     dmSettingsOpen.value = true;
 };
@@ -682,6 +807,77 @@ const healthStatusMeta = (status) => {
     }
 };
 
+const saveCampaignDetails = async (payload) => {
+    if (!campaign.value || !isDm.value || savingDetails.value) return;
+    savingDetails.value = true;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, payload);
+        const updated = data.campaign || payload;
+        campaign.value.name = updated.name ?? payload.name;
+        campaign.value.description = updated.description ?? null;
+        campaign.value.table_rules = updated.table_rules ?? null;
+        campaign.value.theme_color = updated.theme_color || payload.theme_color || 'amber';
+        toast?.success(t('dmSettings.detailsSavedToast'));
+        await fetchReminders({ toast, t, lang: lang.value });
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
+    } finally {
+        savingDetails.value = false;
+    }
+};
+
+const toggleTableLock = async () => {
+    if (!campaign.value || !isDm.value || updatingLock.value) return;
+    updatingLock.value = true;
+    const nextValue = !campaign.value.is_locked;
+
+    try {
+        const { data } = await api.patch(`/campaigns/${campaign.value.id}/settings`, {
+            is_locked: nextValue,
+        });
+        campaign.value.is_locked = Boolean(data.is_locked ?? nextValue);
+        toast?.success(
+            campaign.value.is_locked
+                ? t('dmSettings.lockedUpdatedToast')
+                : t('dmSettings.unlockedUpdatedToast')
+        );
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.detailsSaveError'));
+    } finally {
+        updatingLock.value = false;
+    }
+};
+
+const regenerateInviteCode = async () => {
+    if (!campaign.value || !isDm.value || regeneratingCode.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('dmSettings.regenConfirmTitle'),
+              message: t('dmSettings.regenConfirmMsg'),
+              confirmLabel: t('dmSettings.regenConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    regeneratingCode.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${campaign.value.id}/regenerate-code`);
+        if (data.invite_code) {
+            campaign.value.invite_code = data.invite_code;
+        }
+        toast?.success(t('dmSettings.regenCodeToast', { code: campaign.value.invite_code }));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.regenCodeError'));
+    } finally {
+        regeneratingCode.value = false;
+    }
+};
+
 const toggleSheetPrivacy = async () => {
     if (!campaign.value || !isDm.value || updatingPrivacy.value) return;
     updatingPrivacy.value = true;
@@ -733,6 +929,86 @@ const deleteCampaign = async () => {
         toast?.error(translateApiMessage(err.response?.data?.message, 'dmSettings.deleteCampaignError'));
     } finally {
         deletingCampaign.value = false;
+    }
+};
+
+const kickPlayer = async (player) => {
+    if (!campaign.value || !isDm.value || !player || moderatingPlayerId.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('campaign.kickConfirmTitle'),
+              message: t('campaign.kickConfirmMsg', { name: player.name }),
+              confirmLabel: t('campaign.kickConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    moderatingPlayerId.value = player.id;
+    try {
+        await api.delete(`/campaigns/${campaign.value.id}/players/${player.id}`);
+        toast?.success(t('campaign.playerKickedToast', { name: player.name }));
+        await fetchCampaign({ silent: true });
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'campaign.kickError'));
+    } finally {
+        moderatingPlayerId.value = null;
+    }
+};
+
+const unlinkSheet = async (sheet) => {
+    if (!campaign.value || !isDm.value || !sheet || moderatingSheetId.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('campaign.unlinkConfirmTitle'),
+              message: t('campaign.unlinkConfirmMsg', { name: sheet.name }),
+              confirmLabel: t('campaign.unlinkConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    moderatingSheetId.value = sheet.id;
+    try {
+        await api.post(`/campaigns/${campaign.value.id}/sheets/${sheet.id}/unlink`);
+        toast?.success(t('campaign.sheetUnlinkedToast', { name: sheet.name }));
+        await fetchCampaign({ silent: true });
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'campaign.unlinkError'));
+    } finally {
+        moderatingSheetId.value = null;
+    }
+};
+
+const deletePartySheet = async (sheet) => {
+    if (!campaign.value || !isDm.value || !sheet || moderatingSheetId.value) return;
+
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('campaign.deleteSheetConfirmTitle'),
+              message: t('campaign.deleteSheetConfirmMsg', { name: sheet.name }),
+              confirmLabel: t('campaign.deleteSheetConfirmBtn'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+
+    if (!confirmed) return;
+
+    moderatingSheetId.value = sheet.id;
+    try {
+        await api.delete(`/sheets/${sheet.id}`);
+        toast?.success(t('campaign.sheetDeletedToast', { name: sheet.name }));
+        await fetchCampaign({ silent: true });
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'campaign.deleteSheetError'));
+    } finally {
+        moderatingSheetId.value = null;
     }
 };
 

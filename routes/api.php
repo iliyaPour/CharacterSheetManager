@@ -23,6 +23,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/join', [CampaignController::class, 'join']);
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show']);
     Route::patch('/campaigns/{campaign}/settings', [CampaignController::class, 'updateSettings']);
+    Route::post('/campaigns/{campaign}/regenerate-code', [CampaignController::class, 'regenerateCode']);
+    Route::delete('/campaigns/{campaign}/players/{user}', [CampaignController::class, 'kickPlayer']);
+    Route::post('/campaigns/{campaign}/sheets/{sheet}/unlink', [CampaignController::class, 'unlinkSheet']);
     Route::delete('/campaigns/{campaign}', [CampaignController::class, 'destroy']);
 
     Route::post('/campaigns/{campaign}/sessions', [CampaignSessionController::class, 'store']);

@@ -82,45 +82,212 @@
 
                     <!-- Scrollable Tab Body -->
                     <div class="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto space-y-5 text-start">
-                        <!-- Tab 1: Session & Schedule -->
-                        <div v-if="activeTab === 'sessions'">
-                            <CampaignSessionPanel
-                                embedded
-                                :campaign-id="campaign.id"
-                                :is-dm="true"
-                                :sessions="campaign.sessions || []"
-                                :requires-force-close="requiresForceClose"
-                                @refresh="$emit('refresh')"
-                            />
-                        </div>
+                        <!-- Tab 1: Campaign & Invites -->
+                        <div v-if="activeTab === 'campaign'" class="space-y-5">
+                            <!-- Campaign Identity, Theme & House Rules -->
+                            <form
+                                @submit.prevent="submitDetails"
+                                class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4"
+                            >
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="crown" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-white">
+                                            {{ t('dmSettings.identityTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.identityDesc') }}
+                                        </p>
+                                    </div>
+                                </div>
 
-                        <!-- Tab 2: Table Privacy -->
-                        <div v-else-if="activeTab === 'privacy'" class="space-y-4">
+                                <div class="space-y-3.5 pt-2 border-t border-slate-800/80">
+                                    <div>
+                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                                            {{ t('dmSettings.nameLabel') }}
+                                        </label>
+                                        <input
+                                            v-model.trim="detailsForm.name"
+                                            type="text"
+                                            dir="auto"
+                                            required
+                                            maxlength="255"
+                                            :placeholder="t('dmSettings.namePlaceholder')"
+                                            class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                                            {{ t('dmSettings.descLabel') }}
+                                        </label>
+                                        <textarea
+                                            v-model="detailsForm.description"
+                                            rows="2"
+                                            dir="auto"
+                                            maxlength="1000"
+                                            :placeholder="t('dmSettings.descPlaceholder')"
+                                            class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm leading-relaxed"
+                                        ></textarea>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                                            {{ t('dmSettings.rulesLabel') }}
+                                        </label>
+                                        <textarea
+                                            v-model="detailsForm.table_rules"
+                                            rows="3"
+                                            dir="auto"
+                                            maxlength="5000"
+                                            :placeholder="t('dmSettings.rulesPlaceholder')"
+                                            class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm leading-relaxed"
+                                        ></textarea>
+                                    </div>
+
+                                    <!-- Banner Theme Color Selector -->
+                                    <div>
+                                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                                            {{ t('dmSettings.themeLabel') }}
+                                        </label>
+                                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                            <button
+                                                v-for="theme in themeOptions"
+                                                :key="theme.key"
+                                                type="button"
+                                                @click="detailsForm.theme_color = theme.key"
+                                                class="min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition cursor-pointer"
+                                                :class="
+                                                    detailsForm.theme_color === theme.key
+                                                        ? theme.activeClass
+                                                        : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                                "
+                                            >
+                                                <span
+                                                    class="w-3.5 h-3.5 rounded-full shrink-0 ring-2 ring-white/15"
+                                                    :class="theme.swatchClass"
+                                                ></span>
+                                                <span class="truncate">{{ theme.label }}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pt-3 border-t border-slate-800/80 flex justify-end">
+                                    <button
+                                        type="submit"
+                                        :disabled="savingDetails || !detailsForm.name"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
+                                    >
+                                        <AppIcon name="save" icon-class="w-4 h-4 shrink-0" />
+                                        <span>
+                                            {{
+                                                savingDetails
+                                                    ? t('dmSettings.savingDetailsBtn')
+                                                    : t('dmSettings.saveDetailsBtn')
+                                            }}
+                                        </span>
+                                    </button>
+                                </div>
+                            </form>
+
+                            <!-- Invite Security & Table Privacy -->
                             <div class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-4">
                                 <div class="flex items-start gap-3">
                                     <span
                                         class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
                                         :class="
-                                            campaign.players_can_view_sheets
-                                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                                                : 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                                            campaign.is_locked
+                                                ? 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+                                                : 'bg-sky-500/15 border-sky-500/35 text-sky-400'
                                         "
                                     >
-                                        <AppIcon
-                                            :name="campaign.players_can_view_sheets ? 'eye' : 'lock'"
-                                            icon-class="w-5 h-5"
-                                        />
+                                        <AppIcon :name="campaign.is_locked ? 'lock' : 'shield'" icon-class="w-5 h-5" />
                                     </span>
                                     <div class="min-w-0 space-y-1">
                                         <h3 class="font-display text-base font-bold text-white">
-                                            {{ t('dmSettings.privacyTitle') }}
+                                            {{ t('dmSettings.invitesSecurityTitle') }}
                                         </h3>
                                         <p class="text-xs text-slate-400 leading-relaxed">
-                                            {{ t('dmSettings.privacyDesc') }}
+                                            {{ t('dmSettings.invitesSecurityDesc') }}
                                         </p>
                                     </div>
                                 </div>
 
+                                <!-- Lock Table / Close Invites Toggle -->
+                                <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-100">
+                                            {{ t('dmSettings.lockTableLabel') }}
+                                        </p>
+                                        <p class="text-xs text-slate-400 mt-0.5">
+                                            {{
+                                                updatingLock
+                                                    ? t('campaign.privacySaving')
+                                                    : campaign.is_locked
+                                                      ? t('dmSettings.lockTableLockedHint')
+                                                      : t('dmSettings.lockTableOpenHint')
+                                            }}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="!!campaign.is_locked"
+                                        :disabled="updatingLock"
+                                        @click="$emit('toggle-lock')"
+                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer disabled:opacity-50"
+                                        :aria-label="t('dmSettings.lockTableLabel')"
+                                    >
+                                        <span
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
+                                            :class="
+                                                campaign.is_locked
+                                                    ? 'bg-rose-500/85 border-rose-400'
+                                                    : 'bg-slate-800 border-slate-700'
+                                            "
+                                        >
+                                            <span
+                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                                                :class="
+                                                    campaign.is_locked
+                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
+                                                "
+                                            ></span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <!-- Regenerate Invite Code -->
+                                <div class="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="flex items-center gap-2.5 flex-wrap">
+                                        <span class="text-xs font-semibold text-slate-400">
+                                            {{ t('dmSettings.currentCodeLabel') }}:
+                                        </span>
+                                        <span
+                                            dir="ltr"
+                                            class="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono font-bold tabular-nums text-amber-300 text-sm tracking-[0.2em] inline-block"
+                                        >
+                                            {{ campaign.invite_code }}
+                                        </span>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        :disabled="regeneratingCode"
+                                        @click="$emit('regenerate-code')"
+                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-slate-200 hover:text-amber-200 transition cursor-pointer shrink-0 disabled:opacity-50"
+                                    >
+                                        <AppIcon name="refresh" icon-class="w-3.5 h-3.5 shrink-0" />
+                                        <span>{{ t('dmSettings.regenCodeBtn') }}</span>
+                                    </button>
+                                </div>
+
+                                <!-- Allow Players to View Party Sheets Toggle -->
                                 <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
                                     <div class="min-w-0">
                                         <p class="text-sm font-semibold text-slate-100">
@@ -167,6 +334,57 @@
                                 </div>
                             </div>
 
+                            <!-- Party Members Moderation -->
+                            <div class="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-4 sm:p-5 space-y-3.5">
+                                <div class="flex items-start gap-3">
+                                    <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center shrink-0">
+                                        <AppIcon name="users" icon-class="w-5 h-5" />
+                                    </span>
+                                    <div class="min-w-0 space-y-1">
+                                        <h3 class="font-display text-base font-bold text-white">
+                                            {{ t('dmSettings.partyMembersTitle') }}
+                                        </h3>
+                                        <p class="text-xs text-slate-400 leading-relaxed">
+                                            {{ t('dmSettings.partyMembersDesc') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div
+                                    v-if="!campaign.players || campaign.players.length === 0"
+                                    class="rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-4 text-center text-xs text-slate-400"
+                                >
+                                    {{ t('dmSettings.noPlayersYet') }}
+                                </div>
+
+                                <div v-else class="space-y-2 max-h-56 overflow-y-auto pe-1">
+                                    <div
+                                        v-for="player in campaign.players"
+                                        :key="player.id"
+                                        class="rounded-xl bg-slate-900/75 border border-slate-800 px-3 py-2 flex items-center justify-between gap-2.5"
+                                    >
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <AppIcon name="sword" icon-class="w-4 h-4 text-emerald-400 shrink-0" />
+                                            <span class="text-xs sm:text-sm font-semibold text-slate-100 truncate">
+                                                {{ player.name }}
+                                            </span>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            :disabled="moderatingPlayerId === player.id"
+                                            @click="$emit('kick-player', player)"
+                                            class="inline-flex items-center justify-center gap-1 min-w-[32px] min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-950 hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-300 transition cursor-pointer shrink-0 disabled:opacity-50"
+                                            :aria-label="t('campaign.kickPlayerAria', { name: player.name })"
+                                            :title="t('campaign.kickPlayerAria', { name: player.name })"
+                                        >
+                                            <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                                            <span>{{ t('dmSettings.kickBtn') }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Danger Zone -->
                             <div class="rounded-2xl bg-rose-950/20 border border-rose-500/35 p-4 sm:p-5 space-y-4">
                                 <div class="flex items-start gap-3">
@@ -201,6 +419,18 @@
                                     </button>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- Tab 2: Session & Schedule -->
+                        <div v-else-if="activeTab === 'sessions'">
+                            <CampaignSessionPanel
+                                embedded
+                                :campaign-id="campaign.id"
+                                :is-dm="true"
+                                :sessions="campaign.sessions || []"
+                                :requires-force-close="requiresForceClose"
+                                @refresh="$emit('refresh')"
+                            />
                         </div>
 
                         <!-- Tab 3: Handouts & Ambience -->
@@ -307,41 +537,6 @@
                                     </div>
                                 </div>
                             </div>
-
-                            <!-- Danger Zone -->
-                            <div class="rounded-2xl bg-rose-950/20 border border-rose-500/35 p-4 sm:p-5 space-y-4">
-                                <div class="flex items-start gap-3">
-                                    <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center shrink-0">
-                                        <AppIcon name="alert" icon-class="w-5 h-5" />
-                                    </span>
-                                    <div class="min-w-0 space-y-1">
-                                        <h3 class="font-display text-base font-bold text-rose-200">
-                                            {{ t('dmSettings.dangerZoneTitle') }}
-                                        </h3>
-                                        <p class="text-xs text-rose-200/80 leading-relaxed">
-                                            {{ t('dmSettings.dangerZoneDesc', { name: campaign.name }) }}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div class="pt-3 border-t border-rose-500/20 flex justify-end">
-                                    <button
-                                        type="button"
-                                        :disabled="deletingCampaign"
-                                        @click="$emit('delete-campaign')"
-                                        class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 w-full sm:w-auto"
-                                    >
-                                        <AppIcon name="trash" icon-class="w-4 h-4 shrink-0" />
-                                        <span>
-                                            {{
-                                                deletingCampaign
-                                                    ? t('dmSettings.deletingCampaignBtn')
-                                                    : t('dmSettings.deleteCampaignBtn')
-                                            }}
-                                        </span>
-                                    </button>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -351,7 +546,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import AppIcon from './AppIcon.vue';
 import CampaignSessionPanel from './CampaignSessionPanel.vue';
 import CampaignMediaPanel from './CampaignMediaPanel.vue';
@@ -364,7 +559,7 @@ const props = defineProps({
     },
     initialTab: {
         type: String,
-        default: 'sessions',
+        default: 'campaign',
     },
     campaign: {
         type: Object,
@@ -374,13 +569,29 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    savingDetails: {
+        type: Boolean,
+        default: false,
+    },
     updatingPrivacy: {
+        type: Boolean,
+        default: false,
+    },
+    updatingLock: {
+        type: Boolean,
+        default: false,
+    },
+    regeneratingCode: {
         type: Boolean,
         default: false,
     },
     deletingCampaign: {
         type: Boolean,
         default: false,
+    },
+    moderatingPlayerId: {
+        type: [Number, String, null],
+        default: null,
     },
     suppressEscape: {
         type: Boolean,
@@ -391,7 +602,11 @@ const props = defineProps({
 const emit = defineEmits([
     'close',
     'refresh',
+    'save-details',
     'toggle-privacy',
+    'toggle-lock',
+    'regenerate-code',
+    'kick-player',
     'delete-campaign',
     'create-item',
     'edit-item',
@@ -407,16 +622,79 @@ const {
     localizeDamageType,
 } = useI18n();
 
-const activeTab = ref(props.initialTab || 'sessions');
+const activeTab = ref(props.initialTab || 'campaign');
+
+const detailsForm = reactive({
+    name: '',
+    description: '',
+    table_rules: '',
+    theme_color: 'amber',
+});
+
+const syncDetailsForm = () => {
+    if (!props.campaign) return;
+    detailsForm.name = props.campaign.name || '';
+    detailsForm.description = props.campaign.description || '';
+    detailsForm.table_rules = props.campaign.table_rules || '';
+    detailsForm.theme_color = props.campaign.theme_color || 'amber';
+};
 
 watch(
     () => [props.open, props.initialTab],
     ([isOpen, nextTab]) => {
-        if (isOpen && nextTab) {
-            activeTab.value = nextTab;
+        if (isOpen) {
+            syncDetailsForm();
+            if (nextTab) {
+                activeTab.value = nextTab;
+            }
         }
     }
 );
+
+watch(
+    () => props.campaign,
+    () => {
+        if (props.open) syncDetailsForm();
+    },
+    { deep: true }
+);
+
+const themeOptions = computed(() => [
+    {
+        key: 'amber',
+        label: t('dmSettings.themes.amber'),
+        swatchClass: 'bg-amber-400',
+        activeClass: 'bg-amber-500/20 border-amber-400/70 text-amber-200',
+    },
+    {
+        key: 'crimson',
+        label: t('dmSettings.themes.crimson'),
+        swatchClass: 'bg-rose-500',
+        activeClass: 'bg-rose-500/20 border-rose-400/70 text-rose-200',
+    },
+    {
+        key: 'emerald',
+        label: t('dmSettings.themes.emerald'),
+        swatchClass: 'bg-emerald-400',
+        activeClass: 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200',
+    },
+    {
+        key: 'violet',
+        label: t('dmSettings.themes.violet'),
+        swatchClass: 'bg-violet-400',
+        activeClass: 'bg-violet-500/20 border-violet-400/70 text-violet-200',
+    },
+]);
+
+const submitDetails = () => {
+    if (!detailsForm.name) return;
+    emit('save-details', {
+        name: detailsForm.name,
+        description: detailsForm.description || null,
+        table_rules: detailsForm.table_rules || null,
+        theme_color: detailsForm.theme_color || 'amber',
+    });
+};
 
 const hasLiveSession = computed(() =>
     (props.campaign?.sessions || []).some((s) => s.status === 'active')
@@ -431,6 +709,13 @@ const itemCount = computed(() => (props.campaign?.items || []).length);
 
 const tabs = computed(() => [
     {
+        key: 'campaign',
+        label: t('dmSettings.tabCampaign'),
+        icon: 'crown',
+        badge: '',
+        badgeTone: 'neutral',
+    },
+    {
         key: 'sessions',
         label: t('dmSettings.tabSessions'),
         icon: 'calendar',
@@ -440,13 +725,6 @@ const tabs = computed(() => [
               ? String(scheduledCount.value)
               : '',
         badgeTone: hasLiveSession.value ? 'live' : 'neutral',
-    },
-    {
-        key: 'privacy',
-        label: t('dmSettings.tabPrivacy'),
-        icon: props.campaign?.players_can_view_sheets ? 'eye' : 'lock',
-        badge: '',
-        badgeTone: 'neutral',
     },
     {
         key: 'media',
@@ -470,6 +748,9 @@ const handleKeydown = (e) => {
     emit('close');
 };
 
-onMounted(() => window.addEventListener('keydown', handleKeydown));
+onMounted(() => {
+    syncDetailsForm();
+    window.addEventListener('keydown', handleKeydown);
+});
 onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
 </script>
