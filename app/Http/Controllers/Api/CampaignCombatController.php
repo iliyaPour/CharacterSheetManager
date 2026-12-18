@@ -10,6 +10,7 @@ use App\Models\CampaignMonster;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class CampaignCombatController extends Controller
 {
@@ -186,22 +187,237 @@ class CampaignCombatController extends Controller
             return response()->json(['message' => 'No active combat encounter found.'], 404);
         }
 
-        $count = $combat->combatants()->count();
-        if ($count > 0) {
-            $nextIndex = $combat->current_turn_index + 1;
-            if ($nextIndex >= $count) {
-                $combat->current_turn_index = 0;
-                $combat->round = $combat->round + 1;
-            } else {
-                $combat->current_turn_index = $nextIndex;
-            }
-        } else {
-            $combat->current_turn_index = 0;
+        $this->advanceCombatCursor($combat);
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function draftAction(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
         }
 
-        $combat->pending_action = null;
-        $combat->reroll_allowed = false;
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        $activeCombatant = $this->resolveActiveCombatant($combat);
+        if (! $this->canControlActiveTurn($user, $campaign, $activeCombatant)) {
+            return response()->json(['message' => 'It is not your active combat turn.'], 403);
+        }
+
+        $validated = $request->validate([
+            'actor_name' => ['nullable', 'string', 'max:120'],
+            'target_id' => ['nullable', 'integer'],
+            'target_name' => ['nullable', 'string', 'max:120'],
+            'action_name' => ['required_without:status', 'string', 'max:150'],
+            'roll_type' => ['required_without:status', Rule::in(['attack', 'save', 'heal', 'utility', 'damage'])],
+            'attack_total' => ['nullable', 'integer', 'min:-50', 'max:999'],
+            'damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'damage_type' => ['nullable', 'string', 'max:60'],
+            'formula' => ['nullable', 'string', 'max:180'],
+            'is_crit' => ['sometimes', 'boolean'],
+            'is_fumble' => ['sometimes', 'boolean'],
+            'status' => ['sometimes', Rule::in(['draft', 'reroll_requested'])],
+        ]);
+
+        $requestedStatus = $validated['status'] ?? 'draft';
+        $existingPending = is_array($combat->pending_action) ? $combat->pending_action : null;
+
+        // Player requesting DM approval for a reroll on existing draft
+        if ($requestedStatus === 'reroll_requested') {
+            if (! $existingPending) {
+                return response()->json(['message' => 'No pending action to reroll.'], 422);
+            }
+
+            $existingPending['status'] = 'reroll_requested';
+            $combat->pending_action = $existingPending;
+            $combat->save();
+
+            return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+        }
+
+        // Anti-cheat lock: block overwriting an existing draft unless DM approved reroll
+        if ($existingPending !== null) {
+            if (! $combat->reroll_allowed) {
+                $actorLabel = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
+                $attemptedAction = trim((string) ($validated['action_name'] ?? $existingPending['action_name'] ?? 'Action'));
+                $this->recordCampaignRoll(
+                    $campaign,
+                    $user,
+                    $actorLabel,
+                    "[Flagged] Unauthorized reroll attempt: {$attemptedAction}",
+                    'LOCKED',
+                    0
+                );
+
+                return response()->json([
+                    'message' => 'Action roll is already locked. Request DM approval to reroll.',
+                ], 403);
+            }
+
+            // Consume single-use DM reroll approval
+            $combat->reroll_allowed = false;
+        }
+
+        $targetId = $validated['target_id'] ?? null;
+        $targetName = isset($validated['target_name']) && trim((string) $validated['target_name']) !== ''
+            ? trim((string) $validated['target_name'])
+            : null;
+
+        if ($targetId !== null) {
+            $targetCombatant = $combat->combatants()->find($targetId);
+            if ($targetCombatant) {
+                $targetName = $targetCombatant->name;
+            } else {
+                $targetId = null;
+            }
+        }
+
+        $actorName = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
+
+        $combat->pending_action = [
+            'actor_name' => $actorName,
+            'target_id' => $targetId,
+            'target_name' => $targetName,
+            'action_name' => trim((string) $validated['action_name']),
+            'roll_type' => $validated['roll_type'],
+            'attack_total' => array_key_exists('attack_total', $validated) && $validated['attack_total'] !== null
+                ? (int) $validated['attack_total']
+                : null,
+            'damage_total' => array_key_exists('damage_total', $validated) && $validated['damage_total'] !== null
+                ? max(0, (int) $validated['damage_total'])
+                : 0,
+            'damage_type' => ! empty($validated['damage_type']) ? trim((string) $validated['damage_type']) : null,
+            'formula' => ! empty($validated['formula']) ? trim((string) $validated['formula']) : null,
+            'is_crit' => (bool) ($validated['is_crit'] ?? false),
+            'is_fumble' => (bool) ($validated['is_fumble'] ?? false),
+            'status' => 'draft',
+        ];
+
         $combat->save();
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function allowReroll(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if ($campaign->dm_id !== $user->id) {
+            return response()->json(['message' => 'Only the DM can approve a reroll.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        $combat->reroll_allowed = true;
+        if (is_array($combat->pending_action)) {
+            $pending = $combat->pending_action;
+            $pending['status'] = 'draft';
+            $combat->pending_action = $pending;
+        }
+        $combat->save();
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function endTurn(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        $activeCombatant = $this->resolveActiveCombatant($combat);
+        if (! $this->canControlActiveTurn($user, $campaign, $activeCombatant)) {
+            return response()->json(['message' => 'It is not your active combat turn.'], 403);
+        }
+
+        DB::transaction(function () use ($campaign, $combat, $user, $activeCombatant) {
+            $pending = is_array($combat->pending_action) ? $combat->pending_action : null;
+
+            if ($pending) {
+                $amount = max(0, (int) ($pending['damage_total'] ?? 0));
+                $isHeal = ($pending['roll_type'] ?? '') === 'heal';
+                $targetName = $pending['target_name'] ?? null;
+
+                if (! empty($pending['target_id'])) {
+                    /** @var CampaignCombatant|null $target */
+                    $target = $combat->combatants()->with('characterSheet')->find($pending['target_id']);
+                    if ($target) {
+                        $targetName = $target->name;
+                        $nextHp = $isHeal
+                            ? min($target->hp_max, $target->hp_current + $amount)
+                            : max(0, $target->hp_current - $amount);
+
+                        $target->update(['hp_current' => $nextHp]);
+
+                        if ($target->characterSheet) {
+                            $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
+                        }
+                    }
+                }
+
+                $actorName = $pending['actor_name'] ?? ($activeCombatant?->name ?? $user->name);
+                $actionName = $pending['action_name'] ?? 'Action';
+                $label = $targetName ? "{$actionName} → {$targetName}" : $actionName;
+                $formula = $pending['formula'] ?? (
+                    isset($pending['attack_total'])
+                        ? "Hit {$pending['attack_total']} | Dmg {$amount}"
+                        : "Dmg {$amount}"
+                );
+                $total = $amount > 0 ? $amount : (int) ($pending['attack_total'] ?? 0);
+
+                $this->recordCampaignRoll(
+                    $campaign,
+                    $user,
+                    $actorName,
+                    $label,
+                    $formula,
+                    $total,
+                    (bool) ($pending['is_crit'] ?? false),
+                    (bool) ($pending['is_fumble'] ?? false)
+                );
+            }
+
+            $this->advanceCombatCursor($combat);
+        });
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function skipTurn(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        $activeCombatant = $this->resolveActiveCombatant($combat);
+        if (! $this->canControlActiveTurn($user, $campaign, $activeCombatant)) {
+            return response()->json(['message' => 'It is not your active combat turn.'], 403);
+        }
+
+        $this->advanceCombatCursor($combat);
 
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
     }
@@ -239,15 +455,7 @@ class CampaignCombatController extends Controller
             $target->update(['hp_current' => $nextHp]);
 
             if ($target->characterSheet) {
-                $sheet = $target->characterSheet;
-                $data = is_array($sheet->data) ? $sheet->data : [];
-                if (! isset($data['hp']) || ! is_array($data['hp'])) {
-                    $data['hp'] = ['current' => $nextHp, 'max' => max(1, $target->hp_max)];
-                } else {
-                    $data['hp']['current'] = $nextHp;
-                }
-                $sheet->data = $data;
-                $sheet->save();
+                $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
             }
         });
 
@@ -380,5 +588,98 @@ class CampaignCombatController extends Controller
         }
 
         return 'healthy';
+    }
+
+    private function resolveActiveCombatant(CampaignCombat $combat): ?CampaignCombatant
+    {
+        $allSorted = $combat->combatants()
+            ->with('characterSheet:id,user_id')
+            ->orderByDesc('initiative')
+            ->orderBy('is_monster')
+            ->orderBy('id')
+            ->get()
+            ->values();
+
+        if ($allSorted->isEmpty()) {
+            return null;
+        }
+
+        $safeIndex = min($combat->current_turn_index, $allSorted->count() - 1);
+
+        return $allSorted->get($safeIndex);
+    }
+
+    private function canControlActiveTurn(User $user, Campaign $campaign, ?CampaignCombatant $activeCombatant): bool
+    {
+        if ($campaign->dm_id === $user->id) {
+            return true;
+        }
+
+        return $activeCombatant !== null
+            && $activeCombatant->characterSheet !== null
+            && $activeCombatant->characterSheet->user_id === $user->id;
+    }
+
+    private function advanceCombatCursor(CampaignCombat $combat): void
+    {
+        $count = $combat->combatants()->count();
+        if ($count > 0) {
+            $nextIndex = $combat->current_turn_index + 1;
+            if ($nextIndex >= $count) {
+                $combat->current_turn_index = 0;
+                $combat->round = $combat->round + 1;
+            } else {
+                $combat->current_turn_index = $nextIndex;
+            }
+        } else {
+            $combat->current_turn_index = 0;
+        }
+
+        $combat->pending_action = null;
+        $combat->reroll_allowed = false;
+        $combat->save();
+    }
+
+    private function syncSheetHp($sheet, int $nextHp, int $fallbackMax): void
+    {
+        $data = is_array($sheet->data) ? $sheet->data : [];
+        if (! isset($data['hp']) || ! is_array($data['hp'])) {
+            $data['hp'] = ['current' => $nextHp, 'max' => max(1, $fallbackMax)];
+        } else {
+            $data['hp']['current'] = $nextHp;
+        }
+        $sheet->data = $data;
+        $sheet->save();
+    }
+
+    private function recordCampaignRoll(
+        Campaign $campaign,
+        User $user,
+        string $actorName,
+        string $rollLabel,
+        string $formula,
+        int $total,
+        bool $isCrit = false,
+        bool $isFumble = false
+    ): void {
+        $campaign->rolls()->create([
+            'user_id' => $user->id,
+            'character_name' => $actorName,
+            'roll_label' => mb_substr($rollLabel, 0, 150),
+            'formula' => mb_substr($formula, 0, 150),
+            'total' => $total,
+            'is_crit' => $isCrit,
+            'is_fumble' => $isFumble,
+            'is_private' => false,
+        ]);
+
+        $cutoffId = $campaign->rolls()
+            ->orderByDesc('id')
+            ->skip(50)
+            ->value('id');
+
+        if ($cutoffId !== null) {
+            $campaign->rolls()->where('id', '<=', $cutoffId)->delete();
+        }
     }
 }

@@ -1,6 +1,13 @@
 <template>
     <div
-        class="rounded-2xl border p-3.5 sm:p-4 transition text-start bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35"
+        class="rounded-2xl border p-3.5 sm:p-4 transition text-start"
+        :class="
+            primaryActionLocked && isBonusOrReaction
+                ? 'bg-sky-950/25 border-sky-400/80 ring-2 ring-sky-400/65 shadow-[0_0_24px_-6px_rgba(56,189,248,0.65)]'
+                : primaryActionLocked
+                  ? 'bg-slate-950/40 border-slate-800/60 opacity-50'
+                  : 'bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35'
+        "
     >
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
             <!-- Left: Spell Identity & Mechanics -->
@@ -40,6 +47,13 @@
                         class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300"
                     >
                         {{ t('spells.ritualBadge') }}
+                    </span>
+
+                    <span
+                        v-if="primaryActionLocked && isBonusOrReaction"
+                        class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 shadow-sm"
+                    >
+                        {{ t('combat.bonusReactionBadge') }}
                     </span>
                 </div>
 
@@ -106,8 +120,9 @@
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
+                    :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('cast', spell)"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('spells.castBtn') }}</span>
@@ -123,8 +138,9 @@
                 <button
                     v-if="effects.hasAttackRoll && effects.parsedDice"
                     type="button"
+                    :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('rollDamage', spell)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="flame" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('equipment.rollDamageBtn') }}</span>
@@ -170,11 +186,19 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    primaryActionLocked: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 defineEmits(['cast', 'rollDamage', 'remove']);
 
 const effects = computed(() => calculateSpellEffects(props.spell, props.spellStats));
+
+const isBonusOrReaction = computed(() =>
+    /bonus|reaction/i.test(String(props.spell?.casting_time || ''))
+);
 
 const schoolLabel = (school) => {
     const key = `spells.schools.${school}`;

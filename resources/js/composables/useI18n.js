@@ -124,6 +124,10 @@ const KNOWN_API_MESSAGE_MAP = {
     'No active combat encounter found.': 'apiErrors.noActiveCombat',
     'Only the DM can apply combat damage.': 'apiErrors.dmOnlyApplyDamage',
     'Only the DM can end a combat encounter.': 'apiErrors.dmOnlyEndCombat',
+    'It is not your active combat turn.': 'apiErrors.notYourTurn',
+    'No pending action to reroll.': 'apiErrors.noPendingAction',
+    'Action roll is already locked. Request DM approval to reroll.': 'apiErrors.rerollLocked',
+    'Only the DM can approve a reroll.': 'apiErrors.dmOnlyAllowReroll',
 };
 
 export function useI18n() {

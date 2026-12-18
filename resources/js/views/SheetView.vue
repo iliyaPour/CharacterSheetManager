@@ -45,9 +45,148 @@
             :campaign-id="form.campaign_id"
             :combat-enabled="sheetCombatEnabled"
             :is-dm="isCampaignDm"
+            :refresh-nonce="combatStripRefreshNonce"
             @combat-state-change="onSheetCombatChange"
             @hp-updated="init"
         />
+
+        <!-- Active Player Combat Turn Panel -->
+        <section
+            v-if="isMyCombatTurn"
+            class="rounded-2xl border border-amber-500/50 bg-gradient-to-br from-amber-500/15 via-slate-900/95 to-emerald-500/10 p-4 sm:p-5 shadow-xl space-y-3.5 text-start"
+        >
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider">
+                            <AppIcon name="sword" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('combat.yourTurnTitle') }}</span>
+                        </span>
+                        <span
+                            v-if="hasPrimaryActionDrafted"
+                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 text-[11px] font-semibold"
+                        >
+                            <AppIcon name="sparkles" icon-class="w-3.5 h-3.5 text-sky-300" />
+                            <span>{{ t('combat.bonusReactionBadge') }}</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-300">
+                        {{ hasPrimaryActionDrafted ? t('combat.actionLockedHint') : t('combat.yourTurnSubtitle') }}
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <label class="text-xs font-semibold text-slate-300">
+                        {{ t('combat.targetEnemyLabel') }}:
+                    </label>
+                    <select
+                        v-model="combatTargetId"
+                        class="fantasy-input min-h-[40px] px-3 py-1.5 rounded-xl text-xs min-w-[180px]"
+                    >
+                        <option :value="null">{{ t('combat.noEnemyOption') }}</option>
+                        <option
+                            v-for="foe in enemyTargets"
+                            :key="foe.id"
+                            :value="foe.id"
+                        >
+                            {{ foe.name_fa ? localizeItemName(foe) : foe.name }}
+                            <template v-if="foe.hp_current !== null && foe.hp_max !== null">
+                                (HP {{ foe.hp_current }}/{{ foe.hp_max }})
+                            </template>
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Pending Action Draft Preview Box -->
+            <div
+                v-if="activeCombat?.pending_action"
+                class="rounded-xl border border-amber-500/35 bg-slate-950/85 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
+                        {{ t('combat.pendingBannerPrefix') }}:
+                    </span>
+                    <span class="font-bold text-white">
+                        {{ activeCombat.pending_action.action_name }}
+                    </span>
+                    <span v-if="activeCombat.pending_action.target_name" class="text-slate-300">
+                        {{ t('combat.pendingTargetOn', { target: activeCombat.pending_action.target_name }) }}
+                    </span>
+                    <span
+                        v-if="activeCombat.pending_action.attack_total !== null && activeCombat.pending_action.attack_total !== undefined"
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 font-mono font-bold text-amber-300 tabular-nums inline-block"
+                    >
+                        {{ t('combat.pendingHit', { total: activeCombat.pending_action.attack_total }) }}
+                    </span>
+                    <span
+                        v-if="(activeCombat.pending_action.damage_total ?? 0) > 0"
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md border font-mono font-bold tabular-nums inline-block"
+                        :class="
+                            activeCombat.pending_action.roll_type === 'heal'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                        "
+                    >
+                        {{
+                            activeCombat.pending_action.roll_type === 'heal'
+                                ? t('combat.pendingHeal', { total: activeCombat.pending_action.damage_total })
+                                : t('combat.pendingDamage', { total: activeCombat.pending_action.damage_total })
+                        }}
+                    </span>
+                    <span
+                        v-if="activeCombat.pending_action.status === 'reroll_requested'"
+                        class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold text-[11px] animate-pulse"
+                    >
+                        {{ t('combat.rerollRequestedBadge') }}
+                    </span>
+                    <span
+                        v-else-if="activeCombat.reroll_allowed"
+                        class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 font-bold text-[11px]"
+                    >
+                        {{ t('combat.rerollApprovedBadge') }}
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        v-if="activeCombat.pending_action.status !== 'reroll_requested' && !activeCombat.reroll_allowed"
+                        type="button"
+                        :disabled="submittingTurn"
+                        @click="requestCombatReroll"
+                        class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 font-bold text-xs transition cursor-pointer disabled:opacity-45"
+                    >
+                        <AppIcon name="refresh" icon-class="w-3.5 h-3.5" />
+                        <span>{{ t('combat.requestRerollBtn') }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Turn Completion Controls -->
+            <div class="flex flex-wrap items-center justify-end gap-2.5">
+                <button
+                    type="button"
+                    :disabled="submittingTurn"
+                    @click="skipCombatTurn"
+                    class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer disabled:opacity-45"
+                >
+                    <AppIcon name="arrow-right" icon-class="w-4 h-4 rtl:rotate-180" />
+                    <span>{{ t('combat.skipTurnBtn') }}</span>
+                </button>
+
+                <button
+                    type="button"
+                    :disabled="submittingTurn || !activeCombat?.pending_action"
+                    @click="endCombatTurn"
+                    class="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                    <AppIcon name="check" icon-class="w-4 h-4" />
+                    <span>{{ t('combat.endTurnBtn') }}</span>
+                </button>
+            </div>
+        </section>
 
         <!-- Read-Only Spectator Banner -->
         <div
@@ -953,6 +1092,7 @@
                                 :stats="form.data.stats"
                                 :prof-bonus="profBonus"
                                 :can-edit="canEdit"
+                                :primary-action-locked="hasPrimaryActionDrafted"
                                 compact
                                 @roll-attack="rollWeaponAttack"
                                 @roll-damage="rollWeaponDamage"
@@ -1133,6 +1273,7 @@
                                 :spell-stats="spellStats"
                                 :slot-info="Number(spell.level) >= 1 ? getSlot(Number(spell.level)) : null"
                                 :can-edit="canEdit"
+                                :primary-action-locked="hasPrimaryActionDrafted"
                                 @cast="castSpell"
                                 @roll-damage="rollSpellDamage"
                                 @remove="removeSpell"
@@ -1220,6 +1361,7 @@
                                 :stats="form.data.stats"
                                 :prof-bonus="profBonus"
                                 :can-edit="canEdit"
+                                :primary-action-locked="hasPrimaryActionDrafted"
                                 @roll-attack="rollWeaponAttack"
                                 @roll-damage="rollWeaponDamage"
                                 @adjust-qty="adjustEquipmentQty"
@@ -1359,6 +1501,7 @@ import {
 } from '../utils/spellCalc';
 import {
     randomDie,
+    rollDiceExpression,
     createRollEntry,
     broadcastCampaignRoll,
     isPrivateRoll,
@@ -1859,18 +2002,24 @@ const rollSpellAttackBonus = () => {
     recordRoll({ kind: 'spell_cast_attack' }, 20, spellStats.value.spellAttackBonus);
 };
 
-const rollSpellDamage = (spell) => {
+const rollSpellDamage = async (spell) => {
     const effects = calculateSpellEffects(spell, spellStats.value);
     if (!effects.parsedDice) return;
+
+    const isPrimaryCombatAction =
+        isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
+    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) {
+        return;
+    }
 
     const rolls = Array.from({ length: effects.parsedDice.count }, () =>
         randomDie(effects.parsedDice.sides)
     );
     const diceSum = rolls.reduce((sum, val) => sum + val, 0);
     const modifier = effects.totalFlatBonus;
-    const total = diceSum + modifier;
+    const total = Math.max(0, diceSum + modifier);
 
-    commitSheetRoll({
+    const entry = {
         id: nextRollId++,
         kind: effects.isHealing ? 'spell_heal' : 'spell_damage',
         spell,
@@ -1884,10 +2033,38 @@ const rollSpellDamage = (spell) => {
         total,
         isCrit: false,
         isFumble: false,
-    });
+    };
+
+    if (isPrimaryCombatAction) {
+        commitSheetRoll(entry, { skipBroadcast: true });
+        const modStr =
+            modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`;
+        const formula = `${effects.parsedDice.count}d${effects.parsedDice.sides} [${rolls.join(', ')}]${modStr}`;
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: localizeItemName(spell),
+            roll_type: effects.isHealing ? 'heal' : spell.roll_type === 'save' ? 'save' : 'damage',
+            attack_total: null,
+            damage_total: total,
+            damage_type: spell.damage_type || null,
+            formula,
+            is_crit: false,
+            is_fumble: false,
+        });
+        return;
+    }
+
+    commitSheetRoll(entry);
 };
 
-const castSpell = (spell) => {
+const castSpell = async (spell) => {
+    const isPrimaryCombatAction =
+        isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
+    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) {
+        return;
+    }
+
     const spellLvl = Number(spell.level) || 0;
     if (canEdit.value && spellLvl >= 1 && form.data.spellbook?.slots) {
         const slot = form.data.spellbook.slots[String(spellLvl)];
@@ -1900,19 +2077,75 @@ const castSpell = (spell) => {
 
     const effects = calculateSpellEffects(spell, spellStats.value);
     if (effects.hasAttackRoll) {
+        if (isPrimaryCombatAction) {
+            const attackEntry = createRollEntry(
+                nextRollId++,
+                { kind: 'spell_attack', spell },
+                20,
+                spellStats.value.spellAttackBonus,
+                rollMode.value
+            );
+            commitSheetRoll(attackEntry, { skipBroadcast: true });
+
+            let dmgRoll = null;
+            if (effects.parsedDice) {
+                const flat = effects.totalFlatBonus;
+                const expr = `${effects.parsedDice.count}d${effects.parsedDice.sides}${
+                    flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
+                }`;
+                dmgRoll = rollDiceExpression(expr, { isCrit: attackEntry.isCrit });
+            }
+
+            const atkMod = spellStats.value.spellAttackBonus;
+            const atkSign = atkMod === 0 ? '' : atkMod > 0 ? ` + ${atkMod}` : ` - ${Math.abs(atkMod)}`;
+            const formula = `1d20 [${attackEntry.rolls.join(', ')}]${atkSign}${
+                dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+            }`;
+
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: localizeItemName(spell),
+                roll_type: 'attack',
+                attack_total: attackEntry.total,
+                damage_total: dmgRoll ? dmgRoll.total : 0,
+                damage_type: spell.damage_type || null,
+                formula,
+                is_crit: attackEntry.isCrit,
+                is_fumble: attackEntry.isFumble,
+            });
+            return;
+        }
+
         recordRoll({ kind: 'spell_attack', spell }, 20, spellStats.value.spellAttackBonus);
         return;
     }
 
     if (effects.parsedDice) {
-        rollSpellDamage(spell);
+        await rollSpellDamage(spell);
+        return;
+    }
+
+    if (isPrimaryCombatAction) {
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: localizeItemName(spell),
+            roll_type: 'utility',
+            attack_total: null,
+            damage_total: 0,
+            damage_type: null,
+            formula: t('spells.utilityCastToast', { name: localizeItemName(spell) }),
+            is_crit: false,
+            is_fumble: false,
+        });
         return;
     }
 
     toast?.info(t('spells.utilityCastToast', { name: localizeItemName(spell) }));
 };
 
-const commitSheetRoll = (entry) => {
+const commitSheetRoll = (entry, { skipBroadcast = false } = {}) => {
     entry.isPrivate = isPrivateRoll.value;
     lastRoll.value = entry;
     rollHistory.value = [entry, ...rollHistory.value].slice(0, 10);
@@ -1921,7 +2154,7 @@ const commitSheetRoll = (entry) => {
     }
     diceOpen.value = true;
 
-    if (form.campaign_id) {
+    if (form.campaign_id && !skipBroadcast) {
         broadcastCampaignRoll(form.campaign_id, entry, rollI18nHelpers, {
             characterName: canEdit.value ? (form.name?.trim() || ownerName.value) : '',
             isPrivate: entry.isPrivate,
@@ -1948,24 +2181,79 @@ const clearDiceHistory = () => {
     rollHistory.value = lastRoll.value ? [lastRoll.value] : [];
 };
 
-const rollWeaponAttack = (item) => {
+const rollWeaponAttack = async (item) => {
     const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
     if (calc.attackBonus === null) return;
+
+    const isPrimaryCombatAction =
+        isMyCombatTurn.value && !isBonusOrReactionItem(item);
+    if (isPrimaryCombatAction) {
+        if (hasPrimaryActionDrafted.value) return;
+
+        const entry = createRollEntry(
+            nextRollId++,
+            { kind: 'weapon_attack', item },
+            20,
+            calc.attackBonus,
+            rollMode.value
+        );
+        commitSheetRoll(entry, { skipBroadcast: true });
+
+        let dmgRoll = null;
+        if (calc.parsedDice) {
+            const flat = calc.totalFlatBonus;
+            const expr = `${calc.parsedDice.count}d${calc.parsedDice.sides}${
+                flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
+            }`;
+            dmgRoll = rollDiceExpression(expr, { isCrit: entry.isCrit });
+        }
+
+        const atkSign =
+            calc.attackBonus === 0
+                ? ''
+                : calc.attackBonus > 0
+                  ? ` + ${calc.attackBonus}`
+                  : ` - ${Math.abs(calc.attackBonus)}`;
+        const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
+            dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+        }`;
+
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: localizeItemName(item),
+            roll_type: 'attack',
+            attack_total: entry.total,
+            damage_total: dmgRoll ? dmgRoll.total : 0,
+            damage_type: item.damage_type || null,
+            formula,
+            is_crit: entry.isCrit,
+            is_fumble: entry.isFumble,
+        });
+        return;
+    }
+
     recordRoll({ kind: 'weapon_attack', item }, 20, calc.attackBonus);
 };
 
-const rollWeaponDamage = (item) => {
+const rollWeaponDamage = async (item) => {
     const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
     if (!calc.parsedDice) return;
+
+    const isPrimaryCombatAction =
+        isMyCombatTurn.value && !isBonusOrReactionItem(item);
+    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) {
+        return;
+    }
 
     const rolls = Array.from({ length: calc.parsedDice.count }, () =>
         randomDie(calc.parsedDice.sides)
     );
     const diceSum = rolls.reduce((sum, val) => sum + val, 0);
     const modifier = calc.totalFlatBonus;
-    const total = diceSum + modifier;
+    const total = Math.max(0, diceSum + modifier);
 
-    commitSheetRoll({
+    const entry = {
         id: nextRollId++,
         kind: 'weapon_damage',
         item,
@@ -1979,7 +2267,29 @@ const rollWeaponDamage = (item) => {
         total,
         isCrit: false,
         isFumble: false,
-    });
+    };
+
+    if (isPrimaryCombatAction) {
+        commitSheetRoll(entry, { skipBroadcast: true });
+        const modStr =
+            modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`;
+        const formula = `${calc.parsedDice.count}d${calc.parsedDice.sides} [${rolls.join(', ')}]${modStr}`;
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: localizeItemName(item),
+            roll_type: 'damage',
+            attack_total: null,
+            damage_total: total,
+            damage_type: item.damage_type || null,
+            formula,
+            is_crit: false,
+            is_fumble: false,
+        });
+        return;
+    }
+
+    commitSheetRoll(entry);
 };
 
 const addEquipmentItem = (catalogItem) => {
@@ -2105,13 +2415,154 @@ const sheetCombatEnabled = computed(() =>
     Boolean(form.campaign_id && activeCampaignMeta.value?.combat_settings?.enabled !== false)
 );
 
+const combatStripRefreshNonce = ref(0);
+const activeCombat = ref(null);
+const combatantsList = ref([]);
+const activeCombatantId = ref(null);
+const combatTargetId = ref(null);
+const submittingTurn = ref(false);
+
+const selfCombatant = computed(() => {
+    if (!activeCombat.value || isCreate.value) return null;
+    return (
+        combatantsList.value.find(
+            (c) => Number(c.character_sheet_id) === Number(route.params.id)
+        ) || null
+    );
+});
+
+const isMyCombatTurn = computed(() =>
+    Boolean(
+        activeCombat.value &&
+            selfCombatant.value &&
+            activeCombatantId.value !== null &&
+            Number(selfCombatant.value.id) === Number(activeCombatantId.value) &&
+            canEdit.value
+    )
+);
+
+const enemyTargets = computed(() => combatantsList.value.filter((c) => c.is_monster));
+
+const hasPrimaryActionDrafted = computed(() =>
+    Boolean(
+        isMyCombatTurn.value &&
+            activeCombat.value?.pending_action &&
+            !activeCombat.value?.reroll_allowed
+    )
+);
+
+watch(
+    enemyTargets,
+    (targets) => {
+        if (targets.length === 0) {
+            combatTargetId.value = null;
+            return;
+        }
+        const exists = targets.some((f) => Number(f.id) === Number(combatTargetId.value));
+        if (!exists) {
+            const standing =
+                targets.find((f) => f.hp_current === null || f.hp_current > 0) || targets[0];
+            combatTargetId.value = standing.id;
+        }
+    },
+    { immediate: true }
+);
+
+const isBonusOrReactionItem = (item) => {
+    const propsList = Array.isArray(item?.properties) ? item.properties : [];
+    return (
+        propsList.some((p) => /bonus|reaction/i.test(String(p))) ||
+        /bonus|reaction/i.test(String(item?.name || ''))
+    );
+};
+
+const isBonusOrReactionSpell = (spell) =>
+    /bonus|reaction/i.test(String(spell?.casting_time || ''));
+
+const submitCombatDraft = async (payload) => {
+    if (!form.campaign_id) return;
+    submittingTurn.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/draft-action`, payload);
+        activeCombat.value = data.combat || null;
+        combatantsList.value = data.combatants || [];
+        activeCombatantId.value = data.active_combatant_id ?? null;
+        combatStripRefreshNonce.value += 1;
+        toast?.success(t('combat.actionDraftedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err, 'combat.draftError'));
+    } finally {
+        submittingTurn.value = false;
+    }
+};
+
+const requestCombatReroll = async () => {
+    if (!form.campaign_id || submittingTurn.value) return;
+    submittingTurn.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/draft-action`, {
+            status: 'reroll_requested',
+        });
+        activeCombat.value = data.combat || null;
+        combatantsList.value = data.combatants || [];
+        activeCombatantId.value = data.active_combatant_id ?? null;
+        combatStripRefreshNonce.value += 1;
+        toast?.info(t('combat.rerollRequestedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err, 'combat.draftError'));
+    } finally {
+        submittingTurn.value = false;
+    }
+};
+
+const endCombatTurn = async () => {
+    if (!form.campaign_id || submittingTurn.value || !activeCombat.value?.pending_action) return;
+    submittingTurn.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/end-turn`);
+        activeCombat.value = data.combat || null;
+        combatantsList.value = data.combatants || [];
+        activeCombatantId.value = data.active_combatant_id ?? null;
+        combatStripRefreshNonce.value += 1;
+        toast?.success(t('combat.turnCommittedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err, 'combat.endTurnError'));
+    } finally {
+        submittingTurn.value = false;
+    }
+};
+
+const skipCombatTurn = async () => {
+    if (!form.campaign_id || submittingTurn.value) return;
+    submittingTurn.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/skip-turn`);
+        activeCombat.value = data.combat || null;
+        combatantsList.value = data.combatants || [];
+        activeCombatantId.value = data.active_combatant_id ?? null;
+        combatStripRefreshNonce.value += 1;
+        toast?.info(t('combat.turnSkippedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err, 'combat.skipTurnError'));
+    } finally {
+        submittingTurn.value = false;
+    }
+};
+
 let lastRemoteCombatHp = null;
 
-const onSheetCombatChange = ({ active, combatants }) => {
+const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: activeId }) => {
     if (!active || isCreate.value) {
+        activeCombat.value = null;
+        combatantsList.value = [];
+        activeCombatantId.value = null;
         lastRemoteCombatHp = null;
         return;
     }
+    activeCombat.value = combat || null;
+    combatantsList.value = combatants || [];
+    activeCombatantId.value = activeId ?? null;
+
     const selfUnit = (combatants || []).find(
         (c) => Number(c.character_sheet_id) === Number(route.params.id)
     );

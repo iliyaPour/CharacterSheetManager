@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\CampaignCombat;
 use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
+use App\Models\CampaignRoll;
 use App\Models\CharacterSheet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -320,5 +321,176 @@ class CampaignCombatSetupTest extends TestCase
         $this->postJson("/api/campaigns/{$campaign->id}/combat/end")->assertOk();
         $this->assertSame(0, CampaignCombatant::where('combat_id', $combatId)->count());
         $this->assertSame('ended', CampaignCombat::find($combatId)->status);
+    }
+
+    public function test_player_turn_loop_draft_anti_cheat_reroll_end_and_skip(): void
+    {
+        $dm = User::factory()->create();
+        $player = User::factory()->create();
+        $otherPlayer = User::factory()->create();
+
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Crypt of Echoes',
+            'combat_settings' => [
+                'enabled' => true,
+                'monster_hp_visibility' => 'exact',
+                'initiative_mode' => 'manual',
+            ],
+        ]);
+        $campaign->players()->attach([$player->id, $otherPlayer->id]);
+
+        $heroSheet = CharacterSheet::create([
+            'user_id' => $player->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Lyra',
+            'race' => 'Elf',
+            'class' => 'Paladin',
+            'level' => 5,
+            'data' => [
+                'stats' => ['str' => 16, 'dex' => 14, 'con' => 14, 'int' => 10, 'wis' => 12, 'cha' => 16],
+                'hp' => ['current' => 40, 'max' => 40],
+                'ac' => 18,
+            ],
+        ]);
+
+        $combat = CampaignCombat::create([
+            'campaign_id' => $campaign->id,
+            'status' => 'active',
+            'round' => 1,
+            'current_turn_index' => 0,
+        ]);
+
+        $heroUnit = CampaignCombatant::create([
+            'combat_id' => $combat->id,
+            'character_sheet_id' => $heroSheet->id,
+            'name' => 'Lyra',
+            'is_monster' => false,
+            'initiative' => 20,
+            'hp_current' => 40,
+            'hp_max' => 40,
+            'ac' => 18,
+        ]);
+
+        $bossUnit = CampaignCombatant::create([
+            'combat_id' => $combat->id,
+            'name' => 'Goblin Boss',
+            'is_monster' => true,
+            'is_boss' => true,
+            'initiative' => 12,
+            'hp_current' => 30,
+            'hp_max' => 30,
+            'ac' => 16,
+        ]);
+
+        // Another player cannot draft action during Lyra's turn
+        Sanctum::actingAs($otherPlayer);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'target_id' => $bossUnit->id,
+            'action_name' => 'Dagger',
+            'roll_type' => 'attack',
+            'attack_total' => 15,
+            'damage_total' => 6,
+        ])->assertForbidden();
+
+        // Lyra drafts Longsword Attack -> pending_action set, enemy HP untouched
+        Sanctum::actingAs($player);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'actor_name' => 'Lyra',
+            'target_id' => $bossUnit->id,
+            'action_name' => 'Longsword',
+            'roll_type' => 'attack',
+            'attack_total' => 19,
+            'damage_total' => 12,
+            'damage_type' => 'slashing',
+            'formula' => '1d20 [14] + 5 | 1d8 [8] + 4',
+        ])
+            ->assertOk()
+            ->assertJsonPath('combat.pending_action.action_name', 'Longsword')
+            ->assertJsonPath('combat.pending_action.damage_total', 12)
+            ->assertJsonPath('combat.pending_action.status', 'draft');
+
+        $this->assertSame(30, $bossUnit->fresh()->hp_current);
+
+        // Unauthorized overwrite is blocked and flagged in campaign_rolls
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'actor_name' => 'Lyra',
+            'target_id' => $bossUnit->id,
+            'action_name' => 'Longsword',
+            'roll_type' => 'attack',
+            'attack_total' => 24,
+            'damage_total' => 15,
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('campaign_rolls', [
+            'campaign_id' => $campaign->id,
+            'user_id' => $player->id,
+            'roll_label' => '[Flagged] Unauthorized reroll attempt: Longsword',
+        ]);
+
+        // Player requests reroll -> DM approves -> Player gets one allowed reroll
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'status' => 'reroll_requested',
+        ])
+            ->assertOk()
+            ->assertJsonPath('combat.pending_action.status', 'reroll_requested');
+
+        // Player cannot self-approve reroll
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/allow-reroll")->assertForbidden();
+
+        Sanctum::actingAs($dm);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/allow-reroll")
+            ->assertOk()
+            ->assertJsonPath('combat.reroll_allowed', true);
+
+        Sanctum::actingAs($player);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'actor_name' => 'Lyra',
+            'target_id' => $bossUnit->id,
+            'action_name' => 'Longsword',
+            'roll_type' => 'attack',
+            'attack_total' => 22,
+            'damage_total' => 14,
+            'damage_type' => 'slashing',
+            'formula' => '1d20 [17] + 5 | 1d8 [10] + 4',
+        ])
+            ->assertOk()
+            ->assertJsonPath('combat.reroll_allowed', false)
+            ->assertJsonPath('combat.pending_action.damage_total', 14);
+
+        // Player ends turn -> deducts 14 HP from Goblin Boss, clears pending_action, advances turn to index 1
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/end-turn")
+            ->assertOk()
+            ->assertJsonPath('combat.pending_action', null)
+            ->assertJsonPath('combat.current_turn_index', 1)
+            ->assertJsonPath('combat.round', 1);
+
+        $this->assertSame(16, $bossUnit->fresh()->hp_current);
+        $this->assertGreaterThanOrEqual(
+            1,
+            CampaignRoll::where('campaign_id', $campaign->id)
+                ->where('user_id', $player->id)
+                ->where('total', 14)
+                ->count()
+        );
+
+        // On Boss turn, DM drafts an action then skips turn -> HP remains unchanged and Round wraps to 2
+        Sanctum::actingAs($dm);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'actor_name' => 'Goblin Boss',
+            'target_id' => $heroUnit->id,
+            'action_name' => 'Multiattack',
+            'roll_type' => 'attack',
+            'attack_total' => 16,
+            'damage_total' => 9,
+        ])->assertOk();
+
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/skip-turn")
+            ->assertOk()
+            ->assertJsonPath('combat.pending_action', null)
+            ->assertJsonPath('combat.current_turn_index', 0)
+            ->assertJsonPath('combat.round', 2);
+
+        $this->assertSame(40, $heroUnit->fresh()->hp_current);
     }
 }

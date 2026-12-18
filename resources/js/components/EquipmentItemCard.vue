@@ -2,9 +2,13 @@
     <div
         class="rounded-2xl border p-3.5 sm:p-4 transition text-start"
         :class="
-            item.equipped
-                ? 'bg-slate-950/90 border-amber-500/35 shadow-[0_6px_24px_-12px_rgba(245,158,11,0.25)]'
-                : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700'
+            primaryActionLocked && isBonusOrReaction
+                ? 'bg-sky-950/25 border-sky-400/80 ring-2 ring-sky-400/65 shadow-[0_0_24px_-6px_rgba(56,189,248,0.65)]'
+                : primaryActionLocked
+                  ? 'bg-slate-950/40 border-slate-800/60 opacity-50'
+                  : item.equipped
+                    ? 'bg-slate-950/90 border-amber-500/35 shadow-[0_6px_24px_-12px_rgba(245,158,11,0.25)]'
+                    : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700'
         "
     >
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
@@ -99,8 +103,9 @@
                 <button
                     v-if="calc.isWeaponLike"
                     type="button"
+                    :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('rollAttack', item)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="d20" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('equipment.rollAttackBtn') }}</span>
@@ -112,8 +117,9 @@
                 <button
                     v-if="calc.parsedDice"
                     type="button"
+                    :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('rollDamage', item)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="flame" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('equipment.rollDamageBtn') }}</span>
@@ -230,11 +236,22 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    primaryActionLocked: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 defineEmits(['rollAttack', 'rollDamage', 'adjustQty', 'toggleEquipped', 'toggleProficient', 'remove']);
 
 const calc = computed(() => calculateWeaponStats(props.item, props.stats, props.profBonus));
+
+const isBonusOrReaction = computed(() => {
+    const propsList = Array.isArray(props.item?.properties) ? props.item.properties : [];
+    const hasTag = propsList.some((p) => /bonus|reaction/i.test(String(p)));
+    const nameHasTag = /bonus|reaction/i.test(String(props.item?.name || ''));
+    return hasTag || nameHasTag;
+});
 
 const sourceLabel = computed(() => {
     if (props.item.source === 'homebrew') return t('equipment.sourceHomebrew');

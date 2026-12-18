@@ -142,6 +142,84 @@
             </div>
         </div>
 
+        <!-- Live Pending Action Banner -->
+        <div
+            v-if="combat.pending_action"
+            class="px-4 py-3 border-t border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+            <div class="flex flex-wrap items-center gap-2 text-xs min-w-0">
+                <span class="inline-flex items-center gap-1 font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0">
+                    <AppIcon name="d20" icon-class="w-3 h-3" />
+                    <span>{{ t('combat.pendingBannerPrefix') }}</span>
+                </span>
+
+                <span class="font-bold text-white">
+                    {{ combat.pending_action.actor_name }}
+                </span>
+                <span class="text-slate-400">→</span>
+                <span class="font-semibold text-amber-200">
+                    {{ combat.pending_action.action_name }}
+                </span>
+                <span v-if="combat.pending_action.target_name" class="text-slate-300">
+                    {{ t('combat.pendingTargetOn', { target: combat.pending_action.target_name }) }}
+                </span>
+
+                <span
+                    v-if="combat.pending_action.attack_total !== null && combat.pending_action.attack_total !== undefined"
+                    dir="ltr"
+                    class="px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-700 font-mono font-bold text-amber-300 tabular-nums inline-block"
+                >
+                    {{ t('combat.pendingHit', { total: combat.pending_action.attack_total }) }}
+                </span>
+
+                <span
+                    v-if="(combat.pending_action.damage_total ?? 0) > 0"
+                    dir="ltr"
+                    class="px-2 py-0.5 rounded-md border font-mono font-bold tabular-nums inline-block"
+                    :class="
+                        combat.pending_action.roll_type === 'heal'
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                            : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                    "
+                >
+                    {{
+                        combat.pending_action.roll_type === 'heal'
+                            ? t('combat.pendingHeal', { total: combat.pending_action.damage_total })
+                            : t('combat.pendingDamage', { total: combat.pending_action.damage_total })
+                    }}
+                </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span
+                    v-if="combat.pending_action.status === 'reroll_requested'"
+                    class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 animate-pulse"
+                >
+                    <AppIcon name="alert" icon-class="w-3.5 h-3.5 text-amber-400" />
+                    <span>{{ t('combat.rerollRequestedBadge') }}</span>
+                </span>
+
+                <span
+                    v-else-if="combat.reroll_allowed"
+                    class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200"
+                >
+                    <AppIcon name="check" icon-class="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{{ t('combat.rerollApprovedBadge') }}</span>
+                </span>
+
+                <button
+                    v-if="isDm && combat.pending_action.status === 'reroll_requested' && !combat.reroll_allowed"
+                    type="button"
+                    :disabled="approvingReroll"
+                    @click="approveReroll"
+                    class="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 shadow-sm"
+                >
+                    <AppIcon name="refresh" icon-class="w-3.5 h-3.5 shrink-0" />
+                    <span>{{ t('combat.allowRerollBtn') }}</span>
+                </button>
+            </div>
+        </div>
+
         <!-- DM Quick Actions Drawer (Monster Turn) -->
         <div
             v-if="isDm && activeCombatant && activeCombatant.is_monster"
@@ -252,6 +330,7 @@ const combatants = ref([]);
 const activeCombatantId = ref(null);
 const advancing = ref(false);
 const ending = ref(false);
+const approvingReroll = ref(false);
 const applyingDamage = ref(false);
 const selectedTargetId = ref(null);
 
@@ -318,6 +397,7 @@ const applyPayload = (data) => {
         active: Boolean(combat.value && combat.value.status === 'active'),
         combat: combat.value,
         combatants: combatants.value,
+        activeCombatantId: activeCombatantId.value,
     });
     scheduleNextPoll();
 };
@@ -359,6 +439,20 @@ const scheduleNextPoll = () => {
 const handleVisibilityChange = () => {
     if (document.visibilityState === 'visible' && props.combatEnabled) {
         fetchCombat();
+    }
+};
+
+const approveReroll = async () => {
+    if (!props.isDm || approvingReroll.value) return;
+    approvingReroll.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/allow-reroll`);
+        applyPayload(data);
+        toast?.success(t('combat.rerollApprovedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.rerollApproveError'));
+    } finally {
+        approvingReroll.value = false;
     }
 };
 

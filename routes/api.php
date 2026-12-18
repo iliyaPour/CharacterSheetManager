@@ -56,6 +56,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/campaigns/{campaign}/combat', [CampaignCombatController::class, 'show']);
     Route::post('/campaigns/{campaign}/combat/start', [CampaignCombatController::class, 'start']);
     Route::post('/campaigns/{campaign}/combat/next-turn', [CampaignCombatController::class, 'nextTurn']);
+    Route::post('/campaigns/{campaign}/combat/draft-action', [CampaignCombatController::class, 'draftAction']);
+    Route::post('/campaigns/{campaign}/combat/allow-reroll', [CampaignCombatController::class, 'allowReroll']);
+    Route::post('/campaigns/{campaign}/combat/end-turn', [CampaignCombatController::class, 'endTurn']);
+    Route::post('/campaigns/{campaign}/combat/skip-turn', [CampaignCombatController::class, 'skipTurn']);
     Route::post('/campaigns/{campaign}/combat/apply-damage', [CampaignCombatController::class, 'applyDamage']);
     Route::post('/campaigns/{campaign}/combat/end', [CampaignCombatController::class, 'end']);
 
