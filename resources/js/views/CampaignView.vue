@@ -136,6 +136,17 @@
                             <span>{{ quickStarting ? t('sessions.startingBtn') : t('dmSettings.quickStartSession') }}</span>
                         </button>
 
+                        <!-- Quick Start Fight Button (DM when combat mode enabled and idle) -->
+                        <button
+                            v-if="isDm && combatEnabled && !combatActive"
+                            type="button"
+                            @click="startCombatOpen = true"
+                            class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer"
+                        >
+                            <AppIcon name="sword" icon-class="w-3.5 h-3.5 shrink-0" />
+                            <span>{{ t('combat.startFightBtn') }}</span>
+                        </button>
+
                         <!-- Prominent DM Settings Gear Button -->
                         <button
                             v-if="isDm"
@@ -197,6 +208,17 @@
                 </div>
             </div>
         </section>
+
+        <!-- Live Combat Turn Queue Strip (when combat active & enabled) -->
+        <CombatQueueStrip
+            v-if="combatEnabled"
+            :campaign-id="campaign.id"
+            :combat-enabled="combatEnabled"
+            :is-dm="isDm"
+            :refresh-nonce="combatRefreshNonce"
+            @combat-state-change="onCombatStateChange"
+            @hp-updated="fetchCampaign({ silent: true })"
+        />
 
         <!-- Collapsible House / Table Rules Notice -->
         <section
@@ -653,6 +675,18 @@
             @saved="onMonsterSaved"
         />
 
+        <!-- Start Combat Modal -->
+        <StartCombatModal
+            v-if="isDm && combatEnabled"
+            :open="startCombatOpen"
+            :campaign-id="campaign.id"
+            :monsters="campaign.monsters || []"
+            :party-count="(campaign.character_sheets || []).length"
+            :default-auto-roll="campaign.combat_settings?.initiative_mode === 'auto'"
+            @close="startCombatOpen = false"
+            @started="onCombatStarted"
+        />
+
         <!-- Built-in Quick D20 Dice Roller -->
         <DiceRoller
             v-model:open="diceOpen"
@@ -673,6 +707,8 @@ import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
 import CampaignMonsterModal from '../components/CampaignMonsterModal.vue';
+import StartCombatModal from '../components/StartCombatModal.vue';
+import CombatQueueStrip from '../components/CombatQueueStrip.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
 import DmSettingsModal from '../components/DmSettingsModal.vue';
@@ -784,6 +820,22 @@ const itemModalOpen = ref(false);
 const editingItem = ref(null);
 const monsterModalOpen = ref(false);
 const editingMonster = ref(null);
+const startCombatOpen = ref(false);
+const combatActive = ref(false);
+const combatRefreshNonce = ref(0);
+
+const combatEnabled = computed(() => campaign.value?.combat_settings?.enabled !== false);
+
+const onCombatStateChange = ({ active }) => {
+    combatActive.value = Boolean(active);
+};
+
+const onCombatStarted = () => {
+    startCombatOpen.value = false;
+    combatActive.value = true;
+    combatRefreshNonce.value += 1;
+    toast?.success(t('combat.startedToast'));
+};
 
 const activeSession = computed(() =>
     (campaign.value?.sessions || []).find((s) => s.status === 'active') || null

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CampaignCombatController;
 use App\Http\Controllers\Api\CampaignController;
 use App\Http\Controllers\Api\CampaignItemController;
 use App\Http\Controllers\Api\CampaignMediaController;
@@ -51,6 +52,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/monsters', [CampaignMonsterController::class, 'store']);
     Route::put('/campaigns/{campaign}/monsters/{monster}', [CampaignMonsterController::class, 'update']);
     Route::delete('/campaigns/{campaign}/monsters/{monster}', [CampaignMonsterController::class, 'destroy']);
+
+    Route::get('/campaigns/{campaign}/combat', [CampaignCombatController::class, 'show']);
+    Route::post('/campaigns/{campaign}/combat/start', [CampaignCombatController::class, 'start']);
+    Route::post('/campaigns/{campaign}/combat/next-turn', [CampaignCombatController::class, 'nextTurn']);
+    Route::post('/campaigns/{campaign}/combat/apply-damage', [CampaignCombatController::class, 'applyDamage']);
+    Route::post('/campaigns/{campaign}/combat/end', [CampaignCombatController::class, 'end']);
 
     Route::get('/campaigns/{campaign}/rolls', [CampaignRollController::class, 'index']);
     Route::post('/campaigns/{campaign}/rolls', [CampaignRollController::class, 'store']);

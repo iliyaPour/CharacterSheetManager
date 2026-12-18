@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignCombat;
+use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
+use App\Models\CharacterSheet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -173,5 +176,149 @@ class CampaignCombatSetupTest extends TestCase
 
         $this->deleteJson("/api/campaigns/{$campaign->id}/monsters/{$created['id']}")->assertOk();
         $this->assertSame(0, CampaignMonster::where('campaign_id', $campaign->id)->count());
+    }
+
+    public function test_combat_lifecycle_visibility_turn_queue_and_apply_damage(): void
+    {
+        $dm = User::factory()->create();
+        $player = User::factory()->create();
+
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Barovia Ambush',
+            'combat_settings' => [
+                'enabled' => false,
+                'monster_hp_visibility' => 'status',
+                'initiative_mode' => 'auto',
+            ],
+        ]);
+        $campaign->players()->attach($player->id);
+
+        $heroSheet = CharacterSheet::create([
+            'user_id' => $player->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Aldric',
+            'race' => 'Human',
+            'class' => 'Paladin',
+            'level' => 5,
+            'data' => [
+                'stats' => ['str' => 16, 'dex' => 14, 'con' => 14, 'int' => 10, 'wis' => 12, 'cha' => 16],
+                'hp' => ['current' => 42, 'max' => 42],
+                'ac' => 18,
+            ],
+        ]);
+
+        $goblin = CampaignMonster::create([
+            'campaign_id' => $campaign->id,
+            'name' => 'Goblin',
+            'hp_max' => 12,
+            'ac' => 15,
+            'initiative_bonus' => 2,
+            'is_boss' => false,
+            'actions' => [
+                ['name' => 'Scimitar', 'type' => 'action', 'hit_bonus' => 4, 'damage_dice' => '1d6+2', 'damage_type' => 'slashing'],
+            ],
+        ]);
+
+        $boss = CampaignMonster::create([
+            'campaign_id' => $campaign->id,
+            'name' => 'Strahd Shadow',
+            'hp_max' => 120,
+            'ac' => 17,
+            'initiative_bonus' => 4,
+            'is_boss' => true,
+            'actions' => [],
+        ]);
+
+        // Disabled combat rejects start
+        Sanctum::actingAs($dm);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/start", [])->assertStatus(422);
+
+        // Enable combat with monster_hp_visibility = 'status'
+        $campaign->update([
+            'combat_settings' => [
+                'enabled' => true,
+                'monster_hp_visibility' => 'status',
+                'initiative_mode' => 'auto',
+            ],
+        ]);
+
+        // Non-DM cannot start combat
+        Sanctum::actingAs($player);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/start", [])->assertForbidden();
+
+        // DM starts fight with 2 Goblins + 1 Hidden Boss + Auto-roll
+        Sanctum::actingAs($dm);
+        $started = $this->postJson("/api/campaigns/{$campaign->id}/combat/start", [
+            'auto_roll' => true,
+            'monsters' => [
+                ['monster_id' => $goblin->id, 'count' => 2, 'is_hidden' => false],
+                ['monster_id' => $boss->id, 'count' => 1, 'is_hidden' => true],
+            ],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('combat.round', 1)
+            ->assertJsonCount(4, 'combatants')
+            ->json();
+
+        $combatId = $started['combat']['id'];
+
+        // Verify descending initiative sort
+        $inits = array_column($started['combatants'], 'initiative');
+        $sorted = $inits;
+        rsort($sorted);
+        $this->assertSame($sorted, $inits);
+
+        // Player sees 3 non-hidden combatants, monsters have masked hp_current/ac/actions
+        Sanctum::actingAs($player);
+        $playerView = $this->getJson("/api/campaigns/{$campaign->id}/combat")
+            ->assertOk()
+            ->assertJsonCount(3, 'combatants')
+            ->json();
+
+        $monsterInPlayerView = collect($playerView['combatants'])->firstWhere('is_monster', true);
+        $this->assertNull($monsterInPlayerView['hp_current']);
+        $this->assertNull($monsterInPlayerView['ac']);
+        $this->assertSame('healthy', $monsterInPlayerView['health_status']);
+        $this->assertSame([], $monsterInPlayerView['actions']);
+
+        // Player cannot advance, damage, or end combat
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/next-turn")->assertForbidden();
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/end")->assertForbidden();
+
+        // DM advances turns across all 4 combatants to wrap into Round 2
+        Sanctum::actingAs($dm);
+        CampaignCombat::where('id', $combatId)->update([
+            'pending_action' => ['note' => 'draft'],
+            'reroll_allowed' => true,
+        ]);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/next-turn")
+            ->assertOk()
+            ->assertJsonPath('combat.current_turn_index', 1)
+            ->assertJsonPath('combat.reroll_allowed', false)
+            ->assertJsonPath('combat.pending_action', null);
+
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/next-turn")->assertOk();
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/next-turn")->assertOk();
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/next-turn")
+            ->assertOk()
+            ->assertJsonPath('combat.current_turn_index', 0)
+            ->assertJsonPath('combat.round', 2);
+
+        // DM applies 14 damage to Aldric -> syncs combatant HP and linked CharacterSheet HP
+        $heroCombatant = collect($started['combatants'])->firstWhere('character_sheet_id', $heroSheet->id);
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/apply-damage", [
+            'target_combatant_id' => $heroCombatant['id'],
+            'damage' => 14,
+            'attack_name' => 'Scimitar',
+        ])->assertOk();
+
+        $this->assertSame(28, CampaignCombatant::find($heroCombatant['id'])->hp_current);
+        $this->assertSame(28, $heroSheet->fresh()->data['hp']['current']);
+
+        // DM ends combat -> removes combatants and sets status to ended
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/end")->assertOk();
+        $this->assertSame(0, CampaignCombatant::where('combat_id', $combatId)->count());
+        $this->assertSame('ended', CampaignCombat::find($combatId)->status);
     }
 }

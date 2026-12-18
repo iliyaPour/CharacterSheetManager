@@ -115,6 +115,11 @@ class Campaign extends Model
         return $this->hasMany(CampaignMonster::class);
     }
 
+    public function combats()
+    {
+        return $this->hasMany(CampaignCombat::class);
+    }
+
     public function rolls()
     {
         return $this->hasMany(CampaignRoll::class);

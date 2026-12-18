@@ -39,6 +39,16 @@
 
     <!-- Interactive Character Sheet -->
     <form v-else @submit.prevent="saveSheet" class="space-y-5 sm:space-y-6 pb-20">
+        <!-- Live Combat Turn Queue Strip -->
+        <CombatQueueStrip
+            v-if="!isCreate && sheetCombatEnabled"
+            :campaign-id="form.campaign_id"
+            :combat-enabled="sheetCombatEnabled"
+            :is-dm="isCampaignDm"
+            @combat-state-change="onSheetCombatChange"
+            @hp-updated="init"
+        />
+
         <!-- Read-Only Spectator Banner -->
         <div
             v-if="!canEdit"
@@ -1328,6 +1338,7 @@ import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
+import CombatQueueStrip from '../components/CombatQueueStrip.vue';
 import DiceRoller from '../components/DiceRoller.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import EquipmentItemCard from '../components/EquipmentItemCard.vue';
@@ -2032,6 +2043,7 @@ const loadCampaignOptions = async () => {
             lock_sheet_stats: Boolean(c.lock_sheet_stats),
             min_level: Number(c.min_level) || 1,
             max_level: Number(c.max_level) || 20,
+            combat_settings: c.combat_settings || null,
             role: 'DM',
         })),
         ...data.joined.map((c) => ({
@@ -2041,6 +2053,7 @@ const loadCampaignOptions = async () => {
             lock_sheet_stats: Boolean(c.lock_sheet_stats),
             min_level: Number(c.min_level) || 1,
             max_level: Number(c.max_level) || 20,
+            combat_settings: c.combat_settings || null,
             role: 'Player',
         })),
     ];
@@ -2087,6 +2100,28 @@ const levelInputBounds = computed(() => {
         max: Number(meta.max_level) || 20,
     };
 });
+
+const sheetCombatEnabled = computed(() =>
+    Boolean(form.campaign_id && activeCampaignMeta.value?.combat_settings?.enabled !== false)
+);
+
+let lastRemoteCombatHp = null;
+
+const onSheetCombatChange = ({ active, combatants }) => {
+    if (!active || isCreate.value) {
+        lastRemoteCombatHp = null;
+        return;
+    }
+    const selfUnit = (combatants || []).find(
+        (c) => Number(c.character_sheet_id) === Number(route.params.id)
+    );
+    if (!selfUnit || selfUnit.hp_current === null) return;
+
+    if (lastRemoteCombatHp !== null && selfUnit.hp_current !== lastRemoteCombatHp) {
+        form.data.hp.current = selfUnit.hp_current;
+    }
+    lastRemoteCombatHp = selfUnit.hp_current;
+};
 
 const init = async () => {
     loading.value = true;

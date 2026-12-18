@@ -117,6 +117,13 @@ const KNOWN_API_MESSAGE_MAP = {
     'Only the DM can create campaign monsters.': 'apiErrors.dmOnlyCreateMonster',
     'Only the DM can update campaign monsters.': 'apiErrors.dmOnlyUpdateMonster',
     'Only the DM can delete campaign monsters.': 'apiErrors.dmOnlyDeleteMonster',
+    'Only the DM can start a combat encounter.': 'apiErrors.dmOnlyStartCombat',
+    'Combat mode is currently disabled for this campaign.': 'apiErrors.combatDisabled',
+    'A combat encounter is already active in this campaign.': 'apiErrors.combatAlreadyActive',
+    'Only the DM can advance combat turns.': 'apiErrors.dmOnlyAdvanceTurn',
+    'No active combat encounter found.': 'apiErrors.noActiveCombat',
+    'Only the DM can apply combat damage.': 'apiErrors.dmOnlyApplyDamage',
+    'Only the DM can end a combat encounter.': 'apiErrors.dmOnlyEndCombat',
 };
 
 export function useI18n() {

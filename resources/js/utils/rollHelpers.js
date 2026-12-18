@@ -33,6 +33,32 @@ export const isMultiDieRollKind = (kind) => MULTI_DIE_ROLL_KINDS.includes(kind);
 
 export const randomDie = (sides) => Math.floor(Math.random() * sides) + 1;
 
+export const rollDiceExpression = (expr, { isCrit = false } = {}) => {
+    const match = String(expr || '')
+        .trim()
+        .match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);
+    if (!match) return null;
+
+    const baseCount = Math.max(1, Math.min(30, parseInt(match[1], 10) || 1));
+    const count = isCrit ? baseCount * 2 : baseCount;
+    const sides = Math.max(2, Math.min(100, parseInt(match[2], 10) || 6));
+    const sign = match[3] === '-' ? -1 : 1;
+    const flat = match[4] ? sign * parseInt(match[4], 10) : 0;
+
+    const rolls = Array.from({ length: count }, () => randomDie(sides));
+    const sum = rolls.reduce((acc, v) => acc + v, 0);
+    const total = Math.max(0, sum + flat);
+    const modStr = flat === 0 ? '' : flat > 0 ? ` + ${flat}` : ` - ${Math.abs(flat)}`;
+
+    return {
+        total,
+        rolls,
+        sides,
+        bonus: flat,
+        formula: `${count}d${sides} [${rolls.join(', ')}]${modStr}`,
+    };
+};
+
 export const buildRollTitle = (entry, helpers) => {
     if (!entry) return '';
     const { t, abilityLabel, skillLabel, localizeItemName, localizeDamageType } = helpers;

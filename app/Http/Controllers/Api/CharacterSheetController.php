@@ -54,14 +54,14 @@ class CharacterSheetController extends Controller
 
         $sheet = $request->user()->characterSheets()->create($validated);
 
-        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level'), 201);
+        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level,combat_settings'), 201);
     }
 
     public function show(Request $request, CharacterSheet $sheet)
     {
         Gate::authorize('view', $sheet);
 
-        $sheet->load(['user:id,name', 'campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level']);
+        $sheet->load(['user:id,name', 'campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level,combat_settings']);
 
         return response()->json([
             'sheet' => $sheet,
@@ -124,7 +124,7 @@ class CharacterSheetController extends Controller
 
         $sheet->update($validated);
 
-        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level'));
+        return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level,combat_settings'));
     }
 
     public function destroy(CharacterSheet $sheet)
