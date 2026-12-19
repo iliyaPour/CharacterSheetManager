@@ -53,6 +53,8 @@ export const parseDiceExpression = (expr) => {
     return { count, sides, flatBonus };
 };
 
+import { calculateWeaponRoll } from '../data/yadollahEquipment.js';
+
 export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
     const attackStat = item?.attack_stat || 'none';
     const strMod = getAbilityMod(stats.str);
@@ -60,6 +62,59 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
     const intMod = getAbilityMod(stats.int);
     const wisMod = getAbilityMod(stats.wis);
     const chaMod = getAbilityMod(stats.cha);
+
+    const magicBonus = Number(item?.magic_bonus) || 0;
+    const styleDamageBonus = Number(item?.damage_bonus) || 0;
+    const twoHanded = Boolean(item?.two_handed);
+    const isProficient = item?.proficient !== false;
+    const isYadollahWeapon =
+        (item?.type === 'weapon' || item?.type === undefined) &&
+        (item?.is_ranged !== undefined || item?.versatile_dice !== undefined);
+
+    if (isYadollahWeapon && attackStat !== 'spell') {
+        const yRoll = calculateWeaponRoll(item, {
+            stats,
+            proficiencyBonus: Number(profBonus) || 2,
+            proficient: isProficient,
+            twoHanded,
+            magicBonus,
+            damageBonus: styleDamageBonus,
+        });
+
+        const usedStat = yRoll.abilityUsed.toLowerCase();
+        const abilityMod = usedStat === 'dex' ? dexMod : strMod;
+        const parsedDice = parseDiceExpression(yRoll.damageDice || '');
+        const totalFlatBonus = parsedDice
+            ? parsedDice.flatBonus + yRoll.damageBonus
+            : yRoll.damageBonus;
+
+        let baseDice = '';
+        let damageFormula = '';
+        if (parsedDice) {
+            baseDice = `${parsedDice.count}d${parsedDice.sides}`;
+            if (totalFlatBonus > 0) damageFormula = `${baseDice} + ${totalFlatBonus}`;
+            else if (totalFlatBonus < 0) damageFormula = `${baseDice} - ${Math.abs(totalFlatBonus)}`;
+            else damageFormula = baseDice;
+        } else if (yRoll.damageDice) {
+            baseDice = String(yRoll.damageDice).trim();
+            damageFormula = yRoll.damageFormula || baseDice;
+        }
+
+        return {
+            isWeaponLike: true,
+            usedStat,
+            abilityMod,
+            magicBonus,
+            styleDamageBonus,
+            attackBonus: yRoll.attackBonus,
+            formattedAttack: formatSignedMod(yRoll.attackBonus),
+            damageBonus: yRoll.damageBonus,
+            totalFlatBonus,
+            baseDice,
+            damageFormula,
+            parsedDice,
+        };
+    }
 
     let abilityMod = 0;
     let usedStat = attackStat;
@@ -80,16 +135,16 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
         abilityMod = Math.max(intMod, wisMod, chaMod);
     }
 
-    const magicBonus = Number(item?.magic_bonus) || 0;
     const isWeaponLike = item?.type === 'weapon' || (attackStat && attackStat !== 'none');
-    const isProficient = item?.proficient !== false;
     const profAdd = isProficient ? Number(profBonus) || 2 : 0;
 
     const attackBonus = isWeaponLike ? abilityMod + profAdd + magicBonus : null;
     const formattedAttack = attackBonus !== null ? formatSignedMod(attackBonus) : null;
 
-    const damageBonus = isWeaponLike ? abilityMod + magicBonus : 0;
-    const parsedDice = parseDiceExpression(item?.damage_dice || '');
+    const damageBonus = isWeaponLike ? abilityMod + magicBonus + styleDamageBonus : 0;
+    const effectiveDiceStr =
+        twoHanded && item?.versatile_dice ? item.versatile_dice : item?.damage_dice || '';
+    const parsedDice = parseDiceExpression(effectiveDiceStr);
 
     let baseDice = '';
     let totalFlatBonus = damageBonus;
@@ -105,8 +160,8 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
         } else {
             damageFormula = baseDice;
         }
-    } else if (item?.damage_dice) {
-        baseDice = String(item.damage_dice).trim();
+    } else if (effectiveDiceStr) {
+        baseDice = String(effectiveDiceStr).trim();
         damageFormula = baseDice;
     }
 
@@ -115,6 +170,7 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
         usedStat,
         abilityMod,
         magicBonus,
+        styleDamageBonus,
         attackBonus,
         formattedAttack,
         damageBonus,

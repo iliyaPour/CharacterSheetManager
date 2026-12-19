@@ -279,6 +279,14 @@
                             >
                                 {{ skill.stat }}
                             </span>
+                            <span
+                                v-if="skill.key === 'stealth' && autoAcInfo.stealthDisadvantage"
+                                :title="t('equipment.stealthDisadvBadge')"
+                                class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[9px] font-bold shrink-0"
+                            >
+                                <AppIcon name="alert" icon-class="w-2.5 h-2.5" />
+                                <span class="hidden sm:inline">{{ t('equipment.stealthDisadvBadge') }}</span>
+                            </span>
                         </div>
 
                         <div class="flex items-center gap-1.5 shrink-0">
@@ -368,70 +376,123 @@
         <!-- CENTER COLUMN: Combat Vitals, Hit Dice, Death Saves, Attacks, Equipment & Currency -->
         <div class="lg:col-span-4 space-y-4">
             <!-- AC Shield, Initiative & Speed -->
-            <div class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 grid grid-cols-3 gap-2.5 items-stretch">
-                <!-- Armor Class -->
-                <div class="relative rounded-2xl bg-slate-900/90 border border-sky-500/30 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
-                    <AppIcon name="shield" icon-class="w-5 h-5 text-sky-400/70 mb-1" />
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-sky-300 leading-tight">
-                        {{ t('sheet.acLabel') }}
-                    </span>
-                    <input
-                        v-model.number="data.ac"
-                        :disabled="!canEdit"
-                        type="number"
-                        dir="ltr"
-                        min="0"
-                        max="50"
-                        class="w-14 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg mt-0.5"
-                        :aria-label="t('sheet.acAria')"
-                    />
-                </div>
-
-                <!-- Initiative -->
-                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-between text-center min-h-[104px]">
-                    <button
-                        type="button"
-                        @click="$emit('rollInitiative')"
-                        class="w-full flex-1 flex flex-col items-center justify-center rounded-xl hover:bg-amber-500/10 transition cursor-pointer group"
-                        :title="t('sheet.initTitle')"
-                    >
-                        <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-amber-300 leading-tight">
-                            {{ t('sheet.initLabel') }}
+            <div class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 space-y-2.5">
+                <div class="grid grid-cols-3 gap-2.5 items-stretch">
+                    <!-- Armor Class -->
+                    <div class="relative rounded-2xl bg-slate-900/90 border border-sky-500/30 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
+                        <AppIcon name="shield" icon-class="w-5 h-5 text-sky-400/70 mb-1" />
+                        <span class="text-[9px] font-bold uppercase tracking-wider text-sky-300 leading-tight">
+                            {{ t('sheet.acLabel') }}
                         </span>
-                        <span
-                            dir="ltr"
-                            class="font-mono text-2xl font-extrabold tabular-nums inline-block text-amber-300 mt-1 leading-none"
-                        >
-                            {{ formatSignedModifier(initiativeTotal) }}
-                        </span>
-                    </button>
-                    <div v-if="canEdit" class="flex items-center gap-1 pt-1">
-                        <span class="text-[9px] text-slate-500">{{ t('sheet.bonusPlaceholder') }}</span>
                         <input
-                            v-model.number="data.initiative_bonus"
+                            v-model.number="data.ac"
+                            :disabled="!canEdit || !!data.auto_ac"
                             type="number"
                             dir="ltr"
-                            min="-10"
-                            max="20"
-                            class="w-10 text-center bg-slate-950 border border-slate-800 rounded py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                            min="0"
+                            max="50"
+                            class="w-14 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg mt-0.5 disabled:opacity-90"
+                            :aria-label="t('sheet.acAria')"
                         />
+                    </div>
+
+                    <!-- Initiative -->
+                    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-between text-center min-h-[104px]">
+                        <button
+                            type="button"
+                            @click="$emit('rollInitiative')"
+                            class="w-full flex-1 flex flex-col items-center justify-center rounded-xl hover:bg-amber-500/10 transition cursor-pointer group"
+                            :title="t('sheet.initTitle')"
+                        >
+                            <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-amber-300 leading-tight">
+                                {{ t('sheet.initLabel') }}
+                            </span>
+                            <span
+                                dir="ltr"
+                                class="font-mono text-2xl font-extrabold tabular-nums inline-block text-amber-300 mt-1 leading-none"
+                            >
+                                {{ formatSignedModifier(initiativeTotal) }}
+                            </span>
+                        </button>
+                        <div v-if="canEdit" class="flex items-center gap-1 pt-1">
+                            <span class="text-[9px] text-slate-500">{{ t('sheet.bonusPlaceholder') }}</span>
+                            <input
+                                v-model.number="data.initiative_bonus"
+                                type="number"
+                                dir="ltr"
+                                min="-10"
+                                max="20"
+                                class="w-10 text-center bg-slate-950 border border-slate-800 rounded py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Speed -->
+                    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
+                        <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-tight">
+                            {{ t('sheet.speedLabel') }}
+                        </span>
+                        <input
+                            v-model="data.speed"
+                            :disabled="!canEdit"
+                            type="text"
+                            dir="ltr"
+                            class="w-16 text-center bg-transparent font-mono text-xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg mt-1"
+                            :aria-label="t('sheet.speedAria')"
+                        />
+                        <span class="text-[9px] font-mono text-slate-500 mt-0.5">{{ t('sheet.speedUnit') }}</span>
                     </div>
                 </div>
 
-                <!-- Speed -->
-                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-tight">
-                        {{ t('sheet.speedLabel') }}
-                    </span>
-                    <input
-                        v-model="data.speed"
-                        :disabled="!canEdit"
-                        type="text"
-                        dir="ltr"
-                        class="w-16 text-center bg-transparent font-mono text-xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg mt-1"
-                        :aria-label="t('sheet.speedAria')"
-                    />
-                    <span class="text-[9px] font-mono text-slate-500 mt-0.5">{{ t('sheet.speedUnit') }}</span>
+                <!-- Auto-AC Controls & Armor Warnings -->
+                <div class="pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <label
+                        class="inline-flex items-center gap-1.5 font-semibold text-sky-300 select-none"
+                        :class="canEdit ? 'cursor-pointer' : 'opacity-80 cursor-default'"
+                    >
+                        <input
+                            v-model="data.auto_ac"
+                            :disabled="!canEdit"
+                            type="checkbox"
+                            class="w-3.5 h-3.5 rounded accent-sky-400"
+                        />
+                        <span>{{ t('equipment.autoAcToggle') }}</span>
+                    </label>
+
+                    <div v-if="data.auto_ac" class="flex flex-wrap items-center gap-1.5">
+                        <select
+                            v-if="!equippedArmor"
+                            v-model="data.unarmored_mode"
+                            :disabled="!canEdit"
+                            :aria-label="t('equipment.unarmoredModeLabel')"
+                            class="fantasy-input px-2 py-0.5 rounded-lg text-[10px] bg-slate-900 border-slate-700"
+                        >
+                            <option value="standard">{{ t('equipment.unarmoredModes.standard') }}</option>
+                            <option value="barbarian">{{ t('equipment.unarmoredModes.barbarian') }}</option>
+                            <option value="monk">{{ t('equipment.unarmoredModes.monk') }}</option>
+                        </select>
+
+                        <div class="inline-flex items-center gap-1">
+                            <span class="text-[10px] text-slate-400">{{ t('equipment.miscAcLabel') }}</span>
+                            <input
+                                v-model.number="data.ac_misc_bonus"
+                                :disabled="!canEdit"
+                                type="number"
+                                dir="ltr"
+                                min="-10"
+                                max="20"
+                                class="w-11 text-center bg-slate-900 border border-slate-800 rounded py-0.5 text-[10px] font-mono text-sky-300 focus:outline-none focus:border-sky-400"
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    v-if="autoAcInfo.strWarning && equippedArmor?.str_min"
+                    class="rounded-xl bg-rose-500/10 border border-rose-500/35 px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] text-rose-200 font-semibold"
+                >
+                    <AppIcon name="alert" icon-class="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <span>{{ t('equipment.lowStrWarning', { min: equippedArmor.str_min }) }}</span>
                 </div>
             </div>
 
@@ -780,6 +841,8 @@
                         compact
                         @roll-attack="$emit('rollWeaponAttack', $event)"
                         @roll-damage="$emit('rollWeaponDamage', $event)"
+                        @toggle-two-handed="$emit('toggleTwoHanded', $event)"
+                        @use-consumable="$emit('useConsumable', $event)"
                     />
                 </div>
 
@@ -807,21 +870,95 @@
                             <AppIcon name="backpack" icon-class="w-3.5 h-3.5" />
                             <span>{{ t('sheet.inventoryTitle') }}</span>
                         </h3>
-                        <span class="text-[10px] font-mono text-slate-400 mt-0.5 inline-block">
-                            {{ t('sheet.carryingCapacityLabel') }}:
-                            <strong dir="ltr" class="text-amber-300 inline-block tabular-nums">{{ carryingCapacity }}</strong>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button
+                            type="button"
+                            @click="currencyInfoOpen = !currencyInfoOpen"
+                            :aria-expanded="currencyInfoOpen"
+                            :title="t('equipment.currencyInfoTitle')"
+                            class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-amber-300 text-xs font-mono font-bold flex items-center justify-center transition cursor-pointer"
+                        >
+                            ?
+                        </button>
+                        <button
+                            v-if="canEdit"
+                            type="button"
+                            @click="$emit('openItemPicker')"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer"
+                        >
+                            <AppIcon name="plus" icon-class="w-3 h-3" />
+                            <span>{{ t('equipment.addBtn') }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Carrying Capacity & Total Weight Progress Bar -->
+                <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-2.5 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span class="font-semibold text-slate-300">
+                            {{ t('equipment.carriedWeightLabel') }}:
+                            <strong
+                                dir="ltr"
+                                class="font-mono inline-block tabular-nums"
+                                :class="weightRatio >= 1 ? 'text-rose-400' : weightRatio >= 0.75 ? 'text-amber-300' : 'text-emerald-300'"
+                            >
+                                {{ carriedWeightLb }} / {{ carryingCapacity }}
+                            </strong>
                             {{ t('sheet.carryingCapacityUnit') }}
                         </span>
+
+                        <span
+                            v-if="weightRatio >= 1"
+                            class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300"
+                        >
+                            {{ t('equipment.encumberedBadge') }}
+                        </span>
                     </div>
-                    <button
-                        v-if="canEdit"
-                        type="button"
-                        @click="$emit('openItemPicker')"
-                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer"
-                    >
-                        <AppIcon name="plus" icon-class="w-3 h-3" />
-                        <span>{{ t('equipment.addBtn') }}</span>
-                    </button>
+
+                    <div class="h-1.5 w-full rounded-full bg-slate-950 overflow-hidden">
+                        <div
+                            class="h-full transition-all duration-300 rounded-full"
+                            :class="weightRatio >= 1 ? 'bg-rose-500' : weightRatio >= 0.75 ? 'bg-amber-400' : 'bg-emerald-400'"
+                            :style="{ width: `${Math.min(100, Math.round(weightRatio * 100))}%` }"
+                        ></div>
+                    </div>
+
+                    <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-400 select-none cursor-pointer">
+                        <input
+                            v-model="data.count_coin_weight"
+                            :disabled="!canEdit"
+                            type="checkbox"
+                            class="w-3 h-3 rounded accent-amber-500"
+                        />
+                        <span>{{ t('equipment.countCoinWeightToggle') }}</span>
+                    </label>
+                </div>
+
+                <!-- Coin Exchange Rates Popover -->
+                <div
+                    v-if="currencyInfoOpen"
+                    class="rounded-xl bg-slate-900/95 border border-amber-500/35 p-3 space-y-2 text-[11px]"
+                >
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5">
+                        <span class="font-bold text-amber-300">{{ t('equipment.currencyInfoTitle') }}</span>
+                        <span class="text-slate-300">
+                            {{ t('equipment.totalWealthGp') }}:
+                            <strong dir="ltr" class="font-mono text-amber-300 inline-block tabular-nums">
+                                {{ totalWealthGp }}
+                            </strong>
+                            {{ t('equipment.gpUnit') }}
+                        </span>
+                    </div>
+                    <div dir="ltr" class="font-mono text-[10px] text-slate-300 flex flex-wrap items-center gap-2">
+                        <span
+                            v-for="rate in CURRENCY_RATES"
+                            :key="rate.id"
+                            class="px-2 py-0.5 rounded bg-slate-950 border border-slate-800"
+                        >
+                            1 {{ rate.id.toUpperCase() }} = {{ rate.gp_value }} GP
+                        </span>
+                    </div>
                 </div>
 
                 <!-- 5 Coin Fields (CP, SP, EP, GP, PP) -->
@@ -861,6 +998,8 @@
                         @adjust-qty="$emit('adjustEquipmentQty', $event)"
                         @toggle-equipped="$emit('toggleEquipmentEquipped', $event)"
                         @toggle-proficient="$emit('toggleEquipmentProficient', $event)"
+                        @toggle-two-handed="$emit('toggleTwoHanded', $event)"
+                        @use-consumable="$emit('useConsumable', $event)"
                         @remove="$emit('removeEquipmentItem', $event)"
                     />
                 </div>
@@ -961,12 +1100,13 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
 import EquipmentItemCard from './EquipmentItemCard.vue';
 import { useI18n } from '../composables/useI18n';
 import { parseDiceExpression } from '../utils/combatCalc';
+import { CURRENCY_RATES, calculateArmorClass } from '../data/yadollahEquipment';
 import {
     ABILITY_KEYS,
     SKILL_LIST,
@@ -1031,12 +1171,90 @@ defineEmits([
     'adjustEquipmentQty',
     'toggleEquipmentEquipped',
     'toggleEquipmentProficient',
+    'toggleTwoHanded',
+    'useConsumable',
     'removeEquipmentItem',
 ]);
 
 const skillSearch = ref('');
 const proficientOnly = ref(false);
 const hpDelta = ref(5);
+const currencyInfoOpen = ref(false);
+
+const isShieldItem = (item) =>
+    item?.category === 'shield' ||
+    (Array.isArray(item?.properties) && item.properties.includes('shield')) ||
+    String(item?.source_id || '') === 'shield';
+
+const equippedArmor = computed(() => {
+    const items = Array.isArray(props.data.equipment_items) ? props.data.equipment_items : [];
+    return items.find((i) => i.equipped && i.type === 'armor' && !isShieldItem(i)) || null;
+});
+
+const autoAcInfo = computed(() => {
+    const items = Array.isArray(props.data.equipment_items) ? props.data.equipment_items : [];
+    const shieldBonus = items
+        .filter((i) => i.equipped && isShieldItem(i))
+        .reduce((sum, s) => sum + (Number(s.ac_bonus) || 2) + (Number(s.magic_bonus) || 0), 0);
+    const gearBonus = items
+        .filter((i) => i.equipped && i.type !== 'armor' && !isShieldItem(i) && Number(i.ac_bonus))
+        .reduce((sum, g) => sum + (Number(g.ac_bonus) || 0), 0);
+    const armorMagic = Number(equippedArmor.value?.magic_bonus) || 0;
+    const miscBonus = armorMagic + gearBonus + (Number(props.data.ac_misc_bonus) || 0);
+
+    return calculateArmorClass({
+        stats: props.data.stats,
+        equippedArmor: equippedArmor.value,
+        shieldBonus,
+        unarmoredMode: props.data.unarmored_mode || 'standard',
+        miscBonus,
+    });
+});
+
+watch(
+    () => [props.data.auto_ac, autoAcInfo.value.totalAc, props.canEdit],
+    ([isAuto, nextAc, editable]) => {
+        if (isAuto && editable) {
+            props.data.ac = nextAc;
+        }
+    },
+    { immediate: true }
+);
+
+const totalCoinCount = computed(() => {
+    const cur = props.data.currency || {};
+    return (
+        (Number(cur.cp) || 0) +
+        (Number(cur.sp) || 0) +
+        (Number(cur.ep) || 0) +
+        (Number(cur.gp) || 0) +
+        (Number(cur.pp) || 0)
+    );
+});
+
+const totalWealthGp = computed(() => {
+    const cur = props.data.currency || {};
+    const gp = CURRENCY_RATES.reduce(
+        (sum, r) => sum + (Number(cur[r.id]) || 0) * r.gp_value,
+        0
+    );
+    return Number(gp.toFixed(2));
+});
+
+const carriedWeightLb = computed(() => {
+    const items = Array.isArray(props.data.equipment_items) ? props.data.equipment_items : [];
+    const itemsWeight = items.reduce(
+        (sum, i) => sum + (Number(i.weight_lb) || 0) * (Number(i.quantity) || 1),
+        0
+    );
+    const coinWeight = props.data.count_coin_weight ? totalCoinCount.value / 50 : 0;
+    return Number((itemsWeight + coinWeight).toFixed(2));
+});
+
+const weightRatio = computed(() => {
+    const cap = Math.max(1, carryingCapacity.value || 1);
+    return carriedWeightLb.value / cap;
+});
 
 const savingThrowBonus = (abilityKey) =>
     getSavingThrowTotal(props.data.stats, props.data.saving_throws, abilityKey, props.profBonus);

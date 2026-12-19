@@ -739,6 +739,8 @@
                     @adjust-equipment-qty="adjustEquipmentQty"
                     @toggle-equipment-equipped="toggleEquipmentEquipped"
                     @toggle-equipment-proficient="toggleEquipmentProficient"
+                    @toggle-two-handed="toggleEquipmentTwoHanded"
+                    @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
                 />
 
@@ -1819,12 +1821,28 @@ const rollCustomDamage = async (row) => {
     commitSheetRoll(entry);
 };
 
+const isShieldItem = (item) =>
+    item?.category === 'shield' ||
+    (Array.isArray(item?.properties) && item.properties.includes('shield')) ||
+    String(item?.source_id || '') === 'shield';
+
 const addEquipmentItem = (catalogItem) => {
     if (!Array.isArray(form.data.equipment_items)) {
         form.data.equipment_items = [];
     }
 
     const uid = `eq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isArmorBody = catalogItem.type === 'armor' && !isShieldItem(catalogItem);
+    const hasEquippedArmor =
+        isArmorBody &&
+        form.data.equipment_items.some(
+            (i) => i.type === 'armor' && !isShieldItem(i) && i.equipped
+        );
+
+    const shouldAutoEquip =
+        catalogItem.type === 'weapon' ||
+        (catalogItem.type === 'armor' && (!isArmorBody || !hasEquippedArmor));
+
     form.data.equipment_items.push({
         uid,
         source: catalogItem.source || 'custom',
@@ -1832,16 +1850,49 @@ const addEquipmentItem = (catalogItem) => {
         name: catalogItem.name,
         name_fa: catalogItem.name_fa || null,
         type: catalogItem.type || 'weapon',
+        category: catalogItem.category || null,
+        is_ranged: Boolean(catalogItem.is_ranged),
+        is_martial: Boolean(catalogItem.is_martial),
         damage_dice: catalogItem.damage_dice || null,
         damage_type: catalogItem.damage_type || null,
+        versatile_dice: catalogItem.versatile_dice || null,
+        range_normal:
+            catalogItem.range_normal !== undefined && catalogItem.range_normal !== null
+                ? Number(catalogItem.range_normal)
+                : null,
+        range_long:
+            catalogItem.range_long !== undefined && catalogItem.range_long !== null
+                ? Number(catalogItem.range_long)
+                : null,
         attack_stat: catalogItem.attack_stat || 'none',
         magic_bonus: Number(catalogItem.magic_bonus) || 0,
+        damage_bonus: Number(catalogItem.damage_bonus) || 0,
+        two_handed: Boolean(catalogItem.two_handed),
+        ac_base:
+            catalogItem.ac_base !== undefined && catalogItem.ac_base !== null
+                ? Number(catalogItem.ac_base)
+                : null,
         ac_bonus: Number(catalogItem.ac_bonus) || 0,
+        add_dex: catalogItem.add_dex !== undefined ? Boolean(catalogItem.add_dex) : undefined,
+        dex_cap:
+            catalogItem.dex_cap !== undefined && catalogItem.dex_cap !== null
+                ? Number(catalogItem.dex_cap)
+                : null,
+        str_min:
+            catalogItem.str_min !== undefined && catalogItem.str_min !== null
+                ? Number(catalogItem.str_min)
+                : null,
+        stealth_disadvantage: Boolean(catalogItem.stealth_disadvantage),
+        effect_dice: catalogItem.effect_dice || null,
+        effect_type: catalogItem.effect_type || null,
+        weight_lb: Number(catalogItem.weight_lb) || 0,
+        cost: catalogItem.cost || null,
+        yadollah_page: catalogItem.yadollah_page || null,
         properties: Array.isArray(catalogItem.properties) ? [...catalogItem.properties] : [],
         description: catalogItem.description || null,
         description_fa: catalogItem.description_fa || null,
         quantity: 1,
-        equipped: catalogItem.type === 'weapon' || catalogItem.type === 'armor',
+        equipped: shouldAutoEquip,
         proficient: true,
     });
 
@@ -1857,13 +1908,88 @@ const adjustEquipmentQty = ({ uid, delta }) => {
 const toggleEquipmentEquipped = (uid) => {
     const target = form.data.equipment_items.find((i) => i.uid === uid);
     if (!target) return;
-    target.equipped = !target.equipped;
+    const nextState = !target.equipped;
+    if (nextState && target.type === 'armor' && !isShieldItem(target)) {
+        form.data.equipment_items.forEach((item) => {
+            if (item.uid !== uid && item.type === 'armor' && !isShieldItem(item)) {
+                item.equipped = false;
+            }
+        });
+    }
+    target.equipped = nextState;
 };
 
 const toggleEquipmentProficient = (uid) => {
     const target = form.data.equipment_items.find((i) => i.uid === uid);
     if (!target) return;
     target.proficient = target.proficient === false;
+};
+
+const toggleEquipmentTwoHanded = (uid) => {
+    const target = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!target) return;
+    target.two_handed = !target.two_handed;
+};
+
+const useConsumableItem = (item) => {
+    if (!item || !item.effect_dice) return;
+    const parsed = parseDiceExpression(String(item.effect_dice));
+    const isHeal = item.effect_type === 'healing';
+
+    let rolls = [];
+    let sides = 6;
+    let diceSum = 0;
+    let modifier = 0;
+    let total = 0;
+
+    if (parsed) {
+        sides = parsed.sides;
+        rolls = Array.from({ length: parsed.count }, () => randomDie(parsed.sides));
+        diceSum = rolls.reduce((sum, val) => sum + val, 0);
+        modifier = parsed.flatBonus;
+        total = Math.max(0, diceSum + modifier);
+    } else {
+        const flat = Number(item.effect_dice) || 0;
+        rolls = [flat];
+        sides = 6;
+        diceSum = flat;
+        modifier = 0;
+        total = flat;
+    }
+
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: isHeal ? 'consumable_heal' : 'consumable_effect',
+        item,
+        damageType: item.effect_type || '',
+        sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: diceSum,
+        modifier,
+        total,
+        isCrit: false,
+        isFumble: false,
+    });
+
+    if (canEdit.value) {
+        const target = form.data.equipment_items.find((i) => i.uid === item.uid);
+        if (target) {
+            const currentQty = Number(target.quantity) || 1;
+            const remaining = currentQty - 1;
+            const itemName = localizeItemName(target);
+            if (remaining <= 0) {
+                form.data.equipment_items = form.data.equipment_items.filter(
+                    (i) => i.uid !== item.uid
+                );
+                toast?.info(t('equipment.usedDepletedToast', { name: itemName }));
+            } else {
+                target.quantity = remaining;
+                toast?.info(t('equipment.usedConsumableToast', { name: itemName, remaining }));
+            }
+        }
+    }
 };
 
 const removeEquipmentItem = (uid) => {

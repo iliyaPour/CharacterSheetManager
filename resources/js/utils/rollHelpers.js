@@ -27,6 +27,8 @@ export const MULTI_DIE_ROLL_KINDS = [
     'custom_damage',
     'spell_damage',
     'spell_heal',
+    'consumable_heal',
+    'consumable_effect',
     'hit_die',
 ];
 
@@ -102,8 +104,13 @@ export const buildRollTitle = (entry, helpers) => {
     if (entry.kind === 'spell_attack') {
         return `${localizeItemName(entry.spell)} — ${t('dice.attackSuffix')}`;
     }
-    if (entry.kind === 'spell_heal') {
-        return `${localizeItemName(entry.spell)} — ${t('spells.healSuffix')}`;
+    if (entry.kind === 'spell_heal' || entry.kind === 'consumable_heal') {
+        const targetItem = entry.spell || entry.item;
+        return `${localizeItemName(targetItem)} — ${t('spells.healSuffix')}`;
+    }
+    if (entry.kind === 'consumable_effect') {
+        const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
+        return `${localizeItemName(entry.item)} — ${t('equipment.useEffectSuffix')}${dmgLabel}`;
     }
     if (entry.kind === 'spell_damage') {
         const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';

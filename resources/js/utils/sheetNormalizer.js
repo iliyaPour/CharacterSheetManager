@@ -169,6 +169,10 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
     other_proficiencies_languages: '',
     passive_perception_bonus: 0,
     ac: 10,
+    auto_ac: false,
+    unarmored_mode: 'standard',
+    ac_misc_bonus: 0,
+    count_coin_weight: false,
     initiative_bonus: 0,
     speed: 30,
     hp: { max: 10, current: 10, temp: 0 },
@@ -349,6 +353,12 @@ export const normalizeSheetData = (
                 : '',
         passive_perception_bonus: Number(incoming.passive_perception_bonus) || 0,
         ac: Number(incoming.ac ?? 10) || 0,
+        auto_ac: Boolean(incoming.auto_ac),
+        unarmored_mode: ['standard', 'barbarian', 'monk'].includes(incoming.unarmored_mode)
+            ? incoming.unarmored_mode
+            : 'standard',
+        ac_misc_bonus: Number(incoming.ac_misc_bonus) || 0,
+        count_coin_weight: Boolean(incoming.count_coin_weight),
         initiative_bonus: Number(incoming.initiative_bonus) || 0,
         speed: incoming.speed ?? 30,
         hp: {
