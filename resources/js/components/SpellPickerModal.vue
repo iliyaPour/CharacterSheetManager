@@ -14,7 +14,7 @@
                 @click.self="$emit('close')"
             >
                 <div
-                    class="fantasy-card w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-500/35 overflow-hidden"
+                    class="fantasy-card w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-amber-500/35 overflow-hidden"
                     role="dialog"
                     aria-modal="true"
                 >
@@ -65,10 +65,10 @@
 
                     <!-- Body -->
                     <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4 text-start">
-                        <!-- Tab 1: SRD Spells -->
-                        <div v-if="activeTab === 'srd'" class="space-y-4">
-                            <!-- Search + Multiclass Toggle -->
-                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <!-- Tab 1: Yadollah 361-Spell Compendium -->
+                        <div v-if="activeTab === 'srd'" class="space-y-3.5">
+                            <!-- Search + Show All (361) Toggle -->
+                            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                                 <div class="relative flex-1">
                                     <AppIcon
                                         name="search"
@@ -98,142 +98,295 @@
                                 </button>
                             </div>
 
-                            <!-- Active Smart Filter Context + Level Filter Pills -->
-                            <div class="space-y-2.5">
-                                <div
-                                    v-if="!showAllSpells"
-                                    class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5"
-                                >
-                                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">
-                                        {{ t('spells.classFilterBadge', { class: localizeClass(characterClass), maxLevel: maxAccessibleLevel }) }}
-                                    </span>
-                                    <span v-if="maxAccessibleLevel === 0" class="text-amber-300">
-                                        {{ t('spells.noLeveledAccessHint') }}
-                                    </span>
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        @click="selectedLevel = 'all'"
-                                        class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer"
-                                        :class="
-                                            selectedLevel === 'all'
-                                                ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-                                                : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
-                                        "
-                                    >
-                                        {{ t('equipment.filterAll') }}
-                                    </button>
-                                    <button
-                                        v-for="lvl in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]"
-                                        :key="lvl"
-                                        type="button"
-                                        @click="selectedLevel = lvl"
-                                        class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer"
-                                        :class="[
-                                            selectedLevel === lvl
-                                                ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
-                                                : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200',
-                                            !showAllSpells && lvl > maxAccessibleLevel ? 'opacity-45' : '',
-                                        ]"
-                                    >
-                                        {{ lvl === 0 ? t('spells.cantripLabel') : lvl }}
-                                    </button>
-                                </div>
+                            <!-- Active Class/Subclass Context -->
+                            <div
+                                v-if="!showAllSpells"
+                                class="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5"
+                            >
+                                <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">
+                                    {{ t('spells.classFilterBadge', { class: activeClassBadgeLabel, maxLevel: maxAccessibleLevel }) }}
+                                </span>
+                                <span v-if="maxAccessibleLevel === 0" class="text-amber-300">
+                                    {{ t('spells.noLeveledAccessHint') }}
+                                </span>
                             </div>
 
-                            <!-- Filtered SRD Spells Grid -->
-                            <div
-                                v-if="filteredSpells.length === 0"
-                                class="rounded-2xl border border-dashed border-slate-800 p-8 text-center space-y-2.5"
-                            >
-                                <p class="text-sm text-slate-400">{{ t('spells.noMatches') }}</p>
+                            <!-- Level Filter Pills -->
+                            <div class="flex flex-wrap items-center gap-1.5">
                                 <button
-                                    v-if="!showAllSpells"
                                     type="button"
-                                    @click="showAllSpells = true"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs font-bold text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition cursor-pointer"
+                                    @click="selectedLevel = 'all'"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer"
+                                    :class="
+                                        selectedLevel === 'all'
+                                            ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                            : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                    "
                                 >
-                                    <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
-                                    <span>{{ t('spells.multiclassToggle') }}</span>
+                                    {{ t('equipment.filterAll') }}
+                                </button>
+                                <button
+                                    v-for="lvl in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]"
+                                    :key="lvl"
+                                    type="button"
+                                    @click="selectedLevel = lvl"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer"
+                                    :class="[
+                                        selectedLevel === lvl
+                                            ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                            : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200',
+                                        !showAllSpells && lvl > maxAccessibleLevel ? 'opacity-45' : '',
+                                    ]"
+                                >
+                                    {{ lvl === 0 ? `${t('spells.cantripLabel')} (0)` : lvl }}
                                 </button>
                             </div>
 
-                            <div v-else class="grid sm:grid-cols-2 gap-3">
-                                <div
-                                    v-for="spell in filteredSpells"
-                                    :key="spell.id"
-                                    class="rounded-2xl bg-slate-950/80 border border-slate-800/90 hover:border-amber-500/40 p-4 flex flex-col justify-between gap-3 transition"
-                                >
-                                    <div class="space-y-2">
-                                        <div class="flex items-start justify-between gap-2">
-                                            <div>
-                                                <h4 class="font-display font-bold text-sm text-white">
-                                                    {{ localizeItemName(spell) }}
-                                                </h4>
-                                                <p
-                                                    v-if="spell.name_fa && localizeItemName(spell) !== spell.name"
-                                                    dir="ltr"
-                                                    class="text-[11px] font-mono text-slate-500 inline-block"
-                                                >
-                                                    {{ spell.name }}
-                                                </p>
-                                            </div>
-                                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 shrink-0">
-                                                {{ spell.level === 0 ? t('spells.cantripLabel') : t('spells.levelTag', { level: spell.level }) }}
-                                            </span>
-                                        </div>
+                            <!-- School, Action Type, Ritual, Concentration & Count Row -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select
+                                        v-model="selectedSchool"
+                                        :aria-label="t('spells.schoolFilterLabel')"
+                                        class="fantasy-input px-2.5 py-1.5 rounded-xl text-xs"
+                                    >
+                                        <option value="all">{{ t('spells.allSchools') }}</option>
+                                        <option v-for="sch in YADOLLAH_SCHOOLS" :key="sch" :value="sch.toLowerCase()">
+                                            {{ schoolLabel(sch) }}
+                                        </option>
+                                    </select>
 
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
-                                                {{ schoolLabel(spell.school) }}
-                                            </span>
-                                            <span
-                                                v-if="spell.damage_dice"
-                                                class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded font-medium"
-                                                :class="
-                                                    spell.roll_type === 'heal'
-                                                        ? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-300'
-                                                        : 'bg-rose-500/10 border border-rose-500/25 text-rose-300'
-                                                "
-                                            >
-                                                <span dir="ltr" class="font-mono font-bold tabular-nums inline-block">
-                                                    {{ spell.damage_dice }}{{ spell.add_casting_mod ? ' + mod' : '' }}
-                                                </span>
-                                                <span v-if="spell.damage_type && spell.damage_type !== 'healing'">
-                                                    {{ localizeDamageType(spell.damage_type) }}
-                                                </span>
-                                            </span>
-                                            <span
-                                                v-if="spell.concentration"
-                                                class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 font-semibold"
-                                            >
-                                                {{ t('spells.concentrationBadge') }}
-                                            </span>
-                                            <span
-                                                v-if="spell.ritual"
-                                                class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-semibold"
-                                            >
-                                                {{ t('spells.ritualBadge') }}
-                                            </span>
-                                        </div>
-
-                                        <p class="text-xs text-slate-400 leading-relaxed">
-                                            {{ localizeItemDesc(spell) }}
-                                        </p>
-                                    </div>
+                                    <select
+                                        v-model="selectedActionType"
+                                        :aria-label="t('spells.actionTypeFilterLabel')"
+                                        class="fantasy-input px-2.5 py-1.5 rounded-xl text-xs"
+                                    >
+                                        <option value="all">{{ t('spells.allActionTypes') }}</option>
+                                        <option value="action">{{ t('spells.actionTypeAction') }}</option>
+                                        <option value="bonus">{{ t('spells.actionTypeBonus') }}</option>
+                                        <option value="reaction">{{ t('spells.actionTypeReaction') }}</option>
+                                        <option value="other">{{ t('spells.actionTypeOther') }}</option>
+                                    </select>
 
                                     <button
                                         type="button"
-                                        @click="selectSrdSpell(spell)"
-                                        class="w-full py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                                        @click="ritualOnly = !ritualOnly"
+                                        :aria-pressed="ritualOnly"
+                                        class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer"
+                                        :class="
+                                            ritualOnly
+                                                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                                                : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        "
                                     >
-                                        <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
-                                        <span>{{ t('spells.addToSpellbookBtn') }}</span>
+                                        {{ t('spells.ritualOnlyToggle') }}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        @click="concOnly = !concOnly"
+                                        :aria-pressed="concOnly"
+                                        class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer"
+                                        :class="
+                                            concOnly
+                                                ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                                                : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        "
+                                    >
+                                        {{ t('spells.concOnlyToggle') }}
+                                    </button>
+                                </div>
+
+                                <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                                    <span>
+                                        {{ t('spells.showingCount', { shown: filteredSpells.length, total: YADOLLAH_SPELLS.length }) }}
+                                    </span>
+                                    <button
+                                        v-if="hasActiveSecondaryFilters"
+                                        type="button"
+                                        @click="resetSecondaryFilters"
+                                        class="text-amber-300 hover:underline font-semibold cursor-pointer"
+                                    >
+                                        {{ t('spells.resetFiltersBtn') }}
                                     </button>
                                 </div>
                             </div>
+
+                            <!-- Empty State -->
+                            <div
+                                v-if="filteredSpells.length === 0"
+                                class="rounded-2xl border border-dashed border-slate-800 p-8 text-center space-y-3"
+                            >
+                                <p class="text-sm text-slate-400">{{ t('spells.noMatches') }}</p>
+                                <div class="flex flex-wrap items-center justify-center gap-2">
+                                    <button
+                                        v-if="hasActiveSecondaryFilters"
+                                        type="button"
+                                        @click="resetSecondaryFilters"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition cursor-pointer"
+                                    >
+                                        {{ t('spells.resetFiltersBtn') }}
+                                    </button>
+                                    <button
+                                        v-if="!showAllSpells"
+                                        type="button"
+                                        @click="showAllSpells = true"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs font-bold text-amber-300 hover:bg-amber-500 hover:text-slate-950 transition cursor-pointer"
+                                    >
+                                        <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
+                                        <span>{{ t('spells.multiclassToggle') }}</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Filtered Spells Grid -->
+                            <template v-else>
+                                <div class="grid sm:grid-cols-2 gap-3">
+                                    <div
+                                        v-for="spell in visibleSpells"
+                                        :key="spell.id"
+                                        class="rounded-2xl bg-slate-950/80 border border-slate-800/90 hover:border-amber-500/40 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition"
+                                    >
+                                        <div class="space-y-2">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <h4 class="font-display font-bold text-sm text-white break-words">
+                                                        {{ localizeItemName(spell) }}
+                                                    </h4>
+                                                    <p
+                                                        v-if="spell.name_fa && localizeItemName(spell) !== spell.name"
+                                                        dir="ltr"
+                                                        class="text-[11px] font-mono text-slate-500 inline-block"
+                                                    >
+                                                        {{ spell.name }}
+                                                    </p>
+                                                </div>
+
+                                                <div class="flex items-center gap-1 shrink-0">
+                                                    <span
+                                                        v-if="spell.yadollah_page"
+                                                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400"
+                                                    >
+                                                        <span v-if="isRtl">ص </span>
+                                                        <span v-else>p. </span>
+                                                        <span dir="ltr" class="inline-block tabular-nums">{{ spell.yadollah_page }}</span>
+                                                    </span>
+                                                    <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                                                        {{ spell.level === 0 ? t('spells.cantripLabel') : t('spells.levelTag', { level: spell.level }) }}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <!-- School, Dice, Tags -->
+                                            <div class="flex flex-wrap items-center gap-1.5">
+                                                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                                                    {{ schoolLabel(spell.school) }}
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.damage_dice"
+                                                    class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded font-medium"
+                                                    :class="
+                                                        spell.roll_type === 'heal'
+                                                            ? 'bg-emerald-500/10 border border-emerald-500/25 text-emerald-300'
+                                                            : 'bg-rose-500/10 border border-rose-500/25 text-rose-300'
+                                                    "
+                                                >
+                                                    <span dir="ltr" class="font-mono font-bold tabular-nums inline-block">
+                                                        {{ spell.damage_dice }}{{ spell.add_spell_mod || spell.add_casting_mod ? ' + mod' : '' }}
+                                                    </span>
+                                                    <span v-if="spell.damage_type && String(spell.damage_type).toLowerCase() !== 'healing'">
+                                                        {{ localizeDamageType(spell.damage_type) }}
+                                                    </span>
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.upcast_dice"
+                                                    dir="ltr"
+                                                    class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 inline-block"
+                                                >
+                                                    +{{ spell.upcast_dice }}/lvl
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.concentration"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold"
+                                                    :title="t('spells.concentrationBadge')"
+                                                >
+                                                    {{ isRtl ? `${t('spells.concentrationBadge')} (C)` : 'C' }}
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.ritual"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold"
+                                                    :title="t('spells.ritualBadge')"
+                                                >
+                                                    {{ isRtl ? `${t('spells.ritualBadge')} (R)` : 'R' }}
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.action_type === 'bonus'"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300 font-bold"
+                                                >
+                                                    {{ t('spells.actionTypeBonus') }}
+                                                </span>
+                                                <span
+                                                    v-else-if="spell.action_type === 'reaction'"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-200 font-bold"
+                                                >
+                                                    {{ t('spells.actionTypeReaction') }}
+                                                </span>
+
+                                                <span
+                                                    v-if="!showAllSpells && isSubclassOnlyMatch(spell)"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-semibold"
+                                                >
+                                                    {{ t('spells.subclassTag') }}
+                                                </span>
+                                            </div>
+
+                                            <!-- Casting Time, Range, Duration & Components -->
+                                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400">
+                                                <span>{{ localizedCastingTime(spell) }}</span>
+                                                <span>•</span>
+                                                <span>{{ localizedRange(spell) }}</span>
+                                                <template v-if="localizedDuration(spell)">
+                                                    <span>•</span>
+                                                    <span>{{ localizedDuration(spell) }}</span>
+                                                </template>
+                                                <template v-if="formatComponents(spell.components)">
+                                                    <span>•</span>
+                                                    <span dir="ltr" class="font-mono text-slate-300 inline-block">
+                                                        {{ formatComponents(spell.components) }}
+                                                    </span>
+                                                </template>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            @click="selectCompendiumSpell(spell)"
+                                            class="w-full py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                                        >
+                                            <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                            <span>{{ t('spells.addToSpellbookBtn') }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div
+                                    v-if="filteredSpells.length > visibleCount"
+                                    class="pt-2 flex justify-center"
+                                >
+                                    <button
+                                        type="button"
+                                        @click="visibleCount += 40"
+                                        class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300 transition cursor-pointer"
+                                    >
+                                        {{ t('spells.showMoreBtn', { remaining: filteredSpells.length - visibleCount }) }}
+                                    </button>
+                                </div>
+                            </template>
                         </div>
 
                         <!-- Tab 2: Custom Spell Entry -->
@@ -300,7 +453,7 @@
                                         {{ t('spells.rollTypeField') }}
                                     </label>
                                     <select v-model="customForm.roll_type" class="fantasy-input w-full px-3 py-2 rounded-xl text-sm">
-                                        <option v-for="rt in ROLL_TYPES" :key="rt" :value="rt">
+                                        <option v-for="rt in CUSTOM_ROLL_TYPES" :key="rt" :value="rt">
                                             {{ t('spells.rollTypes.' + rt) }}
                                         </option>
                                     </select>
@@ -420,19 +573,29 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { useI18n } from '../composables/useI18n';
-import { SRD_SPELLS } from '../data/srdSpells';
+import { STANDARD_CLASSES, useI18n } from '../composables/useI18n';
+import {
+    YADOLLAH_SPELLS,
+    SPELL_CLASSES,
+    SPELL_SCHOOLS as YADOLLAH_SCHOOLS,
+} from '../data/yadollahSpells';
 import { DAMAGE_TYPES } from '../utils/combatCalc';
 import {
     SPELL_SCHOOLS,
-    ROLL_TYPES,
     SAVE_ABILITIES,
-    isKnownCasterClass,
     getMaxAccessibleSpellLevel,
 } from '../utils/spellCalc';
 
-const { t, canonicalClass, localizeClass, localizeItemName, localizeItemDesc, localizeDamageType } =
-    useI18n();
+const {
+    isRtl,
+    t,
+    canonicalClass,
+    localizeClass,
+    localizeItemName,
+    localizeDamageType,
+} = useI18n();
+
+const CUSTOM_ROLL_TYPES = ['attack', 'save', 'heal', 'damage', 'utility'];
 
 const props = defineProps({
     open: {
@@ -440,6 +603,10 @@ const props = defineProps({
         default: false,
     },
     characterClass: {
+        type: String,
+        default: '',
+    },
+    spellcastingClass: {
         type: String,
         default: '',
     },
@@ -454,7 +621,12 @@ const emit = defineEmits(['close', 'add']);
 const activeTab = ref('srd');
 const searchQuery = ref('');
 const selectedLevel = ref('all');
+const selectedSchool = ref('all');
+const selectedActionType = ref('all');
+const ritualOnly = ref(false);
+const concOnly = ref(false);
 const showAllSpells = ref(false);
+const visibleCount = ref(40);
 const customError = ref('');
 
 const customForm = reactive({
@@ -479,19 +651,88 @@ const pickerTabs = computed(() => [
     { key: 'custom', label: t('spells.tabCustom'), icon: 'plus' },
 ]);
 
-const normalizedClass = computed(() => canonicalClass(props.characterClass) || props.characterClass);
-const maxAccessibleLevel = computed(() =>
-    getMaxAccessibleSpellLevel(normalizedClass.value, props.characterLevel)
-);
+const matchedClassInfo = computed(() => {
+    const combined = `${props.characterClass || ''} ${props.spellcastingClass || ''}`
+        .trim()
+        .toLowerCase();
+
+    const matchedStandard = STANDARD_CLASSES.filter((cls) =>
+        new RegExp(`\\b${cls.toLowerCase()}\\b`, 'i').test(combined)
+    ).map((c) => c.toLowerCase());
+
+    const rawTokens = combined
+        .split(/[\s/,;|()]+/)
+        .map((tok) => tok.trim())
+        .filter((tok) => tok.length >= 3);
+
+    const matchedCasters = SPELL_CLASSES.filter((c) =>
+        matchedStandard.includes(c.toLowerCase())
+    );
+
+    const hasClassOrSubclassSignal =
+        matchedStandard.length > 0 ||
+        YADOLLAH_SPELLS.some((sp) =>
+            (sp.subclasses || []).some((sc) =>
+                rawTokens.some((tok) => sc.toLowerCase().includes(tok))
+            )
+        );
+
+    return {
+        matchedStandard,
+        matchedCasters,
+        rawTokens,
+        hasClassOrSubclassSignal,
+    };
+});
+
+const maxAccessibleLevel = computed(() => {
+    const list = matchedClassInfo.value.matchedStandard;
+    if (list.length === 0) {
+        const canon = canonicalClass(props.characterClass) || props.characterClass;
+        return getMaxAccessibleSpellLevel(canon, props.characterLevel);
+    }
+    return Math.max(
+        ...list.map((cls) => getMaxAccessibleSpellLevel(cls, props.characterLevel))
+    );
+});
+
+const activeClassBadgeLabel = computed(() => {
+    const list = matchedClassInfo.value.matchedStandard;
+    if (list.length > 1) {
+        return list.map((c) => localizeClass(c)).join(' / ');
+    }
+    return localizeClass(props.spellcastingClass || props.characterClass);
+});
+
+const matchesSpellClassOrSubclass = (spell) => {
+    const { matchedStandard, rawTokens } = matchedClassInfo.value;
+    const baseMatch = (spell.classes || []).some((c) =>
+        matchedStandard.includes(c.toLowerCase())
+    );
+    if (baseMatch) return true;
+
+    return (spell.subclasses || []).some((sc) => {
+        const lowerSc = sc.toLowerCase();
+        if (matchedStandard.some((cls) => lowerSc.includes(cls))) return true;
+        return rawTokens.some((tok) => tok.length >= 4 && lowerSc.includes(tok));
+    });
+};
+
+const isSubclassOnlyMatch = (spell) => {
+    const { matchedStandard } = matchedClassInfo.value;
+    if (matchedStandard.length === 0) return false;
+    const baseMatch = (spell.classes || []).some((c) =>
+        matchedStandard.includes(c.toLowerCase())
+    );
+    return !baseMatch;
+};
 
 const filteredSpells = computed(() => {
     const q = searchQuery.value.toLowerCase();
-    const targetCls = String(normalizedClass.value || '').trim().toLowerCase();
 
-    return SRD_SPELLS.filter((spell) => {
+    return YADOLLAH_SPELLS.filter((spell) => {
         if (!showAllSpells.value) {
-            const matchesClass = spell.classes.some((c) => c.toLowerCase() === targetCls);
-            if (!matchesClass) return false;
+            if (!matchesSpellClassOrSubclass(spell)) return false;
             if (spell.level > maxAccessibleLevel.value) return false;
         }
 
@@ -499,27 +740,100 @@ const filteredSpells = computed(() => {
             return false;
         }
 
+        if (
+            selectedSchool.value !== 'all' &&
+            String(spell.school || '').toLowerCase() !== selectedSchool.value
+        ) {
+            return false;
+        }
+
+        if (
+            selectedActionType.value !== 'all' &&
+            String(spell.action_type || 'action').toLowerCase() !== selectedActionType.value
+        ) {
+            return false;
+        }
+
+        if (ritualOnly.value && !spell.ritual) return false;
+        if (concOnly.value && !spell.concentration) return false;
+
         if (!q) return true;
+
         return (
             spell.name.toLowerCase().includes(q) ||
-            (spell.name_fa && spell.name_fa.toLowerCase().includes(q)) ||
-            spell.school.toLowerCase().includes(q) ||
-            spell.description.toLowerCase().includes(q) ||
-            (spell.description_fa && spell.description_fa.toLowerCase().includes(q))
+            String(spell.school || '').toLowerCase().includes(q) ||
+            (spell.casting_time_fa && spell.casting_time_fa.toLowerCase().includes(q)) ||
+            (spell.yadollah_page && String(spell.yadollah_page).includes(q)) ||
+            (Array.isArray(spell.subclasses) &&
+                spell.subclasses.some((sc) => sc.toLowerCase().includes(q)))
         );
     });
 });
 
+const visibleSpells = computed(() =>
+    filteredSpells.value.slice(0, visibleCount.value)
+);
+
+const hasActiveSecondaryFilters = computed(
+    () =>
+        Boolean(searchQuery.value) ||
+        selectedLevel.value !== 'all' ||
+        selectedSchool.value !== 'all' ||
+        selectedActionType.value !== 'all' ||
+        ritualOnly.value ||
+        concOnly.value
+);
+
+const resetSecondaryFilters = () => {
+    searchQuery.value = '';
+    selectedLevel.value = 'all';
+    selectedSchool.value = 'all';
+    selectedActionType.value = 'all';
+    ritualOnly.value = false;
+    concOnly.value = false;
+};
+
+watch(
+    [
+        searchQuery,
+        selectedLevel,
+        selectedSchool,
+        selectedActionType,
+        ritualOnly,
+        concOnly,
+        showAllSpells,
+    ],
+    () => {
+        visibleCount.value = 40;
+    }
+);
+
 const schoolLabel = (school) => {
-    const key = `spells.schools.${school}`;
+    const norm = String(school || '').trim().toLowerCase();
+    const key = `spells.schools.${norm}`;
     const resolved = t(key);
     return resolved === key ? school : resolved;
 };
 
-const selectSrdSpell = (spell) => {
+const localizedCastingTime = (spell) =>
+    isRtl.value && spell.casting_time_fa ? spell.casting_time_fa : spell.casting_time || '';
+
+const localizedRange = (spell) =>
+    isRtl.value && spell.range_fa ? spell.range_fa : spell.range || '';
+
+const localizedDuration = (spell) =>
+    isRtl.value && spell.duration_fa ? spell.duration_fa : spell.duration || '';
+
+const formatComponents = (comps) => {
+    if (Array.isArray(comps)) return comps.join(', ');
+    if (typeof comps === 'string') return comps;
+    return '';
+};
+
+const selectCompendiumSpell = (spell) => {
     emit('add', {
         ...spell,
-        source: 'srd',
+        source: 'yadollah',
     });
     emit('close');
 };
@@ -539,6 +853,11 @@ const submitCustomSpell = () => {
         level: Number(customForm.level) || 0,
         school: customForm.school,
         casting_time: customForm.casting_time.trim() || '1 Action',
+        action_type: /bonus/i.test(customForm.casting_time)
+            ? 'bonus'
+            : /reaction/i.test(customForm.casting_time)
+              ? 'reaction'
+              : 'action',
         range: customForm.range.trim() || '60 ft',
         concentration: !!customForm.concentration,
         ritual: !!customForm.ritual,
@@ -547,6 +866,7 @@ const submitCustomSpell = () => {
         damage_dice: customForm.damage_dice.trim() || null,
         damage_type: customForm.damage_type || null,
         add_casting_mod: !!customForm.add_casting_mod,
+        add_spell_mod: !!customForm.add_casting_mod,
         description: customForm.description.trim() || null,
         description_fa: null,
     });
@@ -576,9 +896,9 @@ watch(
     (isOpen) => {
         if (!isOpen) return;
         activeTab.value = 'srd';
-        searchQuery.value = '';
-        selectedLevel.value = 'all';
-        showAllSpells.value = !isKnownCasterClass(normalizedClass.value);
+        resetSecondaryFilters();
+        visibleCount.value = 40;
+        showAllSpells.value = !matchedClassInfo.value.hasClassOrSubclassSignal;
         resetCustomForm();
     }
 );

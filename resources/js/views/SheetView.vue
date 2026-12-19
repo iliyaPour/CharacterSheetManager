@@ -766,6 +766,7 @@
                     @cast-spell="castSpell"
                     @roll-spell-damage="rollSpellDamage"
                     @remove-spell="removeSpell"
+                    @drop-concentration="dropConcentration"
                 />
             </div>
         </section>
@@ -815,6 +816,7 @@
         <SpellPickerModal
             :open="spellPickerOpen"
             :character-class="form.class"
+            :spellcasting-class="form.data.spellbook?.spellcasting_class || ''"
             :character-level="Number(form.level) || 1"
             @close="spellPickerOpen = false"
             @add="addSpell"
@@ -1163,6 +1165,9 @@ const longRest = () => {
             if (slot) slot.used = 0;
         }
     }
+    if (form.data.spellbook) {
+        form.data.spellbook.active_concentration = null;
+    }
 
     if (form.data.death_saves) {
         form.data.death_saves.successes = 0;
@@ -1301,23 +1306,34 @@ const addSpell = (spellPayload) => {
     }
 
     const uid = `sp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const usesSpellMod = Boolean(spellPayload.add_casting_mod || spellPayload.add_spell_mod);
     form.data.spellbook.prepared_spells.push({
         uid,
         id: spellPayload.id || null,
-        source: spellPayload.source || 'srd',
+        source: spellPayload.source || 'yadollah',
         name: spellPayload.name,
         name_fa: spellPayload.name_fa || null,
         level: Number(spellPayload.level) || 0,
         school: spellPayload.school || 'evocation',
         casting_time: spellPayload.casting_time || '1 Action',
+        casting_time_fa: spellPayload.casting_time_fa || null,
+        action_type: spellPayload.action_type || 'action',
         range: spellPayload.range || '60 ft',
+        range_fa: spellPayload.range_fa || null,
+        duration: spellPayload.duration || null,
+        duration_fa: spellPayload.duration_fa || null,
+        components: Array.isArray(spellPayload.components) ? [...spellPayload.components] : null,
+        subclasses: Array.isArray(spellPayload.subclasses) ? [...spellPayload.subclasses] : null,
         concentration: !!spellPayload.concentration,
         ritual: !!spellPayload.ritual,
         roll_type: spellPayload.roll_type || 'utility',
         save_ability: spellPayload.save_ability || null,
         damage_dice: spellPayload.damage_dice || null,
         damage_type: spellPayload.damage_type || null,
-        add_casting_mod: !!spellPayload.add_casting_mod,
+        upcast_dice: spellPayload.upcast_dice || null,
+        yadollah_page: spellPayload.yadollah_page || null,
+        add_casting_mod: usesSpellMod,
+        add_spell_mod: usesSpellMod,
         description: spellPayload.description || null,
         description_fa: spellPayload.description_fa || null,
     });
@@ -1327,9 +1343,17 @@ const addSpell = (spellPayload) => {
 
 const removeSpell = (uid) => {
     if (!form.data.spellbook?.prepared_spells) return;
+    if (form.data.spellbook.active_concentration?.uid === uid) {
+        form.data.spellbook.active_concentration = null;
+    }
     form.data.spellbook.prepared_spells = form.data.spellbook.prepared_spells.filter(
         (sp) => sp.uid !== uid
     );
+};
+
+const dropConcentration = () => {
+    if (!canEdit.value || !form.data.spellbook) return;
+    form.data.spellbook.active_concentration = null;
 };
 
 const rollAbility = (abilityKey) => {
@@ -1366,17 +1390,25 @@ const rollSpellAttackBonus = () => {
     recordRoll({ kind: 'spell_cast_attack' }, 20, spellStats.value.spellAttackBonus);
 };
 
-const rollSpellDamage = async (spell) => {
-    const effects = calculateSpellEffects(spell, spellStats.value);
+const rollSpellDamage = async (payload) => {
+    const spell = payload?.spell || payload;
+    const castLevel = payload?.castLevel ?? spell?.level;
+    const effects = calculateSpellEffects(spell, spellStats.value, castLevel);
     if (!effects.parsedDice) return;
 
     const isPrimaryCombatAction =
         isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    const rolls = Array.from({ length: effects.parsedDice.count }, () =>
+    const baseRolls = Array.from({ length: effects.parsedDice.count }, () =>
         randomDie(effects.parsedDice.sides)
     );
+    const extraRolls = effects.extraUpcastParsed
+        ? Array.from({ length: effects.extraUpcastParsed.count }, () =>
+              randomDie(effects.extraUpcastParsed.sides)
+          )
+        : [];
+    const rolls = [...baseRolls, ...extraRolls];
     const diceSum = rolls.reduce((sum, val) => sum + val, 0);
     const modifier = effects.totalFlatBonus;
     const total = Math.max(0, diceSum + modifier);
@@ -1401,7 +1433,10 @@ const rollSpellDamage = async (spell) => {
         commitSheetRoll(entry, { skipBroadcast: true });
         const modStr =
             modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`;
-        const formula = `${effects.parsedDice.count}d${effects.parsedDice.sides} [${rolls.join(', ')}]${modStr}`;
+        const extraTerm = effects.extraUpcastParsed
+            ? ` + ${effects.extraUpcastParsed.count}d${effects.extraUpcastParsed.sides}`
+            : '';
+        const formula = `${effects.parsedDice.count}d${effects.parsedDice.sides}${extraTerm} [${rolls.join(', ')}]${modStr}`;
         await submitCombatDraft({
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
@@ -1420,22 +1455,40 @@ const rollSpellDamage = async (spell) => {
     commitSheetRoll(entry);
 };
 
-const castSpell = async (spell) => {
+const castSpell = async (payload) => {
+    const spell = payload?.spell || payload;
+    const baseLevel = Math.max(0, Number(spell?.level) || 0);
+    const effectiveLevel =
+        baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(payload?.castLevel ?? baseLevel) || baseLevel));
+
     const isPrimaryCombatAction =
         isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    const spellLvl = Number(spell.level) || 0;
-    if (canEdit.value && spellLvl >= 1 && form.data.spellbook?.slots) {
-        const slot = form.data.spellbook.slots[String(spellLvl)];
+    if (canEdit.value && effectiveLevel >= 1 && form.data.spellbook?.slots) {
+        const slot = form.data.spellbook.slots[String(effectiveLevel)];
         if (slot && slot.max > 0 && slot.used < slot.max) {
             slot.used += 1;
         } else {
-            toast?.warning(t('spells.noSlotsRemainingToast', { level: spellLvl }));
+            toast?.warning(t('spells.noSlotsRemainingToast', { level: effectiveLevel }));
         }
     }
 
-    const effects = calculateSpellEffects(spell, spellStats.value);
+    // Track active Concentration spell on sheet
+    if (canEdit.value && spell.concentration && form.data.spellbook) {
+        const prev = form.data.spellbook.active_concentration;
+        const isDifferent = prev && prev.name && prev.name !== spell.name;
+        form.data.spellbook.active_concentration = {
+            uid: spell.uid || null,
+            name: spell.name,
+            name_fa: spell.name_fa || null,
+        };
+        if (isDifferent) {
+            toast?.info(t('spells.concentrationReplacedToast', { name: localizeItemName(spell) }));
+        }
+    }
+
+    const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel);
     if (effects.hasAttackRoll) {
         if (isPrimaryCombatAction) {
             const attackEntry = createRollEntry(
@@ -1481,8 +1534,38 @@ const castSpell = async (spell) => {
         return;
     }
 
+    if (effects.hasSave) {
+        const saveNotice = t('spells.saveDcNoticeToast', {
+            name: localizeItemName(spell),
+            ability: String(spell.save_ability || '').toUpperCase(),
+            dc: spellStats.value.spellSaveDc,
+        });
+        toast?.info(saveNotice);
+
+        if (effects.parsedDice) {
+            await rollSpellDamage({ spell, castLevel: effectiveLevel });
+            return;
+        }
+
+        if (isPrimaryCombatAction) {
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: localizeItemName(spell),
+                roll_type: 'save',
+                attack_total: null,
+                damage_total: 0,
+                damage_type: spell.damage_type || null,
+                formula: saveNotice,
+                is_crit: false,
+                is_fumble: false,
+            });
+        }
+        return;
+    }
+
     if (effects.parsedDice) {
-        await rollSpellDamage(spell);
+        await rollSpellDamage({ spell, castLevel: effectiveLevel });
         return;
     }
 
@@ -1921,6 +2004,7 @@ const isBonusOrReactionItem = (item) => {
 };
 
 const isBonusOrReactionSpell = (spell) =>
+    ['bonus', 'reaction'].includes(spell?.action_type) ||
     /bonus|reaction/i.test(String(spell?.casting_time || ''));
 
 const submitCombatDraft = async (payload) => {

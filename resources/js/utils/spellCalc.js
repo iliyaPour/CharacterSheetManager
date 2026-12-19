@@ -147,6 +147,14 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
         casting_ability: ability,
         slots,
         prepared_spells: prepared,
+        active_concentration:
+            incoming.active_concentration && typeof incoming.active_concentration === 'object'
+                ? {
+                      uid: incoming.active_concentration.uid || null,
+                      name: String(incoming.active_concentration.name || ''),
+                      name_fa: incoming.active_concentration.name_fa || null,
+                  }
+                : null,
     };
 };
 
@@ -173,9 +181,65 @@ export const calculateSpellcastingStats = (sheet) => {
     };
 };
 
-export const calculateSpellEffects = (spell, spellStats) => {
-    const parsedDice = parseDiceExpression(spell?.damage_dice || '');
-    const modAdd = spell?.add_casting_mod ? (Number(spellStats?.castingMod) || 0) : 0;
+export const getEffectiveSpellDice = (spell, castLevel = null) => {
+    const baseLevel = Math.max(0, Number(spell?.level) || 0);
+    const effectiveLevel =
+        baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(castLevel ?? baseLevel) || baseLevel));
+    const levelsAbove = baseLevel === 0 ? 0 : Math.max(0, effectiveLevel - baseLevel);
+
+    const baseParsed = parseDiceExpression(spell?.damage_dice || '');
+    const upcastParsed = parseDiceExpression(spell?.upcast_dice || '');
+
+    if (!baseParsed) {
+        return {
+            parsedDice: null,
+            extraUpcastParsed: null,
+            levelsAbove,
+            effectiveLevel,
+        };
+    }
+
+    if (levelsAbove > 0 && upcastParsed) {
+        if (baseParsed.sides === upcastParsed.sides) {
+            return {
+                parsedDice: {
+                    count: baseParsed.count + upcastParsed.count * levelsAbove,
+                    sides: baseParsed.sides,
+                    flatBonus: baseParsed.flatBonus + upcastParsed.flatBonus * levelsAbove,
+                },
+                extraUpcastParsed: null,
+                levelsAbove,
+                effectiveLevel,
+            };
+        }
+
+        return {
+            parsedDice: baseParsed,
+            extraUpcastParsed: {
+                count: upcastParsed.count * levelsAbove,
+                sides: upcastParsed.sides,
+                flatBonus: upcastParsed.flatBonus * levelsAbove,
+            },
+            levelsAbove,
+            effectiveLevel,
+        };
+    }
+
+    return {
+        parsedDice: baseParsed,
+        extraUpcastParsed: null,
+        levelsAbove,
+        effectiveLevel,
+    };
+};
+
+export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
+    const { parsedDice, extraUpcastParsed, levelsAbove, effectiveLevel } = getEffectiveSpellDice(
+        spell,
+        castLevel
+    );
+    const usesSpellMod = Boolean(spell?.add_casting_mod || spell?.add_spell_mod);
+    const modAdd = usesSpellMod ? (Number(spellStats?.castingMod) || 0) : 0;
 
     let baseDice = '';
     let totalFlatBonus = modAdd;
@@ -183,13 +247,17 @@ export const calculateSpellEffects = (spell, spellStats) => {
 
     if (parsedDice) {
         baseDice = `${parsedDice.count}d${parsedDice.sides}`;
-        totalFlatBonus = parsedDice.flatBonus + modAdd;
+        const extraDice = extraUpcastParsed
+            ? ` + ${extraUpcastParsed.count}d${extraUpcastParsed.sides}`
+            : '';
+        totalFlatBonus =
+            parsedDice.flatBonus + (extraUpcastParsed ? extraUpcastParsed.flatBonus : 0) + modAdd;
         if (totalFlatBonus > 0) {
-            diceFormula = `${baseDice} + ${totalFlatBonus}`;
+            diceFormula = `${baseDice}${extraDice} + ${totalFlatBonus}`;
         } else if (totalFlatBonus < 0) {
-            diceFormula = `${baseDice} - ${Math.abs(totalFlatBonus)}`;
+            diceFormula = `${baseDice}${extraDice} - ${Math.abs(totalFlatBonus)}`;
         } else {
-            diceFormula = baseDice;
+            diceFormula = `${baseDice}${extraDice}`;
         }
     } else if (spell?.damage_dice) {
         baseDice = String(spell.damage_dice).trim();
@@ -198,10 +266,15 @@ export const calculateSpellEffects = (spell, spellStats) => {
 
     return {
         parsedDice,
+        extraUpcastParsed,
+        levelsAbove,
+        effectiveLevel,
         totalFlatBonus,
         diceFormula,
         hasAttackRoll: spell?.roll_type === 'attack',
         hasSave: spell?.roll_type === 'save' && !!spell?.save_ability,
-        isHealing: spell?.roll_type === 'heal' || spell?.damage_type === 'healing',
+        isHealing:
+            spell?.roll_type === 'heal' ||
+            String(spell?.damage_type || '').toLowerCase() === 'healing',
     };
 };

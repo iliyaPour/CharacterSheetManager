@@ -253,9 +253,15 @@ export function useI18n() {
 
     const localizeDamageType = (type) => {
         if (!type) return '';
-        const key = `damageTypes.${type}`;
-        const resolved = translate(key);
-        return resolved === key ? type : resolved;
+        return String(type)
+            .split('/')
+            .map((part) => {
+                const norm = part.trim().toLowerCase();
+                const key = `damageTypes.${norm}`;
+                const resolved = translate(key);
+                return resolved === key ? part.trim() : resolved;
+            })
+            .join(' / ');
     };
 
     const localizeItemType = (type) => {

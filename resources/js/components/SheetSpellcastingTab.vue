@@ -193,8 +193,33 @@
             {{ t('spells.emptySpellbook') }}
         </div>
 
+        <!-- Active Concentration Banner -->
+        <div
+            v-if="data.spellbook?.active_concentration"
+            class="rounded-2xl border border-sky-400/50 bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5"
+        >
+            <div class="flex items-center gap-2 text-xs">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+                <span class="font-bold uppercase tracking-wider text-sky-300">
+                    {{ t('spells.activeConcentrationTitle') }}:
+                </span>
+                <strong class="text-white text-sm">
+                    {{ localizeItemName(data.spellbook.active_concentration) }}
+                </strong>
+            </div>
+            <button
+                v-if="canEdit"
+                type="button"
+                @click="$emit('dropConcentration')"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-400/50 text-[11px] font-semibold text-slate-300 hover:text-rose-200 transition cursor-pointer"
+            >
+                <AppIcon name="x" icon-class="w-3 h-3" />
+                <span>{{ t('spells.dropConcentrationBtn') }}</span>
+            </button>
+        </div>
+
         <!-- Cantrips & Leveled Spells Sections -->
-        <template v-else>
+        <template v-if="sortedSpells.length > 0">
             <section v-if="cantrips.length > 0" class="space-y-2.5">
                 <h4 class="text-xs font-bold uppercase tracking-widest text-amber-300">
                     {{ t('spells.cantripsTitle') }}
@@ -206,8 +231,10 @@
                         :spell="spell"
                         :spell-stats="spellStats"
                         :slot-info="null"
+                        :slots-map="data.spellbook?.slots || null"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
+                        :is-active-concentration="isConcentratingOn(spell)"
                         @cast="$emit('castSpell', $event)"
                         @roll-damage="$emit('rollSpellDamage', $event)"
                         @remove="$emit('removeSpell', $event)"
@@ -226,8 +253,10 @@
                         :spell="spell"
                         :spell-stats="spellStats"
                         :slot-info="getSlot(Number(spell.level))"
+                        :slots-map="data.spellbook?.slots || null"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
+                        :is-active-concentration="isConcentratingOn(spell)"
                         @cast="$emit('castSpell', $event)"
                         @roll-damage="$emit('rollSpellDamage', $event)"
                         @remove="$emit('removeSpell', $event)"
@@ -263,7 +292,7 @@ import SpellCard from './SpellCard.vue';
 import { useI18n } from '../composables/useI18n';
 import { CASTING_ABILITIES } from '../utils/spellCalc';
 
-const { t } = useI18n();
+const { t, localizeItemName } = useI18n();
 
 const props = defineProps({
     data: {
@@ -298,7 +327,14 @@ defineEmits([
     'castSpell',
     'rollSpellDamage',
     'removeSpell',
+    'dropConcentration',
 ]);
+
+const isConcentratingOn = (spell) => {
+    const active = props.data.spellbook?.active_concentration;
+    if (!active) return false;
+    return active.uid ? active.uid === spell.uid : active.name === spell.name;
+};
 
 const getSlot = (lvl) => {
     const key = String(lvl);

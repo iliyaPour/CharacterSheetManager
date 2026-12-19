@@ -6,7 +6,9 @@
                 ? 'bg-sky-950/25 border-sky-400/80 ring-2 ring-sky-400/65 shadow-[0_0_24px_-6px_rgba(56,189,248,0.65)]'
                 : primaryActionLocked
                   ? 'bg-slate-950/40 border-slate-800/60 opacity-50'
-                  : 'bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35'
+                  : isActiveConcentration
+                    ? 'bg-sky-950/15 border-sky-400/60 shadow-[0_0_20px_-8px_rgba(56,189,248,0.45)]'
+                    : 'bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35'
         "
     >
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
@@ -39,14 +41,43 @@
                         v-if="spell.concentration"
                         class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300"
                     >
-                        {{ t('spells.concentrationBadge') }}
+                        {{ isRtl ? `${t('spells.concentrationBadge')} (C)` : 'C' }}
                     </span>
 
                     <span
                         v-if="spell.ritual"
                         class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300"
                     >
-                        {{ t('spells.ritualBadge') }}
+                        {{ isRtl ? `${t('spells.ritualBadge')} (R)` : 'R' }}
+                    </span>
+
+                    <span
+                        v-if="spell.action_type === 'bonus'"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-violet-300"
+                    >
+                        {{ t('spells.actionTypeBonus') }}
+                    </span>
+                    <span
+                        v-else-if="spell.action_type === 'reaction'"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-200"
+                    >
+                        {{ t('spells.actionTypeReaction') }}
+                    </span>
+
+                    <span
+                        v-if="spell.yadollah_page"
+                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400"
+                    >
+                        <span v-if="isRtl">ص </span>
+                        <span v-else>p. </span>
+                        <span dir="ltr" class="inline-block tabular-nums">{{ spell.yadollah_page }}</span>
+                    </span>
+
+                    <span
+                        v-if="isActiveConcentration"
+                        class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 animate-pulse"
+                    >
+                        {{ t('spells.concentratingLabel') }}
                     </span>
 
                     <span
@@ -99,16 +130,39 @@
                             {{ effects.diceFormula }}
                         </strong>
                         <span
-                            v-if="spell.damage_type && spell.damage_type !== 'healing'"
+                            v-if="spell.damage_type && String(spell.damage_type).toLowerCase() !== 'healing'"
                             class="text-rose-200/90"
                         >
                             {{ localizeDamageType(spell.damage_type) }}
                         </span>
                     </span>
 
-                    <span v-if="spell.casting_time || spell.range" class="text-[11px] text-slate-400 font-mono">
-                        {{ [spell.casting_time, spell.range].filter(Boolean).join(' • ') }}
+                    <span
+                        v-if="spell.upcast_dice"
+                        dir="ltr"
+                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 inline-block"
+                    >
+                        +{{ spell.upcast_dice }}/lvl
                     </span>
+                </div>
+
+                <!-- Casting Time, Range, Duration & Components -->
+                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400">
+                    <span v-if="localizedCastingTime(spell)">{{ localizedCastingTime(spell) }}</span>
+                    <template v-if="localizedRange(spell)">
+                        <span>•</span>
+                        <span>{{ localizedRange(spell) }}</span>
+                    </template>
+                    <template v-if="localizedDuration(spell)">
+                        <span>•</span>
+                        <span>{{ localizedDuration(spell) }}</span>
+                    </template>
+                    <template v-if="formatComponents(spell.components)">
+                        <span>•</span>
+                        <span dir="ltr" class="font-mono text-slate-300 inline-block">
+                            {{ formatComponents(spell.components) }}
+                        </span>
+                    </template>
                 </div>
 
                 <p v-if="localizeItemDesc(spell)" class="text-xs text-slate-400 leading-relaxed">
@@ -116,34 +170,57 @@
                 </p>
             </div>
 
-            <!-- Right: Cast, Roll & Remove Controls -->
-            <div class="flex flex-wrap items-center gap-2">
+            <!-- Right: Upcast Slot Selector, Cast, Roll Damage/Heal & Remove -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <!-- Cast Slot Level Selector (Upcasting for Level 1–8 spells) -->
+                <select
+                    v-if="canEdit && Number(spell.level) >= 1 && Number(spell.level) < 9"
+                    v-model.number="selectedCastLevel"
+                    :aria-label="t('spells.castAtSlotLabel')"
+                    :title="t('spells.castAtSlotLabel')"
+                    dir="ltr"
+                    class="fantasy-input px-2 py-1.5 rounded-xl text-xs font-mono font-bold text-amber-300 bg-slate-900 border-slate-700"
+                >
+                    <option
+                        v-for="lvl in upcastLevels"
+                        :key="'cast-lvl-' + lvl"
+                        :value="lvl"
+                    >
+                        L{{ lvl }}{{ slotSummaryText(lvl) }}
+                    </option>
+                </select>
+
                 <button
                     type="button"
                     :disabled="primaryActionLocked && !isBonusOrReaction"
-                    @click="$emit('cast', spell)"
+                    @click="$emit('cast', { spell, castLevel: selectedCastLevel })"
                     class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('spells.castBtn') }}</span>
                     <span
-                        v-if="Number(spell.level) >= 1 && slotInfo && slotInfo.max > 0"
+                        v-if="activeSlotInfo && activeSlotInfo.max > 0"
                         dir="ltr"
                         class="font-mono text-[11px] tabular-nums inline-block opacity-85"
                     >
-                        ({{ Math.max(0, slotInfo.max - slotInfo.used) }}/{{ slotInfo.max }})
+                        ({{ Math.max(0, activeSlotInfo.max - activeSlotInfo.used) }}/{{ activeSlotInfo.max }})
                     </span>
                 </button>
 
                 <button
-                    v-if="effects.hasAttackRoll && effects.parsedDice"
+                    v-if="effects.parsedDice"
                     type="button"
                     :disabled="primaryActionLocked && !isBonusOrReaction"
-                    @click="$emit('rollDamage', spell)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    @click="$emit('rollDamage', { spell, castLevel: selectedCastLevel })"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    :class="
+                        effects.isHealing
+                            ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-500/40 text-emerald-300 hover:text-slate-950'
+                            : 'bg-rose-500/15 hover:bg-rose-500 border-rose-500/40 text-rose-300 hover:text-white'
+                    "
                 >
-                    <AppIcon name="flame" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('equipment.rollDamageBtn') }}</span>
+                    <AppIcon :name="effects.isHealing ? 'heart' : 'flame'" icon-class="w-3.5 h-3.5" />
+                    <span>{{ effects.isHealing ? t('spells.rollHealBtn') : t('spells.rollDamageBtn') }}</span>
                 </button>
 
                 <button
@@ -162,12 +239,12 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateSpellEffects } from '../utils/spellCalc';
 
-const { t, localizeItemName, localizeItemDesc, localizeDamageType } = useI18n();
+const { isRtl, t, localizeItemName, localizeItemDesc, localizeDamageType } = useI18n();
 
 const props = defineProps({
     spell: {
@@ -182,6 +259,10 @@ const props = defineProps({
         type: Object,
         default: null,
     },
+    slotsMap: {
+        type: Object,
+        default: null,
+    },
     canEdit: {
         type: Boolean,
         default: false,
@@ -190,20 +271,73 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    isActiveConcentration: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 defineEmits(['cast', 'rollDamage', 'remove']);
 
-const effects = computed(() => calculateSpellEffects(props.spell, props.spellStats));
+const baseLevel = computed(() => Math.max(0, Number(props.spell?.level) || 0));
+const selectedCastLevel = ref(baseLevel.value);
 
-const isBonusOrReaction = computed(() =>
-    /bonus|reaction/i.test(String(props.spell?.casting_time || ''))
+watch(baseLevel, (nextBase) => {
+    selectedCastLevel.value = nextBase;
+});
+
+const upcastLevels = computed(() => {
+    const start = Math.max(1, baseLevel.value);
+    const out = [];
+    for (let l = start; l <= 9; l++) out.push(l);
+    return out;
+});
+
+const activeSlotInfo = computed(() => {
+    const lvl = selectedCastLevel.value;
+    if (lvl < 1) return null;
+    if (props.slotsMap && props.slotsMap[String(lvl)]) {
+        return props.slotsMap[String(lvl)];
+    }
+    return lvl === baseLevel.value ? props.slotInfo : null;
+});
+
+const slotSummaryText = (lvl) => {
+    const s = props.slotsMap?.[String(lvl)];
+    if (!s || s.max <= 0) return '';
+    return ` (${Math.max(0, s.max - s.used)}/${s.max})`;
+};
+
+const effects = computed(() =>
+    calculateSpellEffects(props.spell, props.spellStats, selectedCastLevel.value)
+);
+
+const isBonusOrReaction = computed(
+    () =>
+        ['bonus', 'reaction'].includes(props.spell?.action_type) ||
+        /bonus|reaction/i.test(String(props.spell?.casting_time || ''))
 );
 
 const schoolLabel = (school) => {
-    const key = `spells.schools.${school}`;
+    const norm = String(school || '').trim().toLowerCase();
+    const key = `spells.schools.${norm}`;
     const resolved = t(key);
     return resolved === key ? school : resolved;
+};
+
+const localizedCastingTime = (spell) =>
+    isRtl.value && spell.casting_time_fa ? spell.casting_time_fa : spell.casting_time || '';
+
+const localizedRange = (spell) =>
+    isRtl.value && spell.range_fa ? spell.range_fa : spell.range || '';
+
+const localizedDuration = (spell) =>
+    isRtl.value && spell.duration_fa ? spell.duration_fa : spell.duration || '';
+
+const formatComponents = (comps) => {
+    if (Array.isArray(comps)) return comps.join(', ');
+    if (typeof comps === 'string') return comps;
+    return '';
 };
 
 const abilityShort = (key) => String(key || '').toUpperCase();
