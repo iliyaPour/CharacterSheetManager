@@ -140,6 +140,10 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
         : [];
 
     return {
+        spellcasting_class:
+            typeof incoming.spellcasting_class === 'string'
+                ? incoming.spellcasting_class
+                : className || '',
         casting_ability: ability,
         slots,
         prepared_spells: prepared,

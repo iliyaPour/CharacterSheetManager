@@ -24,6 +24,7 @@ export const setPrivateRoll = (nextValue) => {
 
 export const MULTI_DIE_ROLL_KINDS = [
     'weapon_damage',
+    'custom_damage',
     'spell_damage',
     'spell_heal',
     'hit_die',
@@ -66,8 +67,18 @@ export const buildRollTitle = (entry, helpers) => {
     if (entry.kind === 'ability') {
         return t('dice.checkTitle', { label: abilityLabel(entry.key) });
     }
+    if (entry.kind === 'saving_throw') {
+        return t('dice.saveThrowTitle', { label: abilityLabel(entry.key) });
+    }
     if (entry.kind === 'skill') {
         return t('dice.checkTitle', { label: skillLabel(entry.key) });
+    }
+    if (entry.kind === 'custom_attack') {
+        return `${entry.label} — ${t('dice.attackSuffix')}`;
+    }
+    if (entry.kind === 'custom_damage') {
+        const dmgLabel = entry.damageType ? ` (${localizeDamageType(entry.damageType)})` : '';
+        return `${entry.label} — ${t('dice.damageSuffix')}${dmgLabel}`;
     }
     if (entry.kind === 'initiative') {
         return t('dice.initiativeTitle');

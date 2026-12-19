@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue';
 import en from '../i18n/en';
 import fa from '../i18n/fa';
+import { STANDARD_BACKGROUNDS, STANDARD_ALIGNMENTS } from '../utils/sheetNormalizer';
 
 const STORAGE_KEY = 'dnd_lang';
 
@@ -170,6 +171,23 @@ export function useI18n() {
 
     const canonicalRace = (value) => findCanonicalMatch(STANDARD_RACES, value);
     const canonicalClass = (value) => findCanonicalMatch(STANDARD_CLASSES, value);
+    const canonicalBackground = (value) => findCanonicalMatch(STANDARD_BACKGROUNDS, value);
+    const canonicalAlignment = (value) => findCanonicalMatch(STANDARD_ALIGNMENTS, value);
+
+    const localizeBackground = (value) => {
+        if (!value) return '';
+        const canonical = canonicalBackground(value);
+        return canonical ? translate(`backgrounds.${canonical}`) : value;
+    };
+
+    const localizeAlignment = (value) => {
+        if (!value) return '';
+        const canonical = canonicalAlignment(value);
+        return canonical ? translate(`alignments.${canonical}`) : value;
+    };
+
+    const conditionLabel = (key) => translate(`conditions.${key}.label`);
+    const conditionEffect = (key) => translate(`conditions.${key}.effect`);
 
     const raceOptions = computed(() =>
         STANDARD_RACES.map((value) => ({
@@ -182,6 +200,20 @@ export function useI18n() {
         STANDARD_CLASSES.map((value) => ({
             value,
             label: translate(`classes.${value}`),
+        }))
+    );
+
+    const backgroundOptions = computed(() =>
+        STANDARD_BACKGROUNDS.map((value) => ({
+            value,
+            label: translate(`backgrounds.${value}`),
+        }))
+    );
+
+    const alignmentOptions = computed(() =>
+        STANDARD_ALIGNMENTS.map((value) => ({
+            value,
+            label: translate(`alignments.${value}`),
         }))
     );
 
@@ -261,8 +293,16 @@ export function useI18n() {
         localizeClass,
         canonicalRace,
         canonicalClass,
+        canonicalBackground,
+        canonicalAlignment,
+        localizeBackground,
+        localizeAlignment,
+        conditionLabel,
+        conditionEffect,
         raceOptions,
         classOptions,
+        backgroundOptions,
+        alignmentOptions,
         translateApiMessage,
         localizeItemName,
         localizeItemDesc,

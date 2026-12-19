@@ -1,0 +1,1196 @@
+<template>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 text-start">
+        <!-- LEFT COLUMN: Abilities, Inspiration, Proficiency, Saves, Skills & Languages -->
+        <div class="lg:col-span-4 space-y-4">
+            <!-- 6 Ability Score Medallions -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
+                        {{ t('sheet.abilityScoresTitle') }}
+                    </h3>
+                    <span
+                        v-if="statsLocked"
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300"
+                        :title="t('sheet.statsLockedHint')"
+                    >
+                        <AppIcon name="lock" icon-class="w-3 h-3 shrink-0" />
+                        <span>{{ t('sheet.statsLockedBadge') }}</span>
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2.5">
+                    <div
+                        v-for="stat in ABILITY_KEYS"
+                        :key="stat.key"
+                        class="rounded-2xl p-2.5 bg-slate-900/80 border border-slate-800/90 hover:border-amber-500/40 transition flex flex-col items-center gap-2"
+                    >
+                        <span class="text-[11px] font-extrabold tracking-wider text-amber-400 text-center">
+                            {{ isRtl ? `${abilityLabel(stat.key)} (${stat.short})` : `${stat.short} · ${abilityLabel(stat.key)}` }}
+                        </span>
+
+                        <button
+                            type="button"
+                            @click="$emit('rollAbility', stat.key)"
+                            class="w-full py-1.5 px-2 rounded-xl bg-slate-950/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-400/60 transition cursor-pointer flex flex-col items-center group"
+                            :title="t('sheet.rollAbilityTitle', { label: abilityLabel(stat.key), mod: formatSignedModifier(getAbilityModifier(data.stats[stat.key])) })"
+                        >
+                            <span
+                                dir="ltr"
+                                class="font-mono text-2xl font-extrabold tabular-nums inline-block text-white group-hover:text-amber-300 leading-none"
+                            >
+                                {{ formatSignedModifier(getAbilityModifier(data.stats[stat.key])) }}
+                            </span>
+                            <span class="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-slate-500 group-hover:text-amber-300">
+                                <AppIcon name="d20" icon-class="w-2.5 h-2.5" />
+                                <span>{{ t('sheet.rollTag') }}</span>
+                            </span>
+                        </button>
+
+                        <div class="flex items-center gap-1.5">
+                            <AppIcon
+                                v-if="statsLocked"
+                                name="lock"
+                                icon-class="w-3 h-3 text-amber-400/85 shrink-0"
+                            />
+                            <input
+                                v-model.number="data.stats[stat.key]"
+                                :disabled="!canEdit || statsLocked"
+                                type="number"
+                                dir="ltr"
+                                min="1"
+                                max="30"
+                                class="fantasy-input w-14 text-center py-0.5 rounded-full text-xs font-mono font-bold tabular-nums disabled:opacity-70"
+                                :aria-label="abilityLabel(stat.key)"
+                            />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Inspiration & Proficiency Bonus -->
+            <div class="grid grid-cols-2 gap-2.5">
+                <button
+                    type="button"
+                    :disabled="!canEdit"
+                    @click="data.inspiration = !data.inspiration"
+                    class="rounded-2xl p-3 border flex items-center justify-between gap-2 transition cursor-pointer disabled:cursor-default text-start"
+                    :class="
+                        data.inspiration
+                            ? 'bg-amber-500/15 border-amber-400/60 shadow-[0_0_20px_-8px_rgba(251,191,36,0.65)]'
+                            : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700'
+                    "
+                >
+                    <div class="min-w-0">
+                        <span class="block text-[11px] font-bold uppercase tracking-wider text-amber-300 truncate">
+                            {{ t('sheet.inspirationLabel') }}
+                        </span>
+                        <span class="block text-[10px] text-slate-400 mt-0.5">
+                            {{ data.inspiration ? t('sheet.inspirationActive') : t('sheet.inspirationInactive') }}
+                        </span>
+                    </div>
+                    <span
+                        class="w-7 h-7 rounded-xl border flex items-center justify-center shrink-0 transition"
+                        :class="
+                            data.inspiration
+                                ? 'bg-amber-400 border-amber-300 text-slate-950'
+                                : 'bg-slate-900 border-slate-700 text-slate-600'
+                        "
+                    >
+                        <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                    </span>
+                </button>
+
+                <div class="rounded-2xl p-3 bg-slate-950/60 border border-slate-800/90 flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300 leading-tight">
+                        {{ t('sheet.proficiencyBadge') }}
+                    </span>
+                    <span
+                        dir="ltr"
+                        class="font-mono text-xl font-extrabold text-amber-300 tabular-nums inline-block px-2.5 py-0.5 rounded-xl bg-amber-500/15 border border-amber-500/35"
+                    >
+                        +{{ profBonus }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Saving Throws -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
+                    {{ t('sheet.savingThrowsTitle') }}
+                </h3>
+
+                <div class="space-y-1.5">
+                    <div
+                        v-for="stat in ABILITY_KEYS"
+                        :key="'save-' + stat.key"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition"
+                        :class="
+                            data.saving_throws[stat.key]?.proficient
+                                ? 'bg-amber-500/[0.06] border-amber-500/30'
+                                : 'bg-slate-900/60 border-slate-800/80'
+                        "
+                    >
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <button
+                                type="button"
+                                :disabled="!canEdit"
+                                @click="toggleSavingThrowProf(stat.key)"
+                                class="w-4 h-4 rounded-full border flex items-center justify-center transition cursor-pointer disabled:cursor-default shrink-0"
+                                :class="
+                                    data.saving_throws[stat.key]?.proficient
+                                        ? 'bg-amber-400 border-amber-300'
+                                        : 'bg-slate-950 border-slate-600 hover:border-amber-400/60'
+                                "
+                                :aria-label="`${abilityLabel(stat.key)} ${t('sheet.savingThrowsTitle')}`"
+                            ></button>
+                            <span
+                                class="text-xs font-medium truncate"
+                                :class="data.saving_throws[stat.key]?.proficient ? 'text-amber-200' : 'text-slate-200'"
+                            >
+                                {{ abilityLabel(stat.key) }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <input
+                                v-if="canEdit"
+                                v-model.number="data.saving_throws[stat.key].bonus"
+                                type="number"
+                                dir="ltr"
+                                min="-20"
+                                max="20"
+                                :placeholder="t('sheet.bonusPlaceholder')"
+                                :title="t('sheet.bonusPlaceholder')"
+                                class="w-11 text-center bg-slate-950/90 border border-slate-800 rounded-lg py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                            />
+                            <button
+                                type="button"
+                                @click="$emit('rollSavingThrow', stat.key)"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 font-mono text-xs font-bold text-amber-300 transition cursor-pointer"
+                            >
+                                <AppIcon name="d20" icon-class="w-3 h-3 text-slate-500" />
+                                <span dir="ltr" class="inline-block tabular-nums">
+                                    {{ formatSignedModifier(savingThrowBonus(stat.key)) }}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 18 Skills -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
+                            {{ t('sheet.skillsSectionTitle') }}
+                        </h3>
+                        <p class="text-[10px] text-slate-500 mt-0.5">
+                            {{ t('sheet.proficiencyCycleHint') }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <AppIcon
+                            name="search"
+                            icon-class="w-3.5 h-3.5 text-slate-500 absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none"
+                        />
+                        <input
+                            v-model.trim="skillSearch"
+                            type="text"
+                            :placeholder="t('sheet.filterSkillsPlaceholder')"
+                            class="fantasy-input w-full ps-8 pe-2.5 py-1.5 rounded-xl text-xs"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        @click="proficientOnly = !proficientOnly"
+                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition cursor-pointer shrink-0"
+                        :class="
+                            proficientOnly
+                                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        "
+                    >
+                        {{ t('sheet.proficientFilterBtn', { count: proficientCount }) }}
+                    </button>
+                </div>
+
+                <div
+                    v-if="filteredSkills.length === 0"
+                    class="rounded-xl border border-dashed border-slate-800 p-4 text-center text-xs text-slate-400"
+                >
+                    {{ t('sheet.noSkillsMatch') }}
+                </div>
+
+                <div v-else class="space-y-1.5">
+                    <div
+                        v-for="skill in filteredSkills"
+                        :key="skill.key"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition"
+                        :class="
+                            data.skills[skill.key]?.expertise
+                                ? 'bg-amber-500/10 border-amber-400/45'
+                                : data.skills[skill.key]?.proficient
+                                  ? 'bg-amber-500/[0.05] border-amber-500/30'
+                                  : 'bg-slate-900/60 border-slate-800/80'
+                        "
+                    >
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <button
+                                type="button"
+                                :disabled="!canEdit"
+                                @click="cycleSkillProficiency(skill.key)"
+                                class="w-5 h-5 rounded-full border flex items-center justify-center transition cursor-pointer disabled:cursor-default shrink-0"
+                                :class="
+                                    data.skills[skill.key]?.expertise
+                                        ? 'bg-amber-300 border-amber-200 text-slate-950 ring-2 ring-amber-400/45'
+                                        : data.skills[skill.key]?.proficient
+                                          ? 'bg-amber-400 border-amber-300 text-slate-950'
+                                          : 'bg-slate-950 border-slate-600 hover:border-amber-400/60'
+                                "
+                                :title="skillStateTitle(skill.key)"
+                                :aria-label="`${skillLabel(skill.key)}: ${skillStateTitle(skill.key)}`"
+                            >
+                                <span
+                                    v-if="data.skills[skill.key]?.expertise"
+                                    dir="ltr"
+                                    class="text-[8px] font-mono font-black leading-none"
+                                >
+                                    2×
+                                </span>
+                            </button>
+
+                            <span
+                                class="text-xs font-medium truncate"
+                                :class="
+                                    data.skills[skill.key]?.proficient || data.skills[skill.key]?.expertise
+                                        ? 'text-amber-200'
+                                        : 'text-slate-200'
+                                "
+                            >
+                                {{ skillLabel(skill.key) }}
+                            </span>
+                            <span
+                                dir="ltr"
+                                class="text-[9px] font-mono uppercase px-1 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400 shrink-0 inline-block"
+                            >
+                                {{ skill.stat }}
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <input
+                                v-if="canEdit"
+                                v-model.number="data.skills[skill.key].bonus"
+                                type="number"
+                                dir="ltr"
+                                min="-20"
+                                max="20"
+                                :placeholder="t('sheet.bonusPlaceholder')"
+                                :title="t('sheet.bonusPlaceholder')"
+                                class="w-10 text-center bg-slate-950/90 border border-slate-800 rounded-lg py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                            />
+                            <button
+                                type="button"
+                                @click="$emit('rollSkill', skill)"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-800 hover:border-amber-500/50 font-mono text-xs font-bold text-amber-300 transition cursor-pointer"
+                                :title="t('sheet.rollSkillTitle', { label: skillLabel(skill.key), mod: formatSignedModifier(skillBonus(skill)) })"
+                            >
+                                <AppIcon name="d20" icon-class="w-3 h-3 text-slate-500" />
+                                <span dir="ltr" class="inline-block tabular-nums">
+                                    {{ formatSignedModifier(skillBonus(skill)) }}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Passive Wisdom (Perception) & Passive Senses -->
+            <section class="rounded-2xl bg-slate-950/60 border border-amber-500/30 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0">
+                            <AppIcon name="eye" icon-class="w-4 h-4" />
+                        </span>
+                        <span class="text-xs font-bold text-amber-200 leading-tight">
+                            {{ t('sheet.passiveWisdomTitle') }}
+                        </span>
+                    </div>
+                    <span
+                        dir="ltr"
+                        class="font-mono text-xl font-extrabold text-amber-300 tabular-nums inline-block shrink-0"
+                    >
+                        {{ passivePerception }}
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80 text-[11px]">
+                    <div class="flex items-center gap-2 text-slate-400">
+                        <span>{{ t('sheet.passiveInv') }}: <strong dir="ltr" class="font-mono text-slate-200 inline-block">{{ passiveInvestigation }}</strong></span>
+                        <span>•</span>
+                        <span>{{ t('sheet.passiveIns') }}: <strong dir="ltr" class="font-mono text-slate-200 inline-block">{{ passiveInsight }}</strong></span>
+                    </div>
+
+                    <div v-if="canEdit" class="flex items-center gap-1.5">
+                        <label class="text-[10px] text-slate-400">{{ t('sheet.passiveBonusLabel') }}</label>
+                        <input
+                            v-model.number="data.passive_perception_bonus"
+                            type="number"
+                            dir="ltr"
+                            min="-10"
+                            max="20"
+                            class="w-12 text-center bg-slate-900 border border-slate-800 rounded-lg py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-500"
+                        />
+                    </div>
+                </div>
+            </section>
+
+            <!-- Other Proficiencies & Languages -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
+                    {{ t('sheet.otherProfLanguagesTitle') }}
+                </h3>
+                <textarea
+                    v-model="data.other_proficiencies_languages"
+                    :disabled="!canEdit"
+                    dir="auto"
+                    rows="5"
+                    :placeholder="t('sheet.otherProfLanguagesPlaceholder')"
+                    class="fantasy-input w-full p-3 rounded-xl text-xs leading-relaxed"
+                ></textarea>
+            </section>
+        </div>
+
+        <!-- CENTER COLUMN: Combat Vitals, Hit Dice, Death Saves, Attacks, Equipment & Currency -->
+        <div class="lg:col-span-4 space-y-4">
+            <!-- AC Shield, Initiative & Speed -->
+            <div class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 grid grid-cols-3 gap-2.5 items-stretch">
+                <!-- Armor Class -->
+                <div class="relative rounded-2xl bg-slate-900/90 border border-sky-500/30 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
+                    <AppIcon name="shield" icon-class="w-5 h-5 text-sky-400/70 mb-1" />
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-sky-300 leading-tight">
+                        {{ t('sheet.acLabel') }}
+                    </span>
+                    <input
+                        v-model.number="data.ac"
+                        :disabled="!canEdit"
+                        type="number"
+                        dir="ltr"
+                        min="0"
+                        max="50"
+                        class="w-14 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg mt-0.5"
+                        :aria-label="t('sheet.acAria')"
+                    />
+                </div>
+
+                <!-- Initiative -->
+                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-between text-center min-h-[104px]">
+                    <button
+                        type="button"
+                        @click="$emit('rollInitiative')"
+                        class="w-full flex-1 flex flex-col items-center justify-center rounded-xl hover:bg-amber-500/10 transition cursor-pointer group"
+                        :title="t('sheet.initTitle')"
+                    >
+                        <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-amber-300 leading-tight">
+                            {{ t('sheet.initLabel') }}
+                        </span>
+                        <span
+                            dir="ltr"
+                            class="font-mono text-2xl font-extrabold tabular-nums inline-block text-amber-300 mt-1 leading-none"
+                        >
+                            {{ formatSignedModifier(initiativeTotal) }}
+                        </span>
+                    </button>
+                    <div v-if="canEdit" class="flex items-center gap-1 pt-1">
+                        <span class="text-[9px] text-slate-500">{{ t('sheet.bonusPlaceholder') }}</span>
+                        <input
+                            v-model.number="data.initiative_bonus"
+                            type="number"
+                            dir="ltr"
+                            min="-10"
+                            max="20"
+                            class="w-10 text-center bg-slate-950 border border-slate-800 rounded py-0.5 text-[10px] font-mono text-slate-300 focus:outline-none focus:border-amber-500"
+                        />
+                    </div>
+                </div>
+
+                <!-- Speed -->
+                <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 flex flex-col items-center justify-center text-center min-h-[104px]">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-tight">
+                        {{ t('sheet.speedLabel') }}
+                    </span>
+                    <input
+                        v-model="data.speed"
+                        :disabled="!canEdit"
+                        type="text"
+                        dir="ltr"
+                        class="w-16 text-center bg-transparent font-mono text-xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg mt-1"
+                        :aria-label="t('sheet.speedAria')"
+                    />
+                    <span class="text-[9px] font-mono text-slate-500 mt-0.5">{{ t('sheet.speedUnit') }}</span>
+                </div>
+            </div>
+
+            <!-- Hit Points Card (Max, Current, Temp) -->
+            <section class="rounded-2xl bg-slate-950/60 border border-rose-500/25 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center">
+                            <AppIcon name="heart" icon-class="w-4 h-4" />
+                        </span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-300">
+                            {{ t('sheet.hitPointsLabel') }}
+                        </span>
+                        <span
+                            class="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                            :class="hpStatusBadge.class"
+                        >
+                            {{ hpStatusBadge.label }}
+                        </span>
+                    </div>
+                    <span dir="ltr" class="text-xs font-mono tabular-nums text-slate-400 inline-block">
+                        {{ hpPercentage }}%
+                    </span>
+                </div>
+
+                <HpBar :current="data.hp.current" :max="data.hp.max" />
+
+                <!-- Current / Max / Temp HP -->
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2">
+                        <span class="block text-[9px] font-bold uppercase text-slate-400">
+                            {{ t('sheet.currentHpAria') }}
+                        </span>
+                        <input
+                            v-model.number="data.hp.current"
+                            :disabled="!canEdit"
+                            type="number"
+                            dir="ltr"
+                            min="0"
+                            class="w-full text-center bg-transparent font-mono text-lg font-extrabold tabular-nums text-white focus:outline-none mt-0.5"
+                        />
+                    </div>
+                    <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-2">
+                        <span class="block text-[9px] font-bold uppercase text-slate-400">
+                            {{ t('sheet.maxHpAria') }}
+                        </span>
+                        <input
+                            v-model.number="data.hp.max"
+                            :disabled="!canEdit"
+                            type="number"
+                            dir="ltr"
+                            min="1"
+                            class="w-full text-center bg-transparent font-mono text-lg font-bold tabular-nums text-slate-200 focus:outline-none mt-0.5"
+                        />
+                    </div>
+                    <div class="rounded-xl bg-slate-900/90 border border-sky-500/30 p-2">
+                        <span class="block text-[9px] font-bold uppercase text-sky-300">
+                            {{ t('sheet.tempHpLabel') }}
+                        </span>
+                        <input
+                            v-model.number="data.hp.temp"
+                            :disabled="!canEdit"
+                            type="number"
+                            dir="ltr"
+                            min="0"
+                            class="w-full text-center bg-transparent font-mono text-lg font-bold tabular-nums text-sky-300 focus:outline-none mt-0.5"
+                        />
+                    </div>
+                </div>
+
+                <!-- Quick Damage / Heal Bar -->
+                <div v-if="canEdit" class="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-xl p-1">
+                    <button
+                        type="button"
+                        @click="$emit('adjustHp', -1)"
+                        class="w-8 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold flex items-center justify-center transition cursor-pointer shrink-0"
+                        :title="t('sheet.decreaseHpTitle')"
+                    >
+                        <AppIcon name="minus" icon-class="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                        type="button"
+                        @click="$emit('applyHpDelta', { mode: 'damage', amount: hpDelta })"
+                        class="flex-1 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-xs font-bold transition cursor-pointer"
+                    >
+                        {{ t('sheet.damageBtn') }}
+                    </button>
+                    <input
+                        v-model.number="hpDelta"
+                        type="number"
+                        dir="ltr"
+                        min="1"
+                        max="999"
+                        class="w-14 text-center bg-slate-950 border border-slate-800 rounded-lg py-1 font-mono text-xs font-bold tabular-nums text-white focus:outline-none focus:border-amber-500"
+                        :aria-label="t('sheet.hpDeltaAria')"
+                    />
+                    <button
+                        type="button"
+                        @click="$emit('applyHpDelta', { mode: 'heal', amount: hpDelta })"
+                        class="flex-1 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
+                    >
+                        {{ t('sheet.healBtn') }}
+                    </button>
+                    <button
+                        type="button"
+                        @click="$emit('adjustHp', 1)"
+                        class="w-8 h-8 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 font-bold flex items-center justify-center transition cursor-pointer shrink-0"
+                        :title="t('sheet.increaseHpTitle')"
+                    >
+                        <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            </section>
+
+            <!-- 2-Column Split: Hit Dice & Death Saves -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Hit Dice Card -->
+                <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 space-y-2.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                            {{ t('sheet.hitDiceTitle') }}
+                        </h3>
+                        <button
+                            v-if="canEdit"
+                            type="button"
+                            @click="$emit('openShortRest')"
+                            class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/35 text-sky-300 transition cursor-pointer"
+                        >
+                            <AppIcon name="d20" icon-class="w-3 h-3" />
+                            <span>{{ t('sheet.hitDiceRollBtn') }}</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-1">
+                                {{ t('sheet.hitDiceTotalLabel') }}
+                            </label>
+                            <input
+                                v-model.trim="data.hit_dice.total"
+                                :disabled="!canEdit"
+                                type="text"
+                                dir="ltr"
+                                placeholder="3d10"
+                                class="fantasy-input w-full px-2 py-1 rounded-lg text-xs font-mono font-bold text-center"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-1">
+                                {{ t('sheet.hitDiceRemainingLabel') }}
+                            </label>
+                            <div dir="ltr" class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-1.5 py-0.5">
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="adjustHitDiceSpent(1)"
+                                    class="text-slate-400 hover:text-white px-1 cursor-pointer font-bold"
+                                >
+                                    −
+                                </button>
+                                <span class="font-mono text-xs font-extrabold text-amber-300 tabular-nums">
+                                    {{ hitDiceRemaining }}
+                                </span>
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="adjustHitDiceSpent(-1)"
+                                    class="text-slate-400 hover:text-white px-1 cursor-pointer font-bold"
+                                >
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Death Saves Card -->
+                <section class="rounded-2xl bg-slate-950/60 border border-rose-500/25 p-3.5 space-y-2.5 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                            {{ t('deathSaves.rollTitle') }}
+                        </h3>
+                        <button
+                            type="button"
+                            @click="$emit('rollDeathSave')"
+                            class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/35 text-rose-300 transition cursor-pointer"
+                        >
+                            <AppIcon name="d20" icon-class="w-3 h-3" />
+                            <span>1d20</span>
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-emerald-300">
+                                {{ t('sheet.deathSavesSuccessShort') }}
+                            </span>
+                            <div dir="ltr" class="flex items-center gap-1.5">
+                                <button
+                                    v-for="idx in 3"
+                                    :key="'core-ds-s-' + idx"
+                                    type="button"
+                                    :disabled="!canEdit"
+                                    @click="$emit('toggleDeathSave', { field: 'successes', index: idx })"
+                                    class="w-4 h-4 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                    :class="
+                                        idx <= data.death_saves.successes
+                                            ? 'bg-emerald-400 border-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.65)]'
+                                            : 'bg-slate-900 border-slate-700 hover:border-emerald-500/50'
+                                    "
+                                    :aria-label="`${t('sheet.deathSavesSuccessShort')} ${idx}`"
+                                ></button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-rose-300">
+                                {{ t('sheet.deathSavesFailureShort') }}
+                            </span>
+                            <div dir="ltr" class="flex items-center gap-1.5">
+                                <button
+                                    v-for="idx in 3"
+                                    :key="'core-ds-f-' + idx"
+                                    type="button"
+                                    :disabled="!canEdit"
+                                    @click="$emit('toggleDeathSave', { field: 'failures', index: idx })"
+                                    class="w-4 h-4 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                    :class="
+                                        idx <= data.death_saves.failures
+                                            ? 'bg-rose-500 border-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.65)]'
+                                            : 'bg-slate-900 border-slate-700 hover:border-rose-500/50'
+                                    "
+                                    :aria-label="`${t('sheet.deathSavesFailureShort')} ${idx}`"
+                                ></button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Attacks & Spellcasting Card -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                        <AppIcon name="sword" icon-class="w-3.5 h-3.5 text-rose-400" />
+                        <span>{{ t('sheet.attacksSpellcastingTitle') }}</span>
+                    </h3>
+                    <button
+                        v-if="canEdit"
+                        type="button"
+                        @click="addAttackRow"
+                        class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 transition cursor-pointer"
+                    >
+                        {{ t('sheet.addAttackRowBtn') }}
+                    </button>
+                </div>
+
+                <!-- Structured Attacks Rows -->
+                <div v-if="data.attacks.length > 0" class="space-y-2">
+                    <div
+                        v-for="row in data.attacks"
+                        :key="row.uid"
+                        class="rounded-xl bg-slate-900/75 border border-slate-800 p-2.5 space-y-2"
+                    >
+                        <div class="grid grid-cols-12 gap-1.5">
+                            <input
+                                v-model="row.name"
+                                :disabled="!canEdit"
+                                type="text"
+                                dir="auto"
+                                :placeholder="t('sheet.attackNameCol')"
+                                class="col-span-5 fantasy-input px-2 py-1 rounded-lg text-xs font-semibold"
+                            />
+                            <input
+                                v-model="row.atk_bonus"
+                                :disabled="!canEdit"
+                                type="text"
+                                dir="ltr"
+                                :placeholder="'+5'"
+                                class="col-span-3 fantasy-input px-2 py-1 rounded-lg text-xs font-mono text-center text-amber-300"
+                            />
+                            <input
+                                v-model="row.damage"
+                                :disabled="!canEdit"
+                                type="text"
+                                dir="ltr"
+                                :placeholder="'1d8+3'"
+                                class="col-span-4 fantasy-input px-2 py-1 rounded-lg text-xs font-mono text-center text-rose-300"
+                            />
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2">
+                            <input
+                                v-model="row.damage_type"
+                                :disabled="!canEdit"
+                                type="text"
+                                dir="auto"
+                                :placeholder="t('armory.damageTypeLabel')"
+                                class="fantasy-input px-2 py-1 rounded-lg text-[11px] flex-1 min-w-0"
+                            />
+
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button
+                                    type="button"
+                                    :disabled="primaryActionLocked"
+                                    @click="$emit('rollCustomAttack', row)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                                >
+                                    <AppIcon name="d20" icon-class="w-3 h-3" />
+                                    <span>{{ t('equipment.rollAttackBtn') }}</span>
+                                </button>
+                                <button
+                                    v-if="hasDiceExpression(row.damage)"
+                                    type="button"
+                                    :disabled="primaryActionLocked"
+                                    @click="$emit('rollCustomDamage', row)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/35 text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                                >
+                                    <AppIcon name="flame" icon-class="w-3 h-3" />
+                                    <span>{{ t('equipment.rollDamageBtn') }}</span>
+                                </button>
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="removeAttackRow(row.uid)"
+                                    class="p-1 rounded-lg text-slate-500 hover:text-rose-400 transition cursor-pointer"
+                                    :aria-label="t('sheet.removeRowAria')"
+                                >
+                                    <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Equipped Smart Weapons -->
+                <div v-if="equippedWeapons.length > 0" class="space-y-2">
+                    <EquipmentItemCard
+                        v-for="item in equippedWeapons"
+                        :key="'core-weapon-' + item.uid"
+                        :item="item"
+                        :stats="data.stats"
+                        :prof-bonus="profBonus"
+                        :can-edit="canEdit"
+                        :primary-action-locked="primaryActionLocked"
+                        compact
+                        @roll-attack="$emit('rollWeaponAttack', $event)"
+                        @roll-damage="$emit('rollWeaponDamage', $event)"
+                    />
+                </div>
+
+                <!-- Attacks & Combat Notes -->
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {{ t('sheet.attackNotesLabel') }}
+                    </label>
+                    <textarea
+                        v-model="data.attacks_notes"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="3"
+                        :placeholder="t('sheet.attackNotesPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+            </section>
+
+            <!-- Equipment & Currency Card -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-emerald-300 flex items-center gap-1.5">
+                            <AppIcon name="backpack" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('sheet.inventoryTitle') }}</span>
+                        </h3>
+                        <span class="text-[10px] font-mono text-slate-400 mt-0.5 inline-block">
+                            {{ t('sheet.carryingCapacityLabel') }}:
+                            <strong dir="ltr" class="text-amber-300 inline-block tabular-nums">{{ carryingCapacity }}</strong>
+                            {{ t('sheet.carryingCapacityUnit') }}
+                        </span>
+                    </div>
+                    <button
+                        v-if="canEdit"
+                        type="button"
+                        @click="$emit('openItemPicker')"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer"
+                    >
+                        <AppIcon name="plus" icon-class="w-3 h-3" />
+                        <span>{{ t('equipment.addBtn') }}</span>
+                    </button>
+                </div>
+
+                <!-- 5 Coin Fields (CP, SP, EP, GP, PP) -->
+                <div class="grid grid-cols-5 gap-1.5">
+                    <div
+                        v-for="coin in CURRENCY_KEYS"
+                        :key="coin"
+                        class="rounded-xl bg-slate-900/90 border p-1.5 text-center"
+                        :class="coinBorderClass(coin)"
+                    >
+                        <label class="block text-[9px] font-bold uppercase tracking-tight truncate" :class="coinTextClass(coin)">
+                            {{ t(`currency.${coin}`) }}
+                        </label>
+                        <input
+                            v-model.number="data.currency[coin]"
+                            :disabled="!canEdit"
+                            type="number"
+                            dir="ltr"
+                            min="0"
+                            class="w-full text-center bg-transparent font-mono text-xs font-extrabold tabular-nums text-white focus:outline-none mt-0.5"
+                        />
+                    </div>
+                </div>
+
+                <!-- Smart Inventory List -->
+                <div v-if="data.equipment_items && data.equipment_items.length > 0" class="space-y-2">
+                    <EquipmentItemCard
+                        v-for="item in data.equipment_items"
+                        :key="item.uid"
+                        :item="item"
+                        :stats="data.stats"
+                        :prof-bonus="profBonus"
+                        :can-edit="canEdit"
+                        :primary-action-locked="primaryActionLocked"
+                        @roll-attack="$emit('rollWeaponAttack', $event)"
+                        @roll-damage="$emit('rollWeaponDamage', $event)"
+                        @adjust-qty="$emit('adjustEquipmentQty', $event)"
+                        @toggle-equipped="$emit('toggleEquipmentEquipped', $event)"
+                        @toggle-proficient="$emit('toggleEquipmentProficient', $event)"
+                        @remove="$emit('removeEquipmentItem', $event)"
+                    />
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {{ t('sheet.equipmentNotesLabel') }}
+                    </label>
+                    <textarea
+                        v-model="data.equipment_notes"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="4"
+                        :placeholder="t('sheet.inventoryPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+            </section>
+        </div>
+
+        <!-- RIGHT COLUMN: Personality Traits, Ideals, Bonds, Flaws & Features & Traits -->
+        <div class="lg:col-span-4 space-y-4">
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+                        {{ t('sheet.personalityTraitsTitle') }}
+                    </label>
+                    <textarea
+                        v-model="data.personality_traits"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="3"
+                        :placeholder="t('sheet.personalityTraitsPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+                        {{ t('sheet.idealsTitle') }}
+                    </label>
+                    <textarea
+                        v-model="data.ideals"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="3"
+                        :placeholder="t('sheet.idealsPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+                        {{ t('sheet.bondsTitle') }}
+                    </label>
+                    <textarea
+                        v-model="data.bonds"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="3"
+                        :placeholder="t('sheet.bondsPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-amber-300">
+                        {{ t('sheet.flawsTitle') }}
+                    </label>
+                    <textarea
+                        v-model="data.flaws"
+                        :disabled="!canEdit"
+                        dir="auto"
+                        rows="3"
+                        :placeholder="t('sheet.flawsPlaceholder')"
+                        class="fantasy-input w-full p-2.5 rounded-xl text-xs leading-relaxed"
+                    ></textarea>
+                </div>
+            </section>
+
+            <!-- Features & Traits -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                    <AppIcon name="scroll" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('sheet.featuresTraitsTitle') }}</span>
+                </h3>
+                <textarea
+                    v-model="data.features_traits"
+                    :disabled="!canEdit"
+                    dir="auto"
+                    rows="14"
+                    :placeholder="t('sheet.featuresTraitsPlaceholder')"
+                    class="fantasy-input w-full p-3 rounded-xl text-xs leading-relaxed"
+                ></textarea>
+            </section>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import AppIcon from './AppIcon.vue';
+import HpBar from './HpBar.vue';
+import EquipmentItemCard from './EquipmentItemCard.vue';
+import { useI18n } from '../composables/useI18n';
+import { parseDiceExpression } from '../utils/combatCalc';
+import {
+    ABILITY_KEYS,
+    SKILL_LIST,
+    CURRENCY_KEYS,
+    getAbilityModifier,
+    formatSignedModifier,
+    getSavingThrowTotal,
+    getSkillTotal,
+    getPassivePerception,
+    getInitiativeTotal,
+    getCarryingCapacity,
+} from '../utils/sheetNormalizer';
+
+const { isRtl, t, abilityLabel, skillLabel } = useI18n();
+
+const props = defineProps({
+    data: {
+        type: Object,
+        required: true,
+    },
+    level: {
+        type: Number,
+        default: 1,
+    },
+    profBonus: {
+        type: Number,
+        default: 2,
+    },
+    canEdit: {
+        type: Boolean,
+        default: false,
+    },
+    statsLocked: {
+        type: Boolean,
+        default: false,
+    },
+    equippedWeapons: {
+        type: Array,
+        default: () => [],
+    },
+    primaryActionLocked: {
+        type: Boolean,
+        default: false,
+    },
+});
+
+defineEmits([
+    'rollAbility',
+    'rollSavingThrow',
+    'rollSkill',
+    'rollInitiative',
+    'adjustHp',
+    'applyHpDelta',
+    'openShortRest',
+    'rollDeathSave',
+    'toggleDeathSave',
+    'rollWeaponAttack',
+    'rollWeaponDamage',
+    'rollCustomAttack',
+    'rollCustomDamage',
+    'openItemPicker',
+    'adjustEquipmentQty',
+    'toggleEquipmentEquipped',
+    'toggleEquipmentProficient',
+    'removeEquipmentItem',
+]);
+
+const skillSearch = ref('');
+const proficientOnly = ref(false);
+const hpDelta = ref(5);
+
+const savingThrowBonus = (abilityKey) =>
+    getSavingThrowTotal(props.data.stats, props.data.saving_throws, abilityKey, props.profBonus);
+
+const skillBonus = (skill) =>
+    getSkillTotal(props.data.stats, props.data.skills, skill.key, skill.stat, props.profBonus);
+
+const passivePerception = computed(() =>
+    getPassivePerception(
+        props.data.stats,
+        props.data.skills,
+        props.profBonus,
+        props.data.passive_perception_bonus
+    )
+);
+
+const passiveInvestigation = computed(
+    () => 10 + getSkillTotal(props.data.stats, props.data.skills, 'investigation', 'int', props.profBonus)
+);
+
+const passiveInsight = computed(
+    () => 10 + getSkillTotal(props.data.stats, props.data.skills, 'insight', 'wis', props.profBonus)
+);
+
+const initiativeTotal = computed(() =>
+    getInitiativeTotal(props.data.stats, props.data.initiative_bonus)
+);
+
+const carryingCapacity = computed(() => getCarryingCapacity(props.data.stats));
+
+const proficientCount = computed(() =>
+    SKILL_LIST.filter((s) => Boolean(props.data.skills[s.key]?.proficient)).length
+);
+
+const filteredSkills = computed(() => {
+    const query = skillSearch.value.toLowerCase();
+    return SKILL_LIST.filter((skill) => {
+        if (proficientOnly.value && !props.data.skills[skill.key]?.proficient) return false;
+        if (!query) return true;
+        return (
+            skillLabel(skill.key).toLowerCase().includes(query) ||
+            skill.key.toLowerCase().includes(query) ||
+            skill.stat.toLowerCase().includes(query)
+        );
+    });
+});
+
+const toggleSavingThrowProf = (abilityKey) => {
+    if (!props.canEdit || !props.data.saving_throws[abilityKey]) return;
+    props.data.saving_throws[abilityKey].proficient =
+        !props.data.saving_throws[abilityKey].proficient;
+};
+
+const cycleSkillProficiency = (skillKey) => {
+    if (!props.canEdit || !props.data.skills[skillKey]) return;
+    const target = props.data.skills[skillKey];
+    if (!target.proficient && !target.expertise) {
+        target.proficient = true;
+        target.expertise = false;
+    } else if (target.proficient && !target.expertise) {
+        target.proficient = true;
+        target.expertise = true;
+    } else {
+        target.proficient = false;
+        target.expertise = false;
+    }
+};
+
+const skillStateTitle = (skillKey) => {
+    const target = props.data.skills[skillKey];
+    if (target?.expertise) return t('sheet.profStateExp');
+    if (target?.proficient) return t('sheet.profStateProf');
+    return t('sheet.profStateNone');
+};
+
+const hpPercentage = computed(() => {
+    const max = Math.max(1, Number(props.data.hp.max) || 1);
+    const cur = Math.max(0, Number(props.data.hp.current) || 0);
+    return Math.min(100, Math.round((cur / max) * 100));
+});
+
+const hpStatusBadge = computed(() => {
+    const cur = Number(props.data.hp.current) || 0;
+    if (cur <= 0) {
+        return {
+            label: t('hp.unconscious'),
+            class: 'bg-rose-500/20 border-rose-500/50 text-rose-300',
+        };
+    }
+    if (hpPercentage.value <= 25) {
+        return {
+            label: t('hp.critical'),
+            class: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
+        };
+    }
+    if (hpPercentage.value <= 50) {
+        return {
+            label: t('hp.bloodied'),
+            class: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+        };
+    }
+    return {
+        label: t('hp.healthy'),
+        class: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300',
+    };
+});
+
+const parsedHitDiceMax = computed(() => {
+    const match = String(props.data.hit_dice?.total || '').match(/^(\d+)d/i);
+    if (match) return Math.max(1, parseInt(match[1], 10));
+    return Math.max(1, Number(props.level) || 1);
+});
+
+const hitDiceRemaining = computed(() =>
+    Math.max(0, parsedHitDiceMax.value - (Number(props.data.hit_dice?.spent) || 0))
+);
+
+const adjustHitDiceSpent = (delta) => {
+    if (!props.canEdit || !props.data.hit_dice) return;
+    const nextSpent = (Number(props.data.hit_dice.spent) || 0) + delta;
+    props.data.hit_dice.spent = Math.max(0, Math.min(parsedHitDiceMax.value, nextSpent));
+};
+
+const addAttackRow = () => {
+    if (!props.canEdit) return;
+    props.data.attacks.push({
+        uid: `atk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: '',
+        atk_bonus: '+0',
+        damage: '1d8',
+        damage_type: '',
+    });
+};
+
+const removeAttackRow = (uid) => {
+    if (!props.canEdit) return;
+    props.data.attacks = props.data.attacks.filter((row) => row.uid !== uid);
+};
+
+const hasDiceExpression = (expr) => Boolean(parseDiceExpression(expr || ''));
+
+const coinBorderClass = (coin) => {
+    if (coin === 'gp') return 'border-amber-500/45';
+    if (coin === 'pp') return 'border-sky-400/40';
+    if (coin === 'ep') return 'border-indigo-400/35';
+    if (coin === 'sp') return 'border-slate-500/45';
+    return 'border-orange-500/35';
+};
+
+const coinTextClass = (coin) => {
+    if (coin === 'gp') return 'text-amber-300';
+    if (coin === 'pp') return 'text-sky-300';
+    if (coin === 'ep') return 'text-indigo-300';
+    if (coin === 'sp') return 'text-slate-300';
+    return 'text-orange-300';
+};
+</script>
