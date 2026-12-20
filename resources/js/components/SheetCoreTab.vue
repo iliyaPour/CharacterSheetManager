@@ -1233,6 +1233,139 @@
                 </div>
             </section>
 
+            <!-- Feats (فیت‌ها) Card -->
+            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                        <AppIcon name="sparkles" icon-class="w-3.5 h-3.5 text-amber-400" />
+                        <span>{{ t('featsSystem.sectionTitle') }}</span>
+                    </h3>
+                    <button
+                        v-if="canEdit"
+                        type="button"
+                        @click="$emit('openFeatsModal')"
+                        class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 transition cursor-pointer"
+                    >
+                        {{ t('featsSystem.addFeatBtn') }}
+                    </button>
+                </div>
+
+                <div v-if="!data.feats || data.feats.length === 0" class="text-xs text-slate-500 italic">
+                    {{ t('featsSystem.emptyFeats') }}
+                </div>
+
+                <div v-else class="space-y-2">
+                    <div
+                        v-for="feat in data.feats"
+                        :key="feat.uid"
+                        class="rounded-xl bg-slate-900/75 border border-slate-800 p-2.5 space-y-1.5"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <button
+                                type="button"
+                                @click="toggleFeatExpand(feat.uid)"
+                                class="flex flex-wrap items-center gap-1.5 min-w-0 text-start cursor-pointer"
+                            >
+                                <strong class="text-xs font-bold text-white">{{ feat.name }}</strong>
+                                <span
+                                    v-if="feat.source"
+                                    class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300"
+                                >
+                                    {{ feat.source }}
+                                </span>
+                                <span
+                                    v-if="feat.yadollah_page"
+                                    dir="ltr"
+                                    class="text-[9px] font-mono text-amber-300/80 inline-block"
+                                >
+                                    {{ t('classSystem.pageRefPrefix') }} {{ feat.yadollah_page }}
+                                </span>
+                                <span
+                                    v-if="feat.asi_ability"
+                                    dir="ltr"
+                                    class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 inline-block"
+                                >
+                                    {{ feat.asi_ability.toUpperCase() }} +1
+                                </span>
+                            </button>
+
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                @click="$emit('removeFeat', feat.uid)"
+                                class="p-1 rounded-lg text-slate-500 hover:text-rose-400 transition cursor-pointer shrink-0"
+                                :aria-label="t('featsSystem.removeFeatAria')"
+                            >
+                                <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+
+                        <!-- Lucky 3 / 3 Tracker Pill (resets on Long Rest) -->
+                        <div
+                            v-if="feat.id === 'lucky'"
+                            class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/75 border border-amber-500/25 px-2.5 py-1.5"
+                        >
+                            <span class="text-[11px] font-semibold text-amber-200">
+                                {{ t('featsSystem.luckPointsLabel') }}
+                            </span>
+                            <div dir="ltr" class="flex items-center gap-1.5">
+                                <button
+                                    v-for="pipIdx in 3"
+                                    :key="'luck-pip-' + pipIdx"
+                                    type="button"
+                                    :disabled="!canEdit"
+                                    @click="toggleLuckPip(pipIdx)"
+                                    class="w-4 h-4 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                    :class="
+                                        pipIdx <= luckRemaining
+                                            ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.55)]'
+                                            : 'bg-slate-900 border-slate-700 hover:border-amber-500/50'
+                                    "
+                                    :aria-label="`${t('featsSystem.luckPointsLabel')} ${pipIdx}`"
+                                ></button>
+                                <span class="font-mono text-[10px] font-bold text-amber-300 ms-1 tabular-nums">
+                                    {{ luckRemaining }}/3
+                                </span>
+                            </div>
+                        </div>
+
+                        <p
+                            v-if="expandedFeats[feat.uid] || data.feats.length <= 3"
+                            class="text-[11px] text-slate-400 leading-relaxed"
+                        >
+                            {{ isRtl && feat.summary_fa ? feat.summary_fa : feat.summary }}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Artificer Infusions Manager (Artificer Lvl >= 2) -->
+            <ArtificerInfusionsPanel
+                v-if="artificerLevel >= 2"
+                :artificer-level="artificerLevel"
+                :infusions="data.infusions || []"
+                :can-edit="canEdit"
+                @add="$emit('addInfusion', $event)"
+                @remove="$emit('removeInfusion', $event)"
+                @toggle-active="$emit('toggleInfusionActive', $event)"
+                @update-target="$emit('updateInfusionTarget', $event)"
+            />
+
+            <!-- Warlock Eldritch Invocations Manager (Warlock Lvl >= 2 or Eldritch Adept) -->
+            <WarlockInvocationsPanel
+                v-if="warlockLevel >= 2 || hasEldritchAdept"
+                :warlock-level="warlockLevel"
+                :has-eldritch-adept="hasEldritchAdept"
+                :pact-boon="data.pact_boon || null"
+                :invocations="data.invocations || []"
+                :known-spell-names="knownSpellNames"
+                :can-edit="canEdit"
+                @update-pact-boon="$emit('updatePactBoon', $event)"
+                @add="$emit('addInvocation', $event)"
+                @remove="$emit('removeInvocation', $event)"
+                @add-at-will-spell="$emit('addAtWillSpell', $event)"
+            />
+
             <!-- Features & Traits -->
             <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2">
                 <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
@@ -1257,6 +1390,8 @@ import { ref, computed, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
 import EquipmentItemCard from './EquipmentItemCard.vue';
+import ArtificerInfusionsPanel from './ArtificerInfusionsPanel.vue';
+import WarlockInvocationsPanel from './WarlockInvocationsPanel.vue';
 import { useI18n } from '../composables/useI18n';
 import { parseDiceExpression } from '../utils/combatCalc';
 import { buildClassResources } from '../utils/classUtils';
@@ -1329,7 +1464,52 @@ defineEmits([
     'useConsumable',
     'removeEquipmentItem',
     'rollClassResource',
+    'openFeatsModal',
+    'removeFeat',
+    'addInfusion',
+    'removeInfusion',
+    'toggleInfusionActive',
+    'updateInfusionTarget',
+    'updatePactBoon',
+    'addInvocation',
+    'removeInvocation',
+    'addAtWillSpell',
 ]);
+
+const expandedFeats = ref({});
+const toggleFeatExpand = (uid) => {
+    expandedFeats.value[uid] = !expandedFeats.value[uid];
+};
+
+const luckRemaining = computed(() => {
+    const used = Math.max(0, Number(props.data.class_resources_used?.lucky_points) || 0);
+    return Math.max(0, 3 - used);
+});
+
+const toggleLuckPip = (pipIdx) => {
+    if (!props.canEdit) return;
+    const map = ensureUsedMap();
+    const avail = luckRemaining.value;
+    map.lucky_points = pipIdx <= avail ? 3 - (pipIdx - 1) : 3 - pipIdx;
+};
+
+const artificerLevel = computed(() => {
+    const entry = (props.data.classes || []).find((c) => c.classId === 'artificer');
+    return entry ? Number(entry.level) || 0 : 0;
+});
+
+const warlockLevel = computed(() => {
+    const entry = (props.data.classes || []).find((c) => c.classId === 'warlock');
+    return entry ? Number(entry.level) || 0 : 0;
+});
+
+const hasEldritchAdept = computed(() =>
+    (props.data.feats || []).some((f) => f.id === 'eldritch-adept')
+);
+
+const knownSpellNames = computed(() =>
+    (props.data.spellbook?.prepared_spells || []).map((s) => s.name).filter(Boolean)
+);
 
 const skillSearch = ref('');
 const proficientOnly = ref(false);

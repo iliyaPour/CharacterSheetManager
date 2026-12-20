@@ -841,6 +841,16 @@
                     @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
                     @roll-class-resource="rollClassResource"
+                    @open-feats-modal="featsOpen = true"
+                    @remove-feat="removeFeat"
+                    @add-infusion="addInfusion"
+                    @remove-infusion="removeInfusion"
+                    @toggle-infusion-active="toggleInfusionActive"
+                    @update-infusion-target="updateInfusionTarget"
+                    @update-pact-boon="updatePactBoon"
+                    @add-invocation="addInvocation"
+                    @remove-invocation="removeInvocation"
+                    @add-at-will-spell="addAtWillSpellFromInvocation"
                 />
 
                 <!-- Page 2: Appearance & Backstory -->
@@ -958,6 +968,8 @@
             :can-edit="canEdit"
             :stats-locked="statsLocked"
             :max-level="levelInputBounds.max"
+            :feat-context="featContext"
+            :existing-feat-ids="existingFeatIds"
             @close="levelUpOpen = false"
             @confirm="applyLevelUp"
             @roll-hit-die="rollLevelUpHitDie"
@@ -981,6 +993,17 @@
             @apply-race="applyPickedRace"
             @apply-background="applyPickedBackground"
         />
+
+        <!-- Official Feats Compendium Modal -->
+        <FeatsModal
+            :open="featsOpen"
+            :feat-context="featContext"
+            :existing-feat-ids="existingFeatIds"
+            :total-level="totalCharacterLevel"
+            :stats-locked="statsLocked"
+            @close="featsOpen = false"
+            @select="handleSelectFeat"
+        />
     </form>
 </template>
 
@@ -1002,8 +1025,13 @@ import ClassManagerModal from '../components/ClassManagerModal.vue';
 import LevelUpModal from '../components/LevelUpModal.vue';
 import CharacterWizardModal from '../components/CharacterWizardModal.vue';
 import RaceBackgroundPickerModal from '../components/RaceBackgroundPickerModal.vue';
+import FeatsModal from '../components/FeatsModal.vue';
+import { applyFeatToSheetData } from '../utils/featEffects';
+import { YADOLLAH_SPELLS } from '../data/yadollahSpells';
+import { YADOLLAH_RACES } from '../data/yadollahRacesBackgrounds';
 import { useI18n } from '../composables/useI18n';
 import {
+    findClassByIdOrName,
     getLevelFromXp,
     calculateHitDiceAndHp,
     calculateSpellSlots,
@@ -1098,6 +1126,7 @@ const levelUpOpen = ref(false);
 const wizardOpen = ref(false);
 const raceBgPickerOpen = ref(false);
 const raceBgPickerTab = ref('races');
+const featsOpen = ref(false);
 const manualCastingAbility = ref(false);
 
 const customRaceMode = ref(false);
@@ -1598,6 +1627,7 @@ const applyLevelUp = ({
     newCurrentHp,
     hitDiceDisplay,
     appendFeaturesText,
+    pickedFeatPayload,
 }) => {
     if (!canEdit.value || statsLocked.value) return;
     form.data.classes = updatedClasses;
@@ -1620,6 +1650,9 @@ const applyLevelUp = ({
             form.class
         );
     }
+    if (pickedFeatPayload) {
+        handleSelectFeat(pickedFeatPayload);
+    }
     toast?.success(
         t('classSystem.levelUpDoneToast', {
             name: className,
@@ -1627,6 +1660,169 @@ const applyLevelUp = ({
             gain: hpGain,
         })
     );
+};
+
+const existingFeatIds = computed(() =>
+    (form.data.feats || []).map((f) => f.id).filter(Boolean)
+);
+
+const featContext = computed(() => {
+    const entries = form.data.classes || [];
+    const resolvedClasses = entries.map((e) => findClassByIdOrName(e.classId)).filter(Boolean);
+    const hasSubSpell = entries.some((e) =>
+        ['eldritch-knight', 'arcane-trickster'].includes(e.subclassId)
+    );
+    const hasSlot = Object.values(form.data.spellbook?.slots || {}).some(
+        (s) => Number(s?.max) > 0
+    );
+    const hasSpellcasting =
+        resolvedClasses.some((c) => c.spellcasting?.type && c.spellcasting.type !== 'none') ||
+        hasSubSpell ||
+        hasSlot ||
+        (form.data.spellbook?.prepared_spells?.length || 0) > 0;
+
+    const armors = [];
+    for (const c of resolvedClasses) {
+        armors.push(...(c.armor_proficiencies || []));
+    }
+    const raceLower = String(form.race || '').toLowerCase();
+    for (const r of YADOLLAH_RACES) {
+        if (raceLower.includes(r.name.toLowerCase())) {
+            armors.push(...(r.armor_proficiencies || []));
+        }
+        for (const s of r.subraces || []) {
+            if (raceLower.includes(s.name.toLowerCase())) {
+                armors.push(...(s.armor_proficiencies || []));
+            }
+        }
+    }
+    const profText = String(form.data.other_proficiencies_languages || '').toLowerCase();
+    if (profText.includes('light armor')) armors.push('Light Armor');
+    if (profText.includes('medium armor')) armors.push('Medium Armor');
+    if (profText.includes('heavy armor')) armors.push('Heavy Armor');
+    if (existingFeatIds.value.includes('lightly-armored')) armors.push('Light Armor');
+    if (existingFeatIds.value.includes('moderately-armored')) armors.push('Medium Armor');
+    if (existingFeatIds.value.includes('heavily-armored')) armors.push('Heavy Armor');
+
+    const hasMartialWeaponProficiency =
+        resolvedClasses.some((c) =>
+            (c.weapon_proficiencies || []).some((w) => /martial/i.test(w))
+        ) ||
+        profText.includes('martial') ||
+        existingFeatIds.value.includes('weapon-master');
+
+    return {
+        stats: form.data.stats,
+        race: form.race,
+        subrace: form.race,
+        hasSpellcasting,
+        armorProficiencies: Array.from(new Set(armors)),
+        hasMartialWeaponProficiency,
+    };
+});
+
+const handleSelectFeat = (payload) => {
+    if (!canEdit.value || !payload?.feat) return;
+    applyFeatToSheetData(form.data, {
+        ...payload,
+        totalLevel: totalCharacterLevel.value,
+        statsLocked: statsLocked.value,
+    });
+    toast?.success(t('featsSystem.addedToast', { name: payload.feat.name }));
+};
+
+const removeFeat = (uid) => {
+    if (!canEdit.value || !Array.isArray(form.data.feats)) return;
+    form.data.feats = form.data.feats.filter((f) => f.uid !== uid);
+};
+
+const addInfusion = (payload) => {
+    if (!canEdit.value) return;
+    if (!Array.isArray(form.data.infusions)) form.data.infusions = [];
+    const uid = `inf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    form.data.infusions.push({
+        uid,
+        id: payload.id,
+        name: payload.name,
+        yadollah_page: payload.yadollah_page,
+        requires_attunement: Boolean(payload.requires_attunement),
+        replicated_item: payload.replicated_item || null,
+        target_item: '',
+        active: false,
+        summary: payload.summary,
+        summary_fa: payload.summary_fa || null,
+    });
+    toast?.success(t('featsSystem.infusionAddedToast', { name: payload.replicated_item || payload.name }));
+};
+
+const removeInfusion = (uid) => {
+    if (!canEdit.value || !Array.isArray(form.data.infusions)) return;
+    form.data.infusions = form.data.infusions.filter((i) => i.uid !== uid);
+};
+
+const toggleInfusionActive = (uid) => {
+    if (!canEdit.value || !Array.isArray(form.data.infusions)) return;
+    const target = form.data.infusions.find((i) => i.uid === uid);
+    if (target) target.active = !target.active;
+};
+
+const updateInfusionTarget = ({ uid, targetItem }) => {
+    if (!canEdit.value || !Array.isArray(form.data.infusions)) return;
+    const target = form.data.infusions.find((i) => i.uid === uid);
+    if (target) target.target_item = targetItem;
+};
+
+const updatePactBoon = (nextBoon) => {
+    if (!canEdit.value) return;
+    form.data.pact_boon = nextBoon || null;
+};
+
+const addInvocation = (payload) => {
+    if (!canEdit.value) return;
+    if (!Array.isArray(form.data.invocations)) form.data.invocations = [];
+    const uid = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    form.data.invocations.push({
+        uid,
+        id: payload.id,
+        name: payload.name,
+        yadollah_page: payload.yadollah_page,
+        grants_spell: payload.grants_spell || null,
+        summary: payload.summary,
+        summary_fa: payload.summary_fa || null,
+    });
+    toast?.success(t('featsSystem.invocationAddedToast', { name: payload.name }));
+};
+
+const removeInvocation = (uid) => {
+    if (!canEdit.value || !Array.isArray(form.data.invocations)) return;
+    form.data.invocations = form.data.invocations.filter((i) => i.uid !== uid);
+};
+
+const addAtWillSpellFromInvocation = (inv) => {
+    if (!canEdit.value || !inv?.grants_spell) return;
+    const targetName = String(inv.grants_spell).trim().toLowerCase();
+    const match = YADOLLAH_SPELLS.find(
+        (sp) => sp.name.toLowerCase() === targetName
+    );
+    const spellObj = match
+        ? { ...match, at_will: true, source: 'invocation' }
+        : {
+              name: inv.grants_spell,
+              level: 1,
+              school: 'evocation',
+              casting_time: '1 Action',
+              range: 'Self',
+              roll_type: 'utility',
+              at_will: true,
+              source: 'invocation',
+              description: inv.summary,
+              description_fa: inv.summary_fa,
+          };
+
+    addSpell(spellObj);
+    const added = form.data.spellbook?.prepared_spells?.at(-1);
+    if (added) added.at_will = true;
+    toast?.success(t('featsSystem.spellAddedFromInvToast', { name: inv.grants_spell }));
 };
 
 const openRaceBgPicker = (tab = 'races') => {
@@ -1862,7 +2058,7 @@ const castSpell = async (payload) => {
         isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    if (canEdit.value && effectiveLevel >= 1 && form.data.spellbook?.slots) {
+    if (canEdit.value && !spell.at_will && effectiveLevel >= 1 && form.data.spellbook?.slots) {
         const slot = form.data.spellbook.slots[String(effectiveLevel)];
         if (slot && slot.max > 0 && slot.used < slot.max) {
             slot.used += 1;

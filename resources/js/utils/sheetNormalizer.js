@@ -168,6 +168,10 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         player_name: ownerName || '',
         classes: normalizedClasses,
         class_resources_used: {},
+        feats: [],
+        infusions: [],
+        invocations: [],
+        pact_boon: null,
         background: '',
     alignment: '',
     xp: 0,
@@ -363,6 +367,29 @@ export const normalizeSheetData = (
         ...incoming,
         classes: normalizedClasses,
         class_resources_used: classResourcesUsed,
+        feats: Array.isArray(incoming.feats)
+            ? incoming.feats.map((f, idx) => ({
+                  ...f,
+                  uid: f?.uid || `feat-loaded-${idx}-${Date.now()}`,
+              }))
+            : [],
+        infusions: Array.isArray(incoming.infusions)
+            ? incoming.infusions.map((inf, idx) => ({
+                  ...inf,
+                  uid: inf?.uid || `inf-loaded-${idx}-${Date.now()}`,
+              }))
+            : [],
+        invocations: Array.isArray(incoming.invocations)
+            ? incoming.invocations.map((inv, idx) => ({
+                  ...inv,
+                  uid: inv?.uid || `inv-loaded-${idx}-${Date.now()}`,
+              }))
+            : [],
+        pact_boon: ['chain', 'blade', 'tome'].includes(
+            String(incoming.pact_boon || '').toLowerCase()
+        )
+            ? String(incoming.pact_boon).toLowerCase()
+            : null,
         player_name:
             typeof incoming.player_name === 'string'
                 ? incoming.player_name

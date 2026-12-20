@@ -250,17 +250,61 @@
                                 </select>
                             </section>
 
-                            <!-- ASI / Feat Reminder -->
+                            <!-- ASI / Feat Choice -->
                             <section
                                 v-if="summary.isAsiLevel"
-                                class="rounded-2xl bg-amber-500/10 border border-amber-400/45 p-3.5 sm:p-4 space-y-1.5"
+                                class="rounded-2xl bg-amber-500/10 border border-amber-400/45 p-3.5 sm:p-4 space-y-2.5"
                             >
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">
-                                    {{ t('classSystem.asiReminderTitle') }}
-                                </h4>
-                                <p class="text-xs text-slate-200">
-                                    {{ t('classSystem.asiReminderDesc') }}
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">
+                                        {{ t('featsSystem.asiModeToggleTitle', { level: summary.newClassLevel }) }}
+                                    </h4>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        @click="asiChoiceMode = 'points'"
+                                        class="px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer"
+                                        :class="
+                                            asiChoiceMode === 'points'
+                                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                                : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        "
+                                    >
+                                        {{ t('featsSystem.asiChoosePointsBtn') }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="asiChoiceMode = 'feat'; featsModalOpen = true"
+                                        class="px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer"
+                                        :class="
+                                            asiChoiceMode === 'feat'
+                                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                                                : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                                        "
+                                    >
+                                        {{ t('featsSystem.asiChooseFeatBtn') }}
+                                    </button>
+                                </div>
+
+                                <p v-if="asiChoiceMode === 'points'" class="text-xs text-slate-200">
+                                    {{ t('featsSystem.asiPointsHint') }}
                                 </p>
+
+                                <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                                    <span v-if="pickedFeatPayload" class="text-xs font-bold text-emerald-300">
+                                        {{ t('featsSystem.asiFeatPickedBadge', { name: pickedFeatPayload.feat.name }) }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        @click="featsModalOpen = true"
+                                        class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/35 text-xs font-bold transition cursor-pointer"
+                                    >
+                                        {{ pickedFeatPayload ? t('featsSystem.variantHumanChangeBtn') : t('featsSystem.asiChooseFeatBtn') }}
+                                    </button>
+                                </div>
+
                                 <p v-if="statsLocked" class="text-[11px] text-amber-300 font-semibold">
                                     {{ t('classSystem.asiLockedHint') }}
                                 </p>
@@ -322,12 +366,23 @@
                 </div>
             </div>
         </Transition>
+
+        <FeatsModal
+            :open="featsModalOpen"
+            :feat-context="featContext"
+            :existing-feat-ids="existingFeatIds"
+            :total-level="totalCurrentLevel + 1"
+            :stats-locked="statsLocked"
+            @close="featsModalOpen = false"
+            @select="onSelectFeat"
+        />
     </Teleport>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
+import FeatsModal from './FeatsModal.vue';
 import { useI18n } from '../composables/useI18n';
 import {
     YADOLLAH_CLASSES,
@@ -349,6 +404,8 @@ const props = defineProps({
     canEdit: { type: Boolean, default: false },
     statsLocked: { type: Boolean, default: false },
     maxLevel: { type: Number, default: 20 },
+    featContext: { type: Object, default: () => ({}) },
+    existingFeatIds: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['close', 'confirm', 'rollHitDie']);
@@ -359,6 +416,9 @@ const rolledRaw = ref(null);
 const selectedSubclassId = ref(null);
 const appendFeatures = ref(true);
 const homebrewOverride = ref(false);
+const asiChoiceMode = ref('points');
+const featsModalOpen = ref(false);
+const pickedFeatPayload = ref(null);
 
 const normalizedExisting = computed(() =>
     Array.isArray(props.classes) && props.classes.length > 0
@@ -408,6 +468,8 @@ watch(
         selectedSubclassId.value = null;
         appendFeatures.value = true;
         homebrewOverride.value = false;
+        asiChoiceMode.value = 'points';
+        pickedFeatPayload.value = null;
     },
     { immediate: true }
 );
@@ -416,7 +478,14 @@ watch(selectedTarget, () => {
     rolledRaw.value = null;
     selectedSubclassId.value = null;
     homebrewOverride.value = false;
+    asiChoiceMode.value = 'points';
+    pickedFeatPayload.value = null;
 });
+
+const onSelectFeat = (payload) => {
+    pickedFeatPayload.value = payload;
+    asiChoiceMode.value = 'feat';
+};
 
 const parsedSelection = computed(() => {
     const [mode, classId] = String(selectedTarget.value || '').split(':');
@@ -540,6 +609,7 @@ const confirmLevelUp = () => {
         hitDiceDisplay: nextHitDiceInfo.value.hitDiceDisplay,
         newProfBonus: summary.value.newProficiencyBonus,
         appendFeaturesText: appendText,
+        pickedFeatPayload: summary.value.isAsiLevel && asiChoiceMode.value === 'feat' ? pickedFeatPayload.value : null,
     });
     emit('close');
 };

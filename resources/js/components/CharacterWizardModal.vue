@@ -303,6 +303,28 @@
                                         </div>
                                     </div>
 
+                                    <!-- Variant Human Bonus Feat (Level 1) -->
+                                    <div v-if="resolvedRace.grantsFeat" class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <span class="block text-xs font-bold text-emerald-300">
+                                                {{ t('featsSystem.variantHumanFeatTitle') }}
+                                            </span>
+                                            <span v-if="variantHumanFeatPayload" class="text-xs text-white font-semibold">
+                                                {{ variantHumanFeatPayload.feat.name }}
+                                                <template v-if="variantHumanFeatPayload.asiAbility">
+                                                    ({{ variantHumanFeatPayload.asiAbility.toUpperCase() }} +1)
+                                                </template>
+                                            </span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            @click="wizardFeatModalOpen = true"
+                                            class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500 text-emerald-200 hover:text-slate-950 border border-emerald-400/45 text-xs font-bold transition cursor-pointer"
+                                        >
+                                            {{ variantHumanFeatPayload ? t('featsSystem.variantHumanChangeBtn') : t('featsSystem.variantHumanPickBtn') }}
+                                        </button>
+                                    </div>
+
                                     <!-- Racial Tool Choice (Dwarf) -->
                                     <div v-if="resolvedRace.toolChoices?.length" class="pt-2 border-t border-slate-800/80 space-y-1.5">
                                         <label class="block text-xs font-bold text-amber-300">
@@ -1121,6 +1143,16 @@
                 </div>
             </div>
         </Transition>
+
+        <FeatsModal
+            :open="wizardFeatModalOpen"
+            :feat-context="wizardFeatContext"
+            :existing-feat-ids="variantHumanFeatPayload ? [variantHumanFeatPayload.feat.id] : []"
+            :total-level="startingLevel"
+            :stats-locked="false"
+            @close="wizardFeatModalOpen = false"
+            @select="(payload) => (variantHumanFeatPayload = payload)"
+        />
     </Teleport>
 </template>
 
@@ -1129,6 +1161,8 @@ import { ref, reactive, computed, watch, inject, onMounted, onBeforeUnmount } fr
 import { useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from './AppIcon.vue';
+import FeatsModal from './FeatsModal.vue';
+import { applyFeatToSheetData } from '../utils/featEffects';
 import { useI18n } from '../composables/useI18n';
 import {
     YADOLLAH_RACES,
@@ -1203,6 +1237,8 @@ const flexibleChoices = ref([]);
 const racialExtraLanguages = ref([]);
 const racialExtraSkills = ref([]);
 const selectedRacialTool = ref("Smith's Tools");
+const wizardFeatModalOpen = ref(false);
+const variantHumanFeatPayload = ref(null);
 
 // Step 2 State
 const selectedClassId = ref('fighter');
@@ -1245,6 +1281,7 @@ const resetWizard = () => {
     racialExtraLanguages.value = [];
     racialExtraSkills.value = [];
     selectedRacialTool.value = "Smith's Tools";
+    variantHumanFeatPayload.value = null;
 
     selectedClassId.value = 'fighter';
     startingLevel.value = Math.max(1, Math.min(20, Number(props.minLevel) || 1));
@@ -1302,6 +1339,7 @@ const selectRace = (raceId) => {
 
 watch(selectedSubraceId, (nextSub) => {
     flexibleChoices.value = [];
+    variantHumanFeatPayload.value = null;
     const res = resolveRaceSelection(selectedRaceId.value, nextSub);
     racialExtraLanguages.value = Array.from({ length: res?.extraLanguages || 0 }, () => '');
     racialExtraSkills.value = Array.from({ length: res?.extraSkills || 0 }, () => '');
@@ -1558,6 +1596,20 @@ const finalRaceDisplay = computed(() => {
         : resolvedRace.value?.displayName || '';
 });
 
+const wizardFeatContext = computed(() => ({
+    stats: racialApplied.value.finalScores,
+    race: resolvedRace.value?.race?.name || customRaceName.value || '',
+    subrace: resolvedRace.value?.subrace?.name || '',
+    hasSpellcasting: Boolean(selectedClassObj.value && selectedClassObj.value.spellcasting?.type !== 'none'),
+    armorProficiencies: [
+        ...(selectedClassObj.value?.armor_proficiencies || []),
+        ...(resolvedRace.value?.armorProficiencies || []),
+    ],
+    hasMartialWeaponProficiency: Boolean(
+        selectedClassObj.value?.weapon_proficiencies?.some((w) => /martial/i.test(w))
+    ),
+}));
+
 const computedSummary = computed(() => {
     const lvl = Math.max(props.minLevel, Math.min(props.maxLevel, Number(startingLevel.value) || 1));
     const scores = racialApplied.value.finalScores;
@@ -1763,6 +1815,14 @@ const submitCharacter = async () => {
         );
         baseData.spellbook.slots = summary.syncedSlots.slots;
         baseData.spellbook.pact_magic = summary.syncedSlots.pactMagic;
+
+        if (resolvedRace.value?.grantsFeat && variantHumanFeatPayload.value) {
+            applyFeatToSheetData(baseData, {
+                ...variantHumanFeatPayload.value,
+                totalLevel: summary.level,
+                statsLocked: false,
+            });
+        }
 
         const payload = {
             name: heroName.value,

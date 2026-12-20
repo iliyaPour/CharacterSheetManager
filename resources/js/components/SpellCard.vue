@@ -38,6 +38,13 @@
                     </span>
 
                     <span
+                        v-if="spell.at_will"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/45 text-violet-200"
+                    >
+                        {{ t('featsSystem.atWillTag') }}
+                    </span>
+
+                    <span
                         v-if="spell.concentration"
                         class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300"
                     >
@@ -174,7 +181,7 @@
             <div class="flex flex-wrap items-center gap-2 shrink-0">
                 <!-- Cast Slot Level Selector (Upcasting for Level 1–8 spells) -->
                 <select
-                    v-if="canEdit && Number(spell.level) >= 1 && Number(spell.level) < 9"
+                    v-if="canEdit && !spell.at_will && Number(spell.level) >= 1 && Number(spell.level) < 9"
                     v-model.number="selectedCastLevel"
                     :aria-label="t('spells.castAtSlotLabel')"
                     :title="t('spells.castAtSlotLabel')"
@@ -199,7 +206,7 @@
                     <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
                     <span>{{ t('spells.castBtn') }}</span>
                     <span
-                        v-if="activeSlotInfo && activeSlotInfo.max > 0"
+                        v-if="!spell.at_will && activeSlotInfo && activeSlotInfo.max > 0"
                         dir="ltr"
                         class="font-mono text-[11px] tabular-nums inline-block opacity-85"
                     >
