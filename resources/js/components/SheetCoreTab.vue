@@ -733,6 +733,159 @@
                 </section>
             </div>
 
+            <!-- Dynamic Class Resources Tracker -->
+            <section
+                v-if="classResources.length > 0"
+                class="rounded-2xl bg-slate-950/60 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                        <AppIcon name="sparkles" icon-class="w-3.5 h-3.5 text-amber-400" />
+                        <span>{{ t('classSystem.resourcesTitle') }}</span>
+                    </h3>
+                </div>
+
+                <div class="space-y-2">
+                    <div
+                        v-for="res in classResources"
+                        :key="res.key"
+                        class="rounded-xl bg-slate-900/75 border border-slate-800/90 px-3 py-2.5 space-y-2"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span class="text-xs font-bold text-slate-100">
+                                    {{ t('classSystem.resources.' + res.key) }}
+                                </span>
+
+                                <span
+                                    v-if="res.resetsOn === 'short_rest'"
+                                    class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold"
+                                >
+                                    {{ t('classSystem.shortRestTag') }}
+                                </span>
+                                <span
+                                    v-else-if="res.resetsOn === 'long_rest'"
+                                    class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-semibold"
+                                >
+                                    {{ t('classSystem.longRestTag') }}
+                                </span>
+
+                                <span
+                                    v-if="res.badgeValue && res.key === 'barbarian_rages'"
+                                    dir="ltr"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 font-mono font-bold inline-block"
+                                >
+                                    {{ t('classSystem.resources.rage_damage') }} {{ res.badgeValue }}
+                                </span>
+                                <span
+                                    v-else-if="res.badgeValue && res.key === 'artificer' || (res.badgeValue && res.key === 'infused_items')"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold"
+                                >
+                                    {{ t('classSystem.resources.infusions_known', { count: res.badgeValue }) }}
+                                </span>
+                                <span
+                                    v-else-if="res.badgeValue && res.key === 'arcane_recovery'"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300 font-semibold"
+                                >
+                                    {{ t('classSystem.resources.arcane_recovery_levels', { count: res.badgeValue }) }}
+                                </span>
+                                <span
+                                    v-else-if="res.badgeValue && res.key === 'martial_arts'"
+                                    dir="ltr"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono font-bold inline-block"
+                                >
+                                    {{ res.badgeValue }}
+                                </span>
+                            </div>
+
+                            <!-- Roll button / Unlimited badge / Counter -->
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span
+                                    v-if="res.kind === 'unlimited'"
+                                    class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold"
+                                >
+                                    {{ t('classSystem.unlimitedTag') }}
+                                </span>
+
+                                <button
+                                    v-if="res.die"
+                                    type="button"
+                                    @click="triggerResourceRoll(res)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer"
+                                >
+                                    <AppIcon name="d20" icon-class="w-3 h-3" />
+                                    <span dir="ltr" class="font-mono inline-block">
+                                        {{ t('classSystem.useRollBtn', { die: res.die }) }}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Pips (<= 8 max) -->
+                        <div
+                            v-if="(res.kind === 'pips' || res.kind === 'pips_roll') && res.max > 0"
+                            dir="ltr"
+                            class="flex flex-wrap items-center gap-1.5"
+                        >
+                            <button
+                                v-for="pipIdx in res.max"
+                                :key="`${res.key}-pip-${pipIdx}`"
+                                type="button"
+                                :disabled="!canEdit"
+                                @click="toggleResourcePip(res, pipIdx)"
+                                class="w-5 h-5 rounded-full border transition cursor-pointer disabled:cursor-default"
+                                :class="
+                                    pipIdx <= resourceRemaining(res)
+                                        ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.45)] hover:bg-amber-300'
+                                        : 'bg-slate-950 border-slate-700 hover:border-amber-500/50'
+                                "
+                                :aria-label="`${t('classSystem.resources.' + res.key)} ${pipIdx}`"
+                            ></button>
+                            <span class="text-[11px] font-mono text-slate-400 ms-auto tabular-nums">
+                                {{ resourceRemaining(res) }}/{{ res.max }}
+                            </span>
+                        </div>
+
+                        <!-- Pool counter (Ki, Sorcery Points, Lay on Hands) -->
+                        <div
+                            v-else-if="res.kind === 'pool'"
+                            dir="ltr"
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="adjustResourceUsed(res, res.step || 1)"
+                                    class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-rose-300 cursor-pointer"
+                                >
+                                    -{{ res.step || 1 }}
+                                </button>
+                                <span class="font-mono text-sm font-extrabold text-amber-300 tabular-nums px-1.5">
+                                    {{ resourceRemaining(res) }} / {{ res.max }}
+                                </span>
+                                <button
+                                    v-if="canEdit"
+                                    type="button"
+                                    @click="adjustResourceUsed(res, -(res.step || 1))"
+                                    class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-emerald-300 cursor-pointer"
+                                >
+                                    +{{ res.step || 1 }}
+                                </button>
+                            </div>
+                            <button
+                                v-if="canEdit && resourceRemaining(res) < res.max"
+                                type="button"
+                                @click="resetResource(res)"
+                                class="text-[10px] font-semibold text-slate-400 hover:text-amber-300 underline cursor-pointer"
+                            >
+                                {{ t('classSystem.resetUsedBtn') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Attacks & Spellcasting Card -->
             <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1106,6 +1259,7 @@ import HpBar from './HpBar.vue';
 import EquipmentItemCard from './EquipmentItemCard.vue';
 import { useI18n } from '../composables/useI18n';
 import { parseDiceExpression } from '../utils/combatCalc';
+import { buildClassResources } from '../utils/classUtils';
 import { CURRENCY_RATES, calculateArmorClass } from '../data/yadollahEquipment';
 import {
     ABILITY_KEYS,
@@ -1174,6 +1328,7 @@ defineEmits([
     'toggleTwoHanded',
     'useConsumable',
     'removeEquipmentItem',
+    'rollClassResource',
 ]);
 
 const skillSearch = ref('');
@@ -1363,10 +1518,62 @@ const hpStatusBadge = computed(() => {
 });
 
 const parsedHitDiceMax = computed(() => {
-    const match = String(props.data.hit_dice?.total || '').match(/^(\d+)d/i);
-    if (match) return Math.max(1, parseInt(match[1], 10));
+    const matches = [...String(props.data.hit_dice?.total || '').matchAll(/(\d+)d\d+/gi)];
+    if (matches.length > 0) {
+        return Math.max(
+            1,
+            matches.reduce((sum, m) => sum + (parseInt(m[1], 10) || 0), 0)
+        );
+    }
     return Math.max(1, Number(props.level) || 1);
 });
+
+const classResources = computed(() =>
+    buildClassResources(props.data.classes || [], props.data.stats || {})
+);
+
+const ensureUsedMap = () => {
+    if (!props.data.class_resources_used || typeof props.data.class_resources_used !== 'object') {
+        props.data.class_resources_used = {};
+    }
+    return props.data.class_resources_used;
+};
+
+const resourceRemaining = (res) => {
+    const used = Math.max(0, Number(props.data.class_resources_used?.[res.key]) || 0);
+    return Math.max(0, res.max - used);
+};
+
+const toggleResourcePip = (res, pipIdx) => {
+    if (!props.canEdit || res.max <= 0) return;
+    const map = ensureUsedMap();
+    const available = resourceRemaining(res);
+    if (pipIdx <= available) {
+        map[res.key] = res.max - (pipIdx - 1);
+    } else {
+        map[res.key] = res.max - pipIdx;
+    }
+};
+
+const adjustResourceUsed = (res, deltaUsed) => {
+    if (!props.canEdit || res.max <= 0) return;
+    const map = ensureUsedMap();
+    const currentUsed = Math.max(0, Number(map[res.key]) || 0);
+    map[res.key] = Math.max(0, Math.min(res.max, currentUsed + deltaUsed));
+};
+
+const resetResource = (res) => {
+    if (!props.canEdit) return;
+    const map = ensureUsedMap();
+    map[res.key] = 0;
+};
+
+const triggerResourceRoll = (res) => {
+    if (props.canEdit && res.kind === 'pips_roll' && resourceRemaining(res) > 0) {
+        adjustResourceUsed(res, 1);
+    }
+    emit('rollClassResource', res);
+};
 
 const hitDiceRemaining = computed(() =>
     Math.max(0, parsedHitDiceMax.value - (Number(props.data.hit_dice?.spent) || 0))

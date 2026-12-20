@@ -579,6 +579,7 @@ import {
     SPELL_CLASSES,
     SPELL_SCHOOLS as YADOLLAH_SCHOOLS,
 } from '../data/yadollahSpells';
+import { findClassByIdOrName } from '../data/yadollahClasses';
 import { DAMAGE_TYPES } from '../utils/combatCalc';
 import {
     SPELL_SCHOOLS,
@@ -613,6 +614,10 @@ const props = defineProps({
     characterLevel: {
         type: Number,
         default: 1,
+    },
+    classEntries: {
+        type: Array,
+        default: () => [],
     },
 });
 
@@ -656,14 +661,35 @@ const matchedClassInfo = computed(() => {
         .trim()
         .toLowerCase();
 
-    const matchedStandard = STANDARD_CLASSES.filter((cls) =>
-        new RegExp(`\\b${cls.toLowerCase()}\\b`, 'i').test(combined)
-    ).map((c) => c.toLowerCase());
+    const matchedFromEntries = (props.classEntries || [])
+        .map((e) => findClassByIdOrName(e.classId))
+        .filter(Boolean)
+        .map((c) => c.id);
 
-    const rawTokens = combined
-        .split(/[\s/,;|()]+/)
-        .map((tok) => tok.trim())
-        .filter((tok) => tok.length >= 3);
+    const matchedStandard = Array.from(
+        new Set([
+            ...matchedFromEntries,
+            ...STANDARD_CLASSES.filter((cls) =>
+                new RegExp(`\\b${cls.toLowerCase()}\\b`, 'i').test(combined)
+            ).map((c) => c.toLowerCase()),
+        ])
+    );
+
+    const subclassTokens = (props.classEntries || []).flatMap((e) => {
+        const cls = findClassByIdOrName(e.classId);
+        const sub = cls?.subclasses?.find((s) => s.id === e.subclassId);
+        return sub ? sub.name.toLowerCase().split(/\s+/).filter((t) => t.length >= 4) : [];
+    });
+
+    const rawTokens = Array.from(
+        new Set([
+            ...subclassTokens,
+            ...combined
+                .split(/[\s/,;|()]+/)
+                .map((tok) => tok.trim())
+                .filter((tok) => tok.length >= 3),
+        ])
+    );
 
     const matchedCasters = SPELL_CLASSES.filter((c) =>
         matchedStandard.includes(c.toLowerCase())
@@ -686,6 +712,19 @@ const matchedClassInfo = computed(() => {
 });
 
 const maxAccessibleLevel = computed(() => {
+    if (Array.isArray(props.classEntries) && props.classEntries.length > 0) {
+        const levels = props.classEntries.map((e) => {
+            const cls = findClassByIdOrName(e.classId);
+            const sub = cls?.subclasses?.find((s) => s.id === e.subclassId);
+            if (sub && sub.caster_type === 'third') {
+                return Math.min(4, Math.ceil((Number(e.level) || 1) / 6));
+            }
+            if (!cls || cls.spellcasting?.type === 'none') return 0;
+            return getMaxAccessibleSpellLevel(cls.id, Number(e.level) || 1);
+        });
+        return Math.max(0, ...levels);
+    }
+
     const list = matchedClassInfo.value.matchedStandard;
     if (list.length === 0) {
         const canon = canonicalClass(props.characterClass) || props.characterClass;

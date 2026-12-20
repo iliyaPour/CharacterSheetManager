@@ -1,4 +1,9 @@
-import { inferHitDieSides, normalizeSpellbook } from './spellCalc.js';
+import {
+    inferHitDieSides,
+    normalizeSpellbook,
+    inferDefaultCastingAbilityFromClasses,
+} from './spellCalc.js';
+import { normalizeClassEntries } from './classUtils.js';
 
 export const ABILITY_KEYS = [
     { key: 'str', short: 'STR' },
@@ -157,9 +162,13 @@ const defaultSkills = () => {
     return out;
 };
 
-export const createDefaultSheetData = (className = '', level = 1, ownerName = '') => ({
-    player_name: ownerName || '',
-    background: '',
+export const createDefaultSheetData = (className = '', level = 1, ownerName = '') => {
+    const normalizedClasses = normalizeClassEntries(null, className, level);
+    return {
+        player_name: ownerName || '',
+        classes: normalizedClasses,
+        class_resources_used: {},
+        background: '',
     alignment: '',
     xp: 0,
     inspiration: false,
@@ -217,7 +226,8 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         spellcasting_class: className || '',
     },
     spells: '',
-});
+    };
+};
 
 export const normalizeSheetData = (
     incomingRaw,
@@ -324,7 +334,25 @@ export const normalizeSheetData = (
               ? incoming.notes
               : '';
 
+    const normalizedClasses = normalizeClassEntries(incoming.classes, className, level);
+
+    const rawUsedResources =
+        incoming.class_resources_used && typeof incoming.class_resources_used === 'object'
+            ? incoming.class_resources_used
+            : {};
+    const classResourcesUsed = {};
+    for (const [k, v] of Object.entries(rawUsedResources)) {
+        const safe = Math.max(0, Math.floor(Number(v) || 0));
+        if (safe > 0) classResourcesUsed[k] = safe;
+    }
+
     const normalizedSpellbook = normalizeSpellbook(incoming.spellbook, className);
+    if (!incoming.spellbook?.casting_ability && normalizedClasses.length > 0) {
+        normalizedSpellbook.casting_ability = inferDefaultCastingAbilityFromClasses(
+            normalizedClasses,
+            className
+        );
+    }
     normalizedSpellbook.spellcasting_class =
         typeof incoming.spellbook?.spellcasting_class === 'string'
             ? incoming.spellbook.spellcasting_class
@@ -333,6 +361,8 @@ export const normalizeSheetData = (
     return {
         ...defaults,
         ...incoming,
+        classes: normalizedClasses,
+        class_resources_used: classResourcesUsed,
         player_name:
             typeof incoming.player_name === 'string'
                 ? incoming.player_name

@@ -30,6 +30,8 @@ export const MULTI_DIE_ROLL_KINDS = [
     'consumable_heal',
     'consumable_effect',
     'hit_die',
+    'class_resource',
+    'level_up_hp',
 ];
 
 export const isMultiDieRollKind = (kind) => MULTI_DIE_ROLL_KINDS.includes(kind);
@@ -93,6 +95,12 @@ export const buildRollTitle = (entry, helpers) => {
     }
     if (entry.kind === 'hit_die') {
         return t('rest.hitDieRollTitle', { die: `d${entry.sides}` });
+    }
+    if (entry.kind === 'class_resource') {
+        return entry.label || t('classSystem.resourceRollTitle');
+    }
+    if (entry.kind === 'level_up_hp') {
+        return t('classSystem.levelUpHpRollTitle', { die: `d${entry.sides}` });
     }
     if (entry.kind === 'weapon_attack') {
         return `${localizeItemName(entry.item)} — ${t('dice.attackSuffix')}`;

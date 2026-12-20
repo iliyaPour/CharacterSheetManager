@@ -1,4 +1,5 @@
 import { getAbilityMod, formatSignedMod, parseDiceExpression } from './combatCalc.js';
+import { calculateSpellSlots, findClassByIdOrName } from '../data/yadollahClasses.js';
 
 export const SPELL_SCHOOLS = [
     'abjuration',
@@ -114,6 +115,67 @@ export const getDefaultSpellSlots = (className, characterLevel) => {
     return slots;
 };
 
+export const normalizePactMagic = (rawPact) => {
+    const incoming = rawPact && typeof rawPact === 'object' ? rawPact : {};
+    const max = Math.max(0, Math.min(4, Number(incoming.max) || 0));
+    const slotLevel = Math.max(1, Math.min(5, Number(incoming.slot_level) || 1));
+    const used = Math.max(0, Math.min(max, Number(incoming.used) || 0));
+    return { max, slot_level: slotLevel, used };
+};
+
+export const inferDefaultCastingAbilityFromClasses = (classEntries = [], fallbackClass = '') => {
+    if (Array.isArray(classEntries) && classEntries.length > 0) {
+        const sorted = [...classEntries]
+            .map((e) => ({
+                cls: findClassByIdOrName(e.classId || e.class),
+                level: Number(e.level) || 0,
+            }))
+            .filter((e) => e.cls && e.cls.spellcasting?.ability)
+            .sort((a, b) => b.level - a.level);
+
+        if (sorted.length > 0) {
+            return String(sorted[0].cls.spellcasting.ability).toLowerCase();
+        }
+    }
+    return inferDefaultCastingAbility(fallbackClass);
+};
+
+export const syncSpellSlotsFromClasses = (
+    classEntries = [],
+    existingSlots = {},
+    existingPact = null
+) => {
+    const result = calculateSpellSlots(classEntries);
+    const nextSlots = createEmptySlots();
+
+    for (let lvl = 1; lvl <= 9; lvl++) {
+        const key = String(lvl);
+        const nextMax = Math.max(0, Math.min(4, Number(result.slots?.[lvl]) || 0));
+        const prevUsed = Number(existingSlots?.[key]?.used) || 0;
+        nextSlots[key] = {
+            max: nextMax,
+            used: Math.min(prevUsed, nextMax),
+        };
+    }
+
+    const prevPactUsed = Number(existingPact?.used) || 0;
+    const pactMagic = result.pactMagic
+        ? {
+              max: result.pactMagic.slots,
+              slot_level: result.pactMagic.slotLevel,
+              used: Math.min(prevPactUsed, result.pactMagic.slots),
+          }
+        : { max: 0, slot_level: 1, used: 0 };
+
+    return {
+        slots: nextSlots,
+        pactMagic,
+        isMulticlassCaster: result.isMulticlassCaster,
+        effectiveCasterLevel: result.effectiveCasterLevel,
+        hasPactMagic: Boolean(result.pactMagic),
+    };
+};
+
 export const normalizeSpellbook = (rawSpellbook, className = '') => {
     const incoming = rawSpellbook && typeof rawSpellbook === 'object' ? rawSpellbook : {};
     const ability = CASTING_ABILITIES.includes(incoming.casting_ability)
@@ -146,6 +208,7 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
                 : className || '',
         casting_ability: ability,
         slots,
+        pact_magic: normalizePactMagic(incoming.pact_magic),
         prepared_spells: prepared,
         active_concentration:
             incoming.active_concentration && typeof incoming.active_concentration === 'object'

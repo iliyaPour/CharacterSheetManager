@@ -392,7 +392,7 @@
 
                 <!-- Right: 2x3 Official Metadata Grid -->
                 <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <!-- Row 1, Col 1: Class & Level -->
+                    <!-- Row 1, Col 1: Class & Level (Interactive 13-Class & Multiclass Badges) -->
                     <div>
                         <div class="flex items-center justify-between gap-1 mb-1">
                             <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -413,51 +413,53 @@
                                 {{ activeCampaignMeta.min_level }}–{{ activeCampaignMeta.max_level }}
                             </span>
                         </div>
-                        <div class="flex items-center gap-1.5">
-                            <div class="flex-1 min-w-0">
-                                <select
-                                    v-if="!customClassMode"
-                                    v-model="selectedClassOption"
-                                    :disabled="!canEdit"
-                                    class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs"
+
+                        <component
+                            :is="canEdit ? 'button' : 'div'"
+                            :type="canEdit ? 'button' : undefined"
+                            @click="canEdit && (classManagerOpen = true)"
+                            class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs text-start flex flex-wrap items-center justify-between gap-1.5 transition min-h-[36px]"
+                            :class="canEdit ? 'hover:border-amber-400/60 cursor-pointer' : ''"
+                            :title="canEdit ? t('classSystem.manageClassesBtn') : undefined"
+                        >
+                            <div v-if="classDisplayBadges.length > 0" class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span
+                                    v-for="badge in classDisplayBadges"
+                                    :key="'hdr-cls-' + badge.classId"
+                                    class="inline-flex items-center flex-wrap gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-[11px] font-semibold"
                                 >
-                                    <option value="">{{ t('sheet.fieldClassSelectPlaceholder') }}</option>
-                                    <option v-for="opt in classOptions" :key="opt.value" :value="opt.value">
-                                        {{ opt.label }}
-                                    </option>
-                                    <option v-if="canEdit" value="__custom__">{{ t('sheet.multiclassOption') }}</option>
-                                </select>
-                                <div v-else class="flex items-center gap-1">
-                                    <input
-                                        v-model="form.class"
-                                        :disabled="!canEdit"
-                                        type="text"
-                                        dir="auto"
-                                        :placeholder="t('sheet.fieldClassMulticlassPlaceholder')"
-                                        class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs"
-                                    />
-                                    <button
-                                        v-if="canEdit"
-                                        type="button"
-                                        @click="exitCustomClass"
-                                        class="p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
-                                        :title="t('sheet.backToListTitle')"
+                                    <span>{{ badge.className }}</span>
+                                    <span dir="ltr" class="font-mono font-bold text-white inline-block">{{ badge.level }}</span>
+                                    <span v-if="badge.subclassName" class="text-indigo-200">
+                                        · {{ badge.subclassName }}
+                                    </span>
+                                    <span
+                                        dir="ltr"
+                                        class="text-[9px] font-mono text-amber-300/80 bg-slate-950/60 px-1 rounded inline-block"
                                     >
-                                        <AppIcon name="x" icon-class="w-3 h-3" />
-                                    </button>
-                                </div>
+                                        {{ t('classSystem.pageRefPrefix') }} {{ badge.page }}
+                                    </span>
+                                </span>
                             </div>
-                            <input
-                                v-model.number="form.level"
-                                :disabled="!canEdit || statsLocked"
-                                type="number"
-                                dir="ltr"
-                                :min="levelInputBounds.min"
-                                :max="levelInputBounds.max"
-                                :aria-label="t('sheet.fieldLevel')"
-                                class="fantasy-input w-14 text-center py-2 rounded-xl text-xs font-mono font-bold tabular-nums disabled:opacity-70 shrink-0"
-                            />
-                        </div>
+
+                            <div v-else-if="form.class" class="flex items-center gap-1.5 min-w-0">
+                                <span class="font-semibold text-slate-100 truncate">{{ form.class }}</span>
+                                <span dir="ltr" class="font-mono font-bold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 text-[11px] inline-block">
+                                    L{{ form.level }}
+                                </span>
+                            </div>
+
+                            <span v-else class="text-slate-400 text-xs">
+                                {{ t('classSystem.selectClassPrompt') }}
+                            </span>
+
+                            <span
+                                v-if="canEdit"
+                                class="text-[10px] font-bold text-amber-400 shrink-0 ms-auto"
+                            >
+                                {{ t('classSystem.manageClassesBtn') }}
+                            </span>
+                        </component>
                     </div>
 
                     <!-- Row 1, Col 2: Background -->
@@ -589,20 +591,64 @@
                         </div>
                     </div>
 
-                    <!-- Row 2, Col 3: Experience Points (XP) -->
-                    <div>
-                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                            {{ t('sheet.fieldXp') }}
-                        </label>
-                        <input
-                            v-model.number="form.data.xp"
-                            :disabled="!canEdit"
-                            type="number"
-                            dir="ltr"
-                            min="0"
-                            step="10"
-                            class="fantasy-input w-full px-3 py-2 rounded-xl text-xs font-mono font-bold tabular-nums"
-                        />
+                    <!-- Row 2, Col 3: Experience Points (XP) & Progress Bar -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                {{ t('sheet.fieldXp') }}
+                            </label>
+                            <span class="text-[10px] font-semibold text-amber-300">
+                                {{ isRtl ? xpInfo.tier_fa : t('classSystem.tierLabel', { tier: xpInfo.tier }) }}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input
+                                v-model.number="form.data.xp"
+                                :disabled="!canEdit"
+                                type="number"
+                                dir="ltr"
+                                min="0"
+                                step="10"
+                                class="fantasy-input flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs font-mono font-bold tabular-nums"
+                            />
+                            <button
+                                v-if="canEdit && !statsLocked && totalCharacterLevel < levelInputBounds.max"
+                                type="button"
+                                @click="levelUpOpen = true"
+                                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer shrink-0 flex items-center gap-1"
+                                :class="
+                                    isXpLevelUpReady
+                                        ? 'bg-gradient-to-r from-emerald-500 to-amber-400 text-slate-950 shadow-[0_0_15px_rgba(52,211,153,0.55)] animate-pulse'
+                                        : 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300'
+                                "
+                            >
+                                <AppIcon name="sparkles" icon-class="w-3 h-3" />
+                                <span>
+                                    {{ isXpLevelUpReady ? t('classSystem.levelUpReadyBtn') : t('classSystem.levelUpManualBtn') }}
+                                </span>
+                            </button>
+                        </div>
+                        <!-- Slim XP Bar -->
+                        <div class="space-y-1">
+                            <div dir="ltr" class="w-full h-1.5 rounded-full bg-slate-900 border border-slate-800/80 overflow-hidden">
+                                <div
+                                    class="h-full rounded-full transition-all duration-300"
+                                    :class="isXpLevelUpReady ? 'bg-emerald-400' : 'bg-gradient-to-r from-amber-500 to-amber-300'"
+                                    :style="{ width: xpInfo.progressPercent + '%' }"
+                                ></div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                                <span v-if="xpInfo.nextLevelXp !== null" dir="ltr" class="font-mono tabular-nums inline-block">
+                                    {{ t('classSystem.xpNextLabel', { remaining: xpInfo.xpToNextLevel, next: xpInfo.level + 1 }) }}
+                                </span>
+                                <span v-else class="text-amber-300 font-semibold">
+                                    {{ t('classSystem.xpMaxLevel') }}
+                                </span>
+                                <span dir="ltr" class="font-mono tabular-nums text-slate-500 inline-block">
+                                    {{ xpInfo.progressPercent }}%
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -742,6 +788,7 @@
                     @toggle-two-handed="toggleEquipmentTwoHanded"
                     @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
+                    @roll-class-resource="rollClassResource"
                 />
 
                 <!-- Page 2: Appearance & Backstory -->
@@ -762,7 +809,9 @@
                     @select-casting-ability="selectCastingAbility"
                     @set-slot-max="setSlotMax"
                     @toggle-slot-pip="toggleSpellSlotPip"
+                    @toggle-pact-slot-pip="togglePactSlotPip"
                     @auto-fill-slots="autoFillSpellSlots"
+                    @sync-slots-from-classes="syncSlotsFromClasses"
                     @open-spell-picker="spellPickerOpen = true"
                     @roll-spell-attack-bonus="rollSpellAttackBonus"
                     @cast-spell="castSpell"
@@ -820,6 +869,7 @@
             :character-class="form.class"
             :spellcasting-class="form.data.spellbook?.spellcasting_class || ''"
             :character-level="Number(form.level) || 1"
+            :class-entries="form.data.classes || []"
             @close="spellPickerOpen = false"
             @add="addSpell"
         />
@@ -831,6 +881,34 @@
             :con-mod="getAbilityModifier(form.data.stats.con)"
             @close="shortRestOpen = false"
             @confirm="applyShortRest"
+        />
+
+        <!-- Class & Multiclass Manager Modal -->
+        <ClassManagerModal
+            :open="classManagerOpen"
+            :classes="form.data.classes || []"
+            :custom-class-text="form.class"
+            :stats="form.data.stats"
+            :can-edit="canEdit"
+            :stats-locked="statsLocked"
+            :min-level="levelInputBounds.min"
+            :max-level="levelInputBounds.max"
+            @close="classManagerOpen = false"
+            @apply="applyClassSetup"
+        />
+
+        <!-- Guided Level-Up Assistant Modal -->
+        <LevelUpModal
+            :open="levelUpOpen"
+            :classes="form.data.classes || []"
+            :stats="form.data.stats"
+            :hp="form.data.hp"
+            :can-edit="canEdit"
+            :stats-locked="statsLocked"
+            :max-level="levelInputBounds.max"
+            @close="levelUpOpen = false"
+            @confirm="applyLevelUp"
+            @roll-hit-die="rollLevelUpHitDie"
         />
     </form>
 </template>
@@ -849,7 +927,20 @@ import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import ItemPickerModal from '../components/ItemPickerModal.vue';
 import SpellPickerModal from '../components/SpellPickerModal.vue';
 import ShortRestModal from '../components/ShortRestModal.vue';
+import ClassManagerModal from '../components/ClassManagerModal.vue';
+import LevelUpModal from '../components/LevelUpModal.vue';
 import { useI18n } from '../composables/useI18n';
+import {
+    getLevelFromXp,
+    calculateHitDiceAndHp,
+    calculateSpellSlots,
+} from '../data/yadollahClasses';
+import {
+    formatClassesSummaryString,
+    getTotalClassLevel,
+    getClassDisplayBadges,
+    buildClassResources,
+} from '../utils/classUtils';
 import { calculateWeaponStats, parseDiceExpression } from '../utils/combatCalc';
 import {
     CONDITION_KEYS,
@@ -864,9 +955,11 @@ import {
 } from '../utils/sheetNormalizer';
 import {
     inferDefaultCastingAbility,
+    inferDefaultCastingAbilityFromClasses,
     getDefaultSpellSlots,
     inferHitDieSides,
     normalizeSpellbook,
+    syncSpellSlotsFromClasses,
     calculateSpellcastingStats,
     calculateSpellEffects,
 } from '../utils/spellCalc';
@@ -883,6 +976,7 @@ const router = useRouter();
 const toast = inject('toast', null);
 const currentUser = inject('currentUser', ref(null));
 const {
+    isRtl,
     t,
     abilityLabel,
     skillLabel,
@@ -926,6 +1020,8 @@ const activeTab = ref('core');
 const itemPickerOpen = ref(false);
 const spellPickerOpen = ref(false);
 const shortRestOpen = ref(false);
+const classManagerOpen = ref(false);
+const levelUpOpen = ref(false);
 const manualCastingAbility = ref(false);
 
 const customRaceMode = ref(false);
@@ -1074,6 +1170,22 @@ const resetForm = () => {
 
 const profBonus = computed(() => getProficiencyBonus(form.level));
 
+const classDisplayBadges = computed(() =>
+    getClassDisplayBadges(form.data.classes || [], { isRtl: isRtl.value })
+);
+
+const totalCharacterLevel = computed(() =>
+    Array.isArray(form.data.classes) && form.data.classes.length > 0
+        ? getTotalClassLevel(form.data.classes, form.level)
+        : Math.max(1, Math.min(20, Number(form.level) || 1))
+);
+
+const xpInfo = computed(() => getLevelFromXp(form.data.xp));
+
+const isXpLevelUpReady = computed(
+    () => xpInfo.value.level > totalCharacterLevel.value && totalCharacterLevel.value < 20
+);
+
 const passivePerception = computed(() =>
     getPassivePerception(
         form.data.stats,
@@ -1117,14 +1229,16 @@ const pageTabs = computed(() => {
 
 const spellStats = computed(() =>
     calculateSpellcastingStats({
-        class: canonicalClass(form.class) || form.class,
-        level: form.level,
+        class: form.data.classes?.[0]?.classId || canonicalClass(form.class) || form.class,
+        level: totalCharacterLevel.value,
         data: form.data,
     })
 );
 
 const inferredHitDie = computed(() =>
-    inferHitDieSides(canonicalClass(form.class) || form.class)
+    inferHitDieSides(
+        form.data.classes?.[0]?.classId || canonicalClass(form.class) || form.class
+    )
 );
 
 const adjustHp = (delta) => {
@@ -1167,9 +1281,13 @@ const longRest = () => {
             if (slot) slot.used = 0;
         }
     }
+    if (form.data.spellbook?.pact_magic) {
+        form.data.spellbook.pact_magic.used = 0;
+    }
     if (form.data.spellbook) {
         form.data.spellbook.active_concentration = null;
     }
+    form.data.class_resources_used = {};
 
     if (form.data.death_saves) {
         form.data.death_saves.successes = 0;
@@ -1194,9 +1312,25 @@ const applyShortRest = ({ count, sides }) => {
     form.data.hp.current = Math.min(cap, cur + total);
 
     if (form.data.hit_dice) {
-        const hdMatch = String(form.data.hit_dice.total || '').match(/^(\d+)d/i);
-        const hdMax = hdMatch ? Math.max(1, parseInt(hdMatch[1], 10)) : Math.max(1, Number(form.level) || 1);
+        const matches = [...String(form.data.hit_dice.total || '').matchAll(/(\d+)d\d+/gi)];
+        const hdMax =
+            matches.length > 0
+                ? Math.max(1, matches.reduce((sum, m) => sum + (parseInt(m[1], 10) || 0), 0))
+                : Math.max(1, Number(form.level) || 1);
         form.data.hit_dice.spent = Math.min(hdMax, (Number(form.data.hit_dice.spent) || 0) + count);
+    }
+
+    if (form.data.spellbook?.pact_magic) {
+        form.data.spellbook.pact_magic.used = 0;
+    }
+
+    if (form.data.class_resources_used && Array.isArray(form.data.classes)) {
+        const activeRes = buildClassResources(form.data.classes, form.data.stats);
+        for (const r of activeRes) {
+            if (r.resetsOn === 'short_rest') {
+                form.data.class_resources_used[r.key] = 0;
+            }
+        }
     }
 
     commitSheetRoll({
@@ -1297,6 +1431,149 @@ const autoFillSpellSlots = () => {
             level: form.level || 1,
         })
     );
+};
+
+const syncSlotsFromClasses = () => {
+    if (!canEdit.value || !form.data.spellbook) return;
+    const entries = form.data.classes || [];
+    if (entries.length === 0) {
+        autoFillSpellSlots();
+        return;
+    }
+    const synced = syncSpellSlotsFromClasses(
+        entries,
+        form.data.spellbook.slots,
+        form.data.spellbook.pact_magic
+    );
+    form.data.spellbook.slots = synced.slots;
+    form.data.spellbook.pact_magic = synced.pactMagic;
+    toast?.success(t('classSystem.slotsSyncedToast'));
+};
+
+const togglePactSlotPip = (pipIdx) => {
+    if (!canEdit.value || !form.data.spellbook) return;
+    if (!form.data.spellbook.pact_magic || Number(form.data.spellbook.pact_magic.max) <= 0) {
+        const calc = calculateSpellSlots(form.data.classes || []);
+        if (calc.pactMagic) {
+            form.data.spellbook.pact_magic = {
+                max: calc.pactMagic.slots,
+                slot_level: calc.pactMagic.slotLevel,
+                used: 0,
+            };
+        }
+    }
+    const pact = form.data.spellbook.pact_magic;
+    if (!pact || pact.max <= 0) return;
+
+    const available = Math.max(0, pact.max - (Number(pact.used) || 0));
+    if (pipIdx <= available) {
+        pact.used = pact.max - (pipIdx - 1);
+    } else {
+        pact.used = pact.max - pipIdx;
+    }
+};
+
+const applyClassSetup = ({ classes, customClassText }) => {
+    if (!canEdit.value) return;
+    if (Array.isArray(classes) && classes.length > 0) {
+        form.data.classes = classes;
+        form.class = formatClassesSummaryString(classes);
+        form.level = getTotalClassLevel(classes, form.level);
+        if (form.data.hit_dice) {
+            form.data.hit_dice.total = calculateHitDiceAndHp(
+                classes,
+                form.data.stats?.con ?? 10
+            ).hitDiceDisplay;
+        }
+        if (!manualCastingAbility.value && form.data.spellbook) {
+            form.data.spellbook.casting_ability = inferDefaultCastingAbilityFromClasses(
+                classes,
+                form.class
+            );
+        }
+    } else {
+        form.data.classes = [];
+        form.class = String(customClassText || '').trim();
+    }
+};
+
+const rollLevelUpHitDie = ({ sides, rolled, conMod, gain }) => {
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: 'level_up_hp',
+        sides,
+        mode: 'normal',
+        rolls: [rolled],
+        chosenIndex: 0,
+        natural: rolled,
+        modifier: conMod,
+        total: gain,
+        isCrit: false,
+        isFumble: false,
+    });
+};
+
+const applyLevelUp = ({
+    updatedClasses,
+    className,
+    newClassLevel,
+    hpGain,
+    newMaxHp,
+    newCurrentHp,
+    hitDiceDisplay,
+    appendFeaturesText,
+}) => {
+    if (!canEdit.value || statsLocked.value) return;
+    form.data.classes = updatedClasses;
+    form.class = formatClassesSummaryString(updatedClasses);
+    form.level = getTotalClassLevel(updatedClasses, form.level);
+    form.data.hp.max = newMaxHp;
+    form.data.hp.current = newCurrentHp;
+    if (form.data.hit_dice) {
+        form.data.hit_dice.total = hitDiceDisplay;
+    }
+    if (appendFeaturesText) {
+        const existing = String(form.data.features_traits || '').trim();
+        form.data.features_traits = existing
+            ? `${existing}\n${appendFeaturesText}`
+            : appendFeaturesText;
+    }
+    if (!manualCastingAbility.value && form.data.spellbook) {
+        form.data.spellbook.casting_ability = inferDefaultCastingAbilityFromClasses(
+            updatedClasses,
+            form.class
+        );
+    }
+    toast?.success(
+        t('classSystem.levelUpDoneToast', {
+            name: className,
+            level: newClassLevel,
+            gain: hpGain,
+        })
+    );
+};
+
+const rollClassResource = (res) => {
+    if (!res?.die) return;
+    const parsed = parseDiceExpression(String(res.die));
+    if (!parsed) return;
+    const rolls = Array.from({ length: parsed.count }, () => randomDie(parsed.sides));
+    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
+    const total = Math.max(0, diceSum + parsed.flatBonus);
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: 'class_resource',
+        label: t('classSystem.resources.' + res.key),
+        sides: parsed.sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: diceSum,
+        modifier: parsed.flatBonus,
+        total,
+        isCrit: false,
+        isFumble: false,
+    });
 };
 
 const addSpell = (spellPayload) => {
@@ -2293,7 +2570,11 @@ const saveSheet = async () => {
     saving.value = true;
     savedMessage.value = '';
 
-    // Keep legacy text mirrors synced for full backward compatibility
+    // Keep legacy text mirrors & class summary synced for full backward compatibility
+    if (Array.isArray(form.data.classes) && form.data.classes.length > 0) {
+        form.class = formatClassesSummaryString(form.data.classes, form.class);
+        form.level = getTotalClassLevel(form.data.classes, form.level);
+    }
     form.data.notes = form.data.features_traits;
     form.data.inventory = form.data.equipment_notes;
 
