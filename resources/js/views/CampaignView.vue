@@ -301,13 +301,24 @@
                     </p>
                 </div>
 
-                <router-link
-                    :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
-                    class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition shrink-0"
-                >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('campaign.addMyCharacter') }}</span>
-                </router-link>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        @click="wizardOpen = true"
+                        class="inline-flex items-center justify-center gap-1.5 text-sm bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+                    >
+                        <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.launchBtn') }}</span>
+                    </button>
+
+                    <router-link
+                        :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
+                        class="inline-flex items-center justify-center gap-1.5 text-sm bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold px-3.5 py-2 rounded-xl transition"
+                    >
+                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.blankSheetBtn') }}</span>
+                    </router-link>
+                </div>
             </div>
 
             <!-- Player Privacy Info Strip -->
@@ -324,13 +335,23 @@
                 class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-10 text-center space-y-3"
             >
                 <p class="text-slate-400 text-sm">{{ t('campaign.noPartySheets') }}</p>
-                <router-link
-                    :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
-                    class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
-                >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('campaign.createFirstHero') }}</span>
-                </router-link>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                        type="button"
+                        @click="wizardOpen = true"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer"
+                    >
+                        <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.launchBtn') }}</span>
+                    </button>
+                    <router-link
+                        :to="{ name: 'sheet-create', query: { campaign_id: campaign.id } }"
+                        class="inline-flex items-center gap-2 text-xs font-bold text-amber-400 hover:text-amber-300 transition"
+                    >
+                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                        <span>{{ t('campaign.createFirstHero') }}</span>
+                    </router-link>
+                </div>
             </div>
 
             <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -687,6 +708,15 @@
             @started="onCombatStarted"
         />
 
+        <!-- Guided Character Creation Wizard -->
+        <CharacterWizardModal
+            :open="wizardOpen"
+            :campaign-id="campaign ? campaign.id : null"
+            :min-level="isDm ? 1 : Number(campaign?.min_level) || 1"
+            :max-level="isDm ? 20 : Number(campaign?.max_level) || 20"
+            @close="wizardOpen = false"
+        />
+
         <!-- Built-in Quick D20 Dice Roller -->
         <DiceRoller
             v-model:open="diceOpen"
@@ -712,6 +742,7 @@ import CombatQueueStrip from '../components/CombatQueueStrip.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
 import DmSettingsModal from '../components/DmSettingsModal.vue';
+import CharacterWizardModal from '../components/CharacterWizardModal.vue';
 import DiceRoller from '../components/DiceRoller.vue';
 import { useI18n } from '../composables/useI18n';
 import {
@@ -779,6 +810,7 @@ const rulesExpanded = ref(false);
 
 const dmSettingsOpen = ref(false);
 const dmSettingsTab = ref('campaign');
+const wizardOpen = ref(false);
 
 const HERO_THEME_MAP = {
     amber: {

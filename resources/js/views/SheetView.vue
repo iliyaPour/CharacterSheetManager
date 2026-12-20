@@ -184,6 +184,40 @@
             </div>
         </section>
 
+        <!-- Creation Mode Choice Banner (Guided Wizard vs Quick/Blank Sheet) -->
+        <div
+            v-if="isCreate"
+            class="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-emerald-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-start"
+        >
+            <div class="flex items-start sm:items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                    <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                </span>
+                <div class="min-w-0">
+                    <strong class="block text-xs sm:text-sm font-bold text-amber-200">
+                        {{ t('wizard.createChoiceTitle') }}
+                    </strong>
+                    <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5">
+                        {{ t('wizard.createChoiceSubtitle') }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    @click="wizardOpen = true"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer"
+                >
+                    <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('wizard.launchBtn') }}</span>
+                </button>
+                <span class="text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                    {{ t('wizard.blankSheetBtn') }}
+                </span>
+            </div>
+        </div>
+
         <!-- Read-Only Spectator Banner -->
         <div
             v-if="!canEdit"
@@ -464,9 +498,18 @@
 
                     <!-- Row 1, Col 2: Background -->
                     <div>
-                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                            {{ t('sheet.fieldBackground') }}
-                        </label>
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                {{ t('sheet.fieldBackground') }}
+                            </label>
+                            <button
+                                type="button"
+                                @click="openRaceBgPicker('backgrounds')"
+                                class="text-[10px] font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                            >
+                                {{ t('raceBgPicker.browseBtn') }}
+                            </button>
+                        </div>
                         <select
                             v-if="!customBackgroundMode"
                             v-model="selectedBackgroundOption"
@@ -517,9 +560,18 @@
 
                     <!-- Row 2, Col 1: Race -->
                     <div>
-                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                            {{ t('sheet.fieldRace') }}
-                        </label>
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                {{ t('sheet.fieldRace') }}
+                            </label>
+                            <button
+                                type="button"
+                                @click="openRaceBgPicker('races')"
+                                class="text-[10px] font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                            >
+                                {{ t('raceBgPicker.browseBtn') }}
+                            </button>
+                        </div>
                         <select
                             v-if="!customRaceMode"
                             v-model="selectedRaceOption"
@@ -910,6 +962,25 @@
             @confirm="applyLevelUp"
             @roll-hit-die="rollLevelUpHitDie"
         />
+
+        <!-- Guided Character Creation Wizard -->
+        <CharacterWizardModal
+            :open="wizardOpen"
+            :campaign-id="form.campaign_id ? Number(form.campaign_id) : null"
+            :min-level="levelInputBounds.min"
+            :max-level="levelInputBounds.max"
+            @close="wizardOpen = false"
+        />
+
+        <!-- Race, Background & Languages Reference / Quick Picker -->
+        <RaceBackgroundPickerModal
+            :open="raceBgPickerOpen"
+            :initial-tab="raceBgPickerTab"
+            :can-edit="canEdit"
+            @close="raceBgPickerOpen = false"
+            @apply-race="applyPickedRace"
+            @apply-background="applyPickedBackground"
+        />
     </form>
 </template>
 
@@ -929,6 +1000,8 @@ import SpellPickerModal from '../components/SpellPickerModal.vue';
 import ShortRestModal from '../components/ShortRestModal.vue';
 import ClassManagerModal from '../components/ClassManagerModal.vue';
 import LevelUpModal from '../components/LevelUpModal.vue';
+import CharacterWizardModal from '../components/CharacterWizardModal.vue';
+import RaceBackgroundPickerModal from '../components/RaceBackgroundPickerModal.vue';
 import { useI18n } from '../composables/useI18n';
 import {
     getLevelFromXp,
@@ -1022,6 +1095,9 @@ const spellPickerOpen = ref(false);
 const shortRestOpen = ref(false);
 const classManagerOpen = ref(false);
 const levelUpOpen = ref(false);
+const wizardOpen = ref(false);
+const raceBgPickerOpen = ref(false);
+const raceBgPickerTab = ref('races');
 const manualCastingAbility = ref(false);
 
 const customRaceMode = ref(false);
@@ -1549,6 +1625,48 @@ const applyLevelUp = ({
             name: className,
             level: newClassLevel,
             gain: hpGain,
+        })
+    );
+};
+
+const openRaceBgPicker = (tab = 'races') => {
+    raceBgPickerTab.value = tab;
+    raceBgPickerOpen.value = true;
+};
+
+const applyPickedRace = ({ resolved, appendTraits }) => {
+    if (!canEdit.value || !resolved) return;
+    form.race = resolved.displayName;
+    customRaceMode.value = !canonicalRace(form.race);
+    form.data.speed = resolved.speed;
+
+    if (appendTraits && resolved.traits?.length) {
+        const line = `[${resolved.displayName}] ${resolved.traits
+            .map((tr) => (isRtl.value ? tr.name_fa : tr.name))
+            .join(' · ')}`;
+        const existing = String(form.data.features_traits || '').trim();
+        form.data.features_traits = existing ? `${existing}\n${line}` : line;
+    }
+    toast?.success(
+        t('raceBgPicker.appliedRaceToast', {
+            name: isRtl.value ? resolved.displayName_fa : resolved.displayName,
+        })
+    );
+};
+
+const applyPickedBackground = ({ background, appendTraits }) => {
+    if (!canEdit.value || !background) return;
+    form.data.background = background.name;
+    customBackgroundMode.value = !canonicalBackground(background.name);
+
+    if (appendTraits) {
+        const line = `[${background.name}] ${background.feature_name}: ${background.feature_summary_fa}`;
+        const existing = String(form.data.features_traits || '').trim();
+        form.data.features_traits = existing ? `${existing}\n${line}` : line;
+    }
+    toast?.success(
+        t('raceBgPicker.appliedBackgroundToast', {
+            name: isRtl.value ? background.name_fa : background.name,
         })
     );
 };

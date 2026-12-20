@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue';
 import en from '../i18n/en';
 import fa from '../i18n/fa';
 import { STANDARD_BACKGROUNDS, STANDARD_ALIGNMENTS } from '../utils/sheetNormalizer';
+import { YADOLLAH_RACES } from '../data/yadollahRacesBackgrounds';
 
 const STORAGE_KEY = 'dnd_lang';
 
@@ -160,7 +161,20 @@ export function useI18n() {
     const localizeRace = (value) => {
         if (!value) return translate('dashboard.unknownRace');
         const canonical = findCanonicalMatch(STANDARD_RACES, value);
-        return canonical ? translate(`races.${canonical}`) : value;
+        if (canonical) return translate(`races.${canonical}`);
+
+        const norm = String(value).trim().toLowerCase();
+        for (const r of YADOLLAH_RACES) {
+            if (r.name.toLowerCase() === norm) {
+                return lang.value === 'fa' ? r.name_fa : r.name;
+            }
+            for (const s of r.subraces || []) {
+                if (s.name.toLowerCase() === norm) {
+                    return lang.value === 'fa' ? s.name_fa : s.name;
+                }
+            }
+        }
+        return value;
     };
 
     const localizeClass = (value) => {

@@ -268,13 +268,23 @@
                     <AppIcon name="scroll" icon-class="w-5 h-5 text-amber-400" />
                     <span>{{ t('dashboard.mySheets') }}</span>
                 </h2>
-                <router-link
-                    to="/sheets/create"
-                    class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300 transition shrink-0"
-                >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('dashboard.createCharacterLink') }}</span>
-                </router-link>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                        type="button"
+                        @click="wizardOpen = true"
+                        class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 transition cursor-pointer"
+                    >
+                        <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.launchBtn') }}</span>
+                    </button>
+                    <router-link
+                        to="/sheets/create"
+                        class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300 transition shrink-0"
+                    >
+                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.blankSheetBtn') }}</span>
+                    </router-link>
+                </div>
             </div>
 
             <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -294,13 +304,23 @@
                 class="rounded-2xl bg-slate-900/40 border border-dashed border-slate-800 p-8 text-center space-y-3"
             >
                 <p class="text-slate-400 text-sm">{{ t('dashboard.noSheets') }}</p>
-                <router-link
-                    to="/sheets/create"
-                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition"
-                >
-                    <AppIcon name="plus" icon-class="w-4 h-4" />
-                    <span>{{ t('dashboard.forgeNewCharacter') }}</span>
-                </router-link>
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                        type="button"
+                        @click="wizardOpen = true"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-sm transition cursor-pointer"
+                    >
+                        <AppIcon name="sparkles" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.launchBtn') }}</span>
+                    </button>
+                    <router-link
+                        to="/sheets/create"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm transition"
+                    >
+                        <AppIcon name="plus" icon-class="w-4 h-4" />
+                        <span>{{ t('wizard.blankSheetBtn') }}</span>
+                    </router-link>
+                </div>
             </div>
 
             <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -390,6 +410,11 @@
                 </div>
             </div>
         </section>
+        <!-- Guided Character Creation Wizard -->
+        <CharacterWizardModal
+            :open="wizardOpen"
+            @close="wizardOpen = false"
+        />
     </div>
 </template>
 
@@ -399,6 +424,7 @@ import { useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
+import CharacterWizardModal from '../components/CharacterWizardModal.vue';
 import { useI18n } from '../composables/useI18n';
 import { useSessionHub, formatPlaytime } from '../composables/useSessionHub';
 
@@ -422,6 +448,7 @@ const joining = ref(false);
 const joinError = ref('');
 
 const copiedCode = ref('');
+const wizardOpen = ref(false);
 
 const formatPlayersCount = (count) => {
     const safeCount = Number(count) || 0;
