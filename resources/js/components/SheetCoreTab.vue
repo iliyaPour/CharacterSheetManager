@@ -5,8 +5,14 @@
             <!-- 6 Ability Score Medallions -->
             <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
-                        {{ t('sheet.abilityScoresTitle') }}
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                        <span>{{ t('sheet.abilityScoresTitle') }}</span>
+                        <span
+                            v-if="exhaustionEffects.disadvantageAbilityChecks"
+                            class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 normal-case tracking-normal"
+                        >
+                            {{ t('rulesSystem.disadvShort') }}
+                        </span>
                     </h3>
                     <span
                         v-if="statsLocked"
@@ -115,9 +121,17 @@
 
             <!-- Saving Throws -->
             <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2.5">
-                <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
-                    {{ t('sheet.savingThrowsTitle') }}
-                </h3>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
+                        {{ t('sheet.savingThrowsTitle') }}
+                    </h3>
+                    <span
+                        v-if="exhaustionEffects.disadvantageAttacksAndSaves"
+                        class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200"
+                    >
+                        {{ t('rulesSystem.disadvShort') }}
+                    </span>
+                </div>
 
                 <div class="space-y-1.5">
                     <div
@@ -148,6 +162,13 @@
                                 :class="data.saving_throws[stat.key]?.proficient ? 'text-amber-200' : 'text-slate-200'"
                             >
                                 {{ abilityLabel(stat.key) }}
+                            </span>
+                            <span
+                                v-if="stat.key === 'dex' && coverBonusInfo.dexSaveBonus > 0"
+                                dir="ltr"
+                                class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-300 shrink-0 inline-block"
+                            >
+                                +{{ coverBonusInfo.dexSaveBonus }}
                             </span>
                         </div>
 
@@ -182,8 +203,14 @@
             <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300">
-                            {{ t('sheet.skillsSectionTitle') }}
+                        <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
+                            <span>{{ t('sheet.skillsSectionTitle') }}</span>
+                            <span
+                                v-if="exhaustionEffects.disadvantageAbilityChecks"
+                                class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 normal-case tracking-normal"
+                            >
+                                {{ t('rulesSystem.disadvShort') }}
+                            </span>
                         </h3>
                         <p class="text-[10px] text-slate-500 mt-0.5">
                             {{ t('sheet.proficiencyCycleHint') }}
@@ -394,6 +421,19 @@
                             class="w-14 text-center bg-transparent font-mono text-2xl font-extrabold tabular-nums text-sky-300 focus:outline-none focus:ring-1 focus:ring-sky-400/50 rounded-lg mt-0.5 disabled:opacity-90"
                             :aria-label="t('sheet.acAria')"
                         />
+                        <span
+                            v-if="coverBonusInfo.acBonus > 0"
+                            dir="ltr"
+                            class="mt-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/45 text-sky-200 inline-block"
+                        >
+                            {{ t('rulesSystem.coverAcDexPill', { bonus: coverBonusInfo.acBonus }) }}
+                        </span>
+                        <span
+                            v-else-if="coverBonusInfo.blocksDirectTarget"
+                            class="mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/45 text-indigo-200"
+                        >
+                            {{ t('rulesSystem.coverFullPill') }}
+                        </span>
                     </div>
 
                     <!-- Initiative -->
@@ -441,6 +481,37 @@
                             :aria-label="t('sheet.speedAria')"
                         />
                         <span class="text-[9px] font-mono text-slate-500 mt-0.5">{{ t('sheet.speedUnit') }}</span>
+                        <span
+                            v-if="exhaustionEffects.speedMultiplier < 1"
+                            dir="ltr"
+                            class="mt-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-200 inline-block"
+                        >
+                            {{ t('rulesSystem.effectiveSpeedLabel') }}: {{ effectiveSpeed }} {{ t('sheet.speedUnit') }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Tactical Cover Quick Selector -->
+                <div class="pt-2 border-t border-slate-800/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                    <span class="font-bold uppercase tracking-wider text-slate-400">
+                        {{ t('rulesSystem.coverLabel') }}:
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1">
+                        <button
+                            v-for="cov in coverOptions"
+                            :key="cov.id"
+                            type="button"
+                            :disabled="!canEdit"
+                            @click="data.active_cover = cov.id"
+                            class="px-2 py-0.5 rounded-lg border font-semibold transition cursor-pointer disabled:cursor-default"
+                            :class="
+                                (data.active_cover || 'none') === cov.id
+                                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                            "
+                        >
+                            {{ cov.label }}
+                        </button>
                     </div>
                 </div>
 
@@ -512,6 +583,12 @@
                         >
                             {{ hpStatusBadge.label }}
                         </span>
+                        <span
+                            v-if="exhaustionEffects.isDead"
+                            class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-600/30 border border-rose-500 text-rose-200 animate-pulse"
+                        >
+                            {{ t('rulesSystem.exhaustionDeadBadge') }}
+                        </span>
                     </div>
                     <span dir="ltr" class="text-xs font-mono tabular-nums text-slate-400 inline-block">
                         {{ hpPercentage }}%
@@ -547,6 +624,13 @@
                             min="1"
                             class="w-full text-center bg-transparent font-mono text-lg font-bold tabular-nums text-slate-200 focus:outline-none mt-0.5"
                         />
+                        <span
+                            v-if="exhaustionEffects.maxHpMultiplier < 1"
+                            dir="ltr"
+                            class="block mt-0.5 text-[9px] font-mono font-bold text-rose-300"
+                        >
+                            {{ t('rulesSystem.effectiveMaxHpLabel') }}: {{ Math.floor((Number(data.hp.max) || 1) * exhaustionEffects.maxHpMultiplier) }}
+                        </span>
                     </div>
                     <div class="rounded-xl bg-slate-900/90 border border-sky-500/30 p-2">
                         <span class="block text-[9px] font-bold uppercase text-sky-300">
@@ -1396,6 +1480,7 @@ import { useI18n } from '../composables/useI18n';
 import { parseDiceExpression } from '../utils/combatCalc';
 import { buildClassResources } from '../utils/classUtils';
 import { CURRENCY_RATES, calculateArmorClass } from '../data/yadollahEquipment';
+import { getExhaustionEffects, getCoverBonus } from '../data/yadollahRules';
 import {
     ABILITY_KEYS,
     SKILL_LIST,
@@ -1515,6 +1600,27 @@ const skillSearch = ref('');
 const proficientOnly = ref(false);
 const hpDelta = ref(5);
 const currencyInfoOpen = ref(false);
+
+const exhaustionEffects = computed(() =>
+    getExhaustionEffects(props.data.exhaustion_level || 0)
+);
+
+const effectiveSpeed = computed(() => {
+    const base = parseInt(String(props.data.speed ?? 30), 10);
+    if (!Number.isFinite(base)) return 0;
+    return Math.floor(base * exhaustionEffects.value.speedMultiplier);
+});
+
+const coverBonusInfo = computed(() =>
+    getCoverBonus(props.data.active_cover || 'none')
+);
+
+const coverOptions = computed(() => [
+    { id: 'none', label: t('rulesSystem.coverNone') },
+    { id: 'half', label: t('rulesSystem.coverHalf') },
+    { id: 'three-quarters', label: t('rulesSystem.coverThreeQuarters') },
+    { id: 'full', label: t('rulesSystem.coverFull') },
+]);
 
 const isShieldItem = (item) =>
     item?.category === 'shield' ||

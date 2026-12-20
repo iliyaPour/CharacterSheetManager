@@ -77,6 +77,19 @@
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <label class="text-xs font-semibold text-slate-300">
+                        {{ t('rulesSystem.coverLabel') }}:
+                    </label>
+                    <select
+                        v-model="form.data.active_cover"
+                        class="fantasy-input min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs"
+                    >
+                        <option value="none">{{ t('rulesSystem.coverNone') }}</option>
+                        <option value="half">{{ t('rulesSystem.coverHalf') }}</option>
+                        <option value="three-quarters">{{ t('rulesSystem.coverThreeQuarters') }}</option>
+                        <option value="full">{{ t('rulesSystem.coverFull') }}</option>
+                    </select>
+
+                    <label class="text-xs font-semibold text-slate-300">
                         {{ t('combat.targetEnemyLabel') }}:
                     </label>
                     <select
@@ -311,11 +324,37 @@
                             <span>{{ t('sheet.passivePerBadge') }}</span>
                             <span dir="ltr" class="inline-block tabular-nums text-amber-300">{{ passivePerception }}</span>
                         </span>
+
+                        <!-- Active Concentration Pill -->
+                        <span
+                            v-if="form.data.concentration_spell"
+                            class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-400/50 text-violet-200 shadow-[0_0_16px_-6px_rgba(167,139,250,0.75)]"
+                        >
+                            <span class="w-2 h-2 rounded-full bg-violet-400 animate-pulse shrink-0"></span>
+                            <span>{{ t('rulesSystem.concentratingLabel') }}:</span>
+                            <strong class="text-white">{{ localizeItemName(form.data.concentration_spell) }}</strong>
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                @click="dropConcentration"
+                                class="ms-1 px-1.5 py-0.5 rounded bg-slate-950/70 hover:bg-rose-500/30 text-[10px] text-slate-200 hover:text-rose-200 transition cursor-pointer"
+                            >
+                                × {{ t('rulesSystem.dropConcBtn') }}
+                            </button>
+                        </span>
                     </div>
                 </div>
 
                 <!-- Action Toolbar -->
                 <div class="flex flex-wrap items-center gap-2 w-full xl:w-auto shrink-0">
+                    <button
+                        type="button"
+                        @click="rulesDrawerOpen = true"
+                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-semibold text-slate-200 hover:text-amber-300 transition cursor-pointer"
+                    >
+                        <AppIcon name="scroll" icon-class="w-4 h-4 text-amber-400" />
+                        <span>{{ t('rulesSystem.rulesDrawerBtn') }}</span>
+                    </button>
                     <button
                         v-if="form.campaign_id"
                         type="button"
@@ -343,7 +382,7 @@
                     <template v-if="canEdit">
                         <button
                             type="button"
-                            @click="shortRestOpen = true"
+                            @click="openRestModal('short')"
                             class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-semibold text-sky-300 transition cursor-pointer"
                             :title="t('rest.shortRestTitle')"
                         >
@@ -353,7 +392,7 @@
 
                         <button
                             type="button"
-                            @click="longRest"
+                            @click="openRestModal('long')"
                             class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-xs font-semibold text-emerald-300 transition cursor-pointer"
                             :title="t('rest.longRestTitle')"
                         >
@@ -723,6 +762,37 @@
                     </option>
                 </select>
 
+                <!-- Quick Exhaustion Level 0–6 Stepper -->
+                <div
+                    v-if="canEdit"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs"
+                >
+                    <span class="text-[11px] font-semibold text-slate-300">
+                        {{ t('rulesSystem.exhaustionQuickLabel') }}
+                    </span>
+                    <div dir="ltr" class="inline-flex items-center gap-1 font-mono text-[11px]">
+                        <button
+                            type="button"
+                            :disabled="(form.data.exhaustion_level || 0) <= 0"
+                            @click="setExhaustionLevel((form.data.exhaustion_level || 0) - 1)"
+                            class="px-1 text-slate-300 hover:text-white cursor-pointer disabled:opacity-35"
+                        >
+                            −
+                        </button>
+                        <strong class="text-amber-300 tabular-nums">
+                            {{ form.data.exhaustion_level || 0 }}
+                        </strong>
+                        <button
+                            type="button"
+                            :disabled="(form.data.exhaustion_level || 0) >= 6"
+                            @click="setExhaustionLevel((form.data.exhaustion_level || 0) + 1)"
+                            class="px-1 text-slate-300 hover:text-white cursor-pointer disabled:opacity-35"
+                        >
+                            +
+                        </button>
+                    </div>
+                </div>
+
                 <span
                     v-if="form.data.conditions.length === 0"
                     class="text-xs text-slate-500 italic"
@@ -774,6 +844,69 @@
                         <AppIcon name="x" icon-class="w-3 h-3" />
                     </button>
                 </div>
+            </div>
+        </section>
+
+        <!-- Concentration Save Required Prompt -->
+        <section
+            v-if="concentrationPrompt && form.data.concentration_spell"
+            class="rounded-2xl p-4 bg-gradient-to-r from-violet-500/20 via-slate-900/95 to-amber-500/10 border border-violet-400/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-start shadow-[0_12px_30px_-14px_rgba(167,139,250,0.5)]"
+            role="alert"
+        >
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-violet-200">
+                        {{ t('rulesSystem.concCheckTitle') }}
+                    </span>
+                    <span
+                        dir="ltr"
+                        class="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-300/50 text-white inline-block"
+                    >
+                        {{ t('rulesSystem.concDcBadge', { dc: concentrationPrompt.dc }) }}
+                    </span>
+                    <span
+                        v-if="concentrationPrompt.advantage"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200"
+                    >
+                        {{ t('rulesSystem.concWarCasterAdv') }}
+                    </span>
+                </div>
+                <p class="text-xs text-slate-200">
+                    {{
+                        t('rulesSystem.concCheckSubtitle', {
+                            dmg: concentrationPrompt.damageTaken,
+                            spell: localizeItemName(form.data.concentration_spell),
+                        })
+                    }}
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    @click="rollConcentrationSave"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+                >
+                    <AppIcon name="d20" icon-class="w-4 h-4" />
+                    <span>{{ t('rulesSystem.concRollBtn') }}</span>
+                </button>
+                <button
+                    v-if="concentrationPrompt.failed"
+                    type="button"
+                    @click="dropConcentration"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs transition cursor-pointer"
+                >
+                    <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('rulesSystem.concFailedDropBtn') }}</span>
+                </button>
+                <button
+                    type="button"
+                    @click="concentrationPrompt = null"
+                    class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                    :aria-label="t('common.cancel')"
+                >
+                    <AppIcon name="x" icon-class="w-4 h-4" />
+                </button>
             </div>
         </section>
 
@@ -936,13 +1069,28 @@
             @add="addSpell"
         />
 
-        <!-- Short Rest Hit Die Modal -->
-        <ShortRestModal
-            :open="shortRestOpen"
+        <!-- Short & Long Rest Modal -->
+        <RestModal
+            :open="restModalOpen"
+            :initial-tab="restModalTab"
             :default-sides="inferredHitDie"
             :con-mod="getAbilityModifier(form.data.stats.con)"
-            @close="shortRestOpen = false"
-            @confirm="applyShortRest"
+            :total-hit-dice="totalHitDiceCount"
+            :spent-hit-dice="Number(form.data.hit_dice?.spent) || 0"
+            :current-hp="Number(form.data.hp?.current) || 0"
+            :max-hp="Number(form.data.hp?.max) || 1"
+            :exhaustion-level="Number(form.data.exhaustion_level) || 0"
+            :has-durable="existingFeatIds.includes('durable')"
+            @close="restModalOpen = false"
+            @roll-one-hit-die="rollOneShortRestHitDie"
+            @finish-short-rest="completeShortRestResources"
+            @confirm-long-rest="executeLongRest"
+        />
+
+        <!-- Quick Rules Reference Drawer -->
+        <RulesReferenceDrawer
+            :open="rulesDrawerOpen"
+            @close="rulesDrawerOpen = false"
         />
 
         <!-- Class & Multiclass Manager Modal -->
@@ -1020,7 +1168,8 @@ import DiceRoller from '../components/DiceRoller.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import ItemPickerModal from '../components/ItemPickerModal.vue';
 import SpellPickerModal from '../components/SpellPickerModal.vue';
-import ShortRestModal from '../components/ShortRestModal.vue';
+import RestModal from '../components/RestModal.vue';
+import RulesReferenceDrawer from '../components/RulesReferenceDrawer.vue';
 import ClassManagerModal from '../components/ClassManagerModal.vue';
 import LevelUpModal from '../components/LevelUpModal.vue';
 import CharacterWizardModal from '../components/CharacterWizardModal.vue';
@@ -1029,6 +1178,11 @@ import FeatsModal from '../components/FeatsModal.vue';
 import { applyFeatToSheetData } from '../utils/featEffects';
 import { YADOLLAH_SPELLS } from '../data/yadollahSpells';
 import { YADOLLAH_RACES } from '../data/yadollahRacesBackgrounds';
+import {
+    calculateConcentrationSave,
+    doesConditionBreakConcentration,
+    calculateLongRestRecovery,
+} from '../data/yadollahRules';
 import { useI18n } from '../composables/useI18n';
 import {
     findClassByIdOrName,
@@ -1120,7 +1274,10 @@ const availableCampaigns = ref([]);
 const activeTab = ref('core');
 const itemPickerOpen = ref(false);
 const spellPickerOpen = ref(false);
-const shortRestOpen = ref(false);
+const restModalOpen = ref(false);
+const restModalTab = ref('short');
+const rulesDrawerOpen = ref(false);
+const concentrationPrompt = ref(null);
 const classManagerOpen = ref(false);
 const levelUpOpen = ref(false);
 const wizardOpen = ref(false);
@@ -1255,6 +1412,17 @@ const adjustExhaustion = (delta) => {
     form.data.exhaustion_level = next;
 };
 
+const setExhaustionLevel = (nextRaw) => {
+    if (!canEdit.value) return;
+    const next = Math.max(0, Math.min(6, Math.trunc(Number(nextRaw) || 0)));
+    form.data.exhaustion_level = next;
+    if (next > 0 && !form.data.conditions.includes('exhaustion')) {
+        form.data.conditions.push('exhaustion');
+    } else if (next === 0 && form.data.conditions.includes('exhaustion')) {
+        form.data.conditions = form.data.conditions.filter((c) => c !== 'exhaustion');
+    }
+};
+
 const resetForm = () => {
     const defaultPlayer = currentUser.value?.name || '';
     form.name = '';
@@ -1350,6 +1518,56 @@ const adjustHp = (delta) => {
     form.data.hp.current = Math.max(0, (Number(form.data.hp.current) || 0) + delta);
 };
 
+const triggerConcentrationCheck = (damageTaken) => {
+    if (!canEdit.value || !form.data.concentration_spell || damageTaken <= 0) return;
+    const res = calculateConcentrationSave(damageTaken, {
+        hasWarCaster: existingFeatIds.value.includes('war-caster'),
+    });
+    if (res.triggered) {
+        concentrationPrompt.value = {
+            ...res,
+            failed: false,
+        };
+    }
+};
+
+const rollConcentrationSave = () => {
+    if (!concentrationPrompt.value) return;
+    const bonus = getSavingThrowTotal(
+        form.data.stats,
+        form.data.saving_throws,
+        'con',
+        profBonus.value
+    );
+    const mode = concentrationPrompt.value.advantage ? 'adv' : rollMode.value;
+    const entry = createRollEntry(
+        nextRollId++,
+        { kind: 'saving_throw', key: 'con' },
+        20,
+        bonus,
+        mode
+    );
+    commitSheetRoll(entry);
+
+    if (entry.total >= concentrationPrompt.value.dc) {
+        toast?.success(
+            t('rulesSystem.concPassedToast', {
+                total: entry.total,
+                dc: concentrationPrompt.value.dc,
+            })
+        );
+        concentrationPrompt.value = null;
+    } else {
+        concentrationPrompt.value.failed = true;
+        toast?.error(
+            t('rulesSystem.concFailedToast', {
+                total: entry.total,
+                dc: concentrationPrompt.value.dc,
+            })
+        );
+    }
+};
+
 const applyHpDelta = ({ mode, amount }) => {
     const safeAmount = Math.max(1, Math.floor(Number(amount) || 0));
     const current = Number(form.data.hp.current) || 0;
@@ -1362,22 +1580,52 @@ const applyHpDelta = ({ mode, amount }) => {
         const overflow = safeAmount - absorbed;
         form.data.hp.temp = temp - absorbed;
         form.data.hp.current = Math.max(0, current - overflow);
+        triggerConcentrationCheck(safeAmount);
     } else {
         const cap = Math.max(max, current);
         form.data.hp.current = Math.min(cap, current + safeAmount);
     }
 };
 
-const longRest = () => {
+const totalHitDiceCount = computed(() => {
+    const matches = [...String(form.data.hit_dice?.total || '').matchAll(/(\d+)d\d+/gi)];
+    if (matches.length > 0) {
+        return Math.max(
+            1,
+            matches.reduce((sum, m) => sum + (parseInt(m[1], 10) || 0), 0)
+        );
+    }
+    return Math.max(1, Number(form.level) || 1);
+});
+
+const openRestModal = (tab = 'short') => {
+    restModalTab.value = tab;
+    restModalOpen.value = true;
+};
+
+const executeLongRest = ({ fedAndHydrated = true } = {}) => {
+    const recovery = calculateLongRestRecovery({
+        totalHitDice: totalHitDiceCount.value,
+        spentHitDice: Number(form.data.hit_dice?.spent) || 0,
+        exhaustionLevel: Number(form.data.exhaustion_level) || 0,
+        currentHp: Number(form.data.hp?.current) || 0,
+        fedAndHydrated,
+    });
+    if (!recovery.canBenefit) {
+        toast?.warning(t('rulesSystem.longRestZeroHpWarning'));
+        return;
+    }
+
     const max = Math.max(1, Number(form.data.hp.max) || 1);
     form.data.hp.current = max;
     form.data.hp.temp = 0;
 
     if (form.data.hit_dice) {
-        const hdMatch = String(form.data.hit_dice.total || '').match(/^(\d+)d/i);
-        const hdMax = hdMatch ? Math.max(1, parseInt(hdMatch[1], 10)) : Math.max(1, Number(form.level) || 1);
-        const recoverCount = Math.max(1, Math.floor(hdMax / 2));
-        form.data.hit_dice.spent = Math.max(0, (Number(form.data.hit_dice.spent) || 0) - recoverCount);
+        form.data.hit_dice.spent = recovery.newSpentHitDice;
+    }
+
+    if (recovery.newExhaustionLevel !== (Number(form.data.exhaustion_level) || 0)) {
+        setExhaustionLevel(recovery.newExhaustionLevel);
     }
 
     if (form.data.spellbook?.slots) {
@@ -1392,6 +1640,8 @@ const longRest = () => {
     if (form.data.spellbook) {
         form.data.spellbook.active_concentration = null;
     }
+    form.data.concentration_spell = null;
+    concentrationPrompt.value = null;
     form.data.class_resources_used = {};
 
     if (form.data.death_saves) {
@@ -1400,31 +1650,40 @@ const longRest = () => {
     }
 
     toast?.success(
-        t('rest.longRestToastMsg', { current: max, max }),
+        t('rulesSystem.longRestExactToast', { recovered: recovery.hitDiceRecovered }),
         t('rest.longRestToastTitle')
     );
 };
 
-const applyShortRest = ({ count, sides }) => {
-    const rolls = Array.from({ length: count }, () => randomDie(sides));
-    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
-    const totalMod = count * getAbilityModifier(form.data.stats.con);
-    const total = Math.max(0, diceSum + totalMod);
-
+const rollOneShortRestHitDie = ({ sides, rolled, gain }) => {
     const max = Math.max(1, Number(form.data.hp.max) || 1);
     const cur = Math.max(0, Number(form.data.hp.current) || 0);
     const cap = Math.max(max, cur);
-    form.data.hp.current = Math.min(cap, cur + total);
+    form.data.hp.current = Math.min(cap, cur + gain);
 
     if (form.data.hit_dice) {
-        const matches = [...String(form.data.hit_dice.total || '').matchAll(/(\d+)d\d+/gi)];
-        const hdMax =
-            matches.length > 0
-                ? Math.max(1, matches.reduce((sum, m) => sum + (parseInt(m[1], 10) || 0), 0))
-                : Math.max(1, Number(form.level) || 1);
-        form.data.hit_dice.spent = Math.min(hdMax, (Number(form.data.hit_dice.spent) || 0) + count);
+        form.data.hit_dice.spent = Math.min(
+            totalHitDiceCount.value,
+            (Number(form.data.hit_dice.spent) || 0) + 1
+        );
     }
 
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: 'hit_die',
+        sides,
+        mode: 'normal',
+        rolls: [rolled],
+        chosenIndex: 0,
+        natural: rolled,
+        modifier: gain - rolled,
+        total: gain,
+        isCrit: false,
+        isFumble: false,
+    });
+};
+
+const completeShortRestResources = () => {
     if (form.data.spellbook?.pact_magic) {
         form.data.spellbook.pact_magic.used = 0;
     }
@@ -1438,28 +1697,7 @@ const applyShortRest = ({ count, sides }) => {
         }
     }
 
-    commitSheetRoll({
-        id: nextRollId++,
-        kind: 'hit_die',
-        sides,
-        mode: 'normal',
-        rolls,
-        chosenIndex: 0,
-        natural: diceSum,
-        modifier: totalMod,
-        total,
-        isCrit: false,
-        isFumble: false,
-    });
-
-    toast?.success(
-        t('rest.shortRestToastMsg', {
-            rolled: total,
-            current: form.data.hp.current,
-            max,
-        }),
-        t('rest.shortRestToastTitle')
-    );
+    toast?.success(t('rulesSystem.shortRestResourcesDoneToast'));
 };
 
 const toggleDeathSavePip = ({ field, index }) => {
@@ -1945,8 +2183,12 @@ const removeSpell = (uid) => {
 };
 
 const dropConcentration = () => {
-    if (!canEdit.value || !form.data.spellbook) return;
-    form.data.spellbook.active_concentration = null;
+    if (!canEdit.value) return;
+    if (form.data.spellbook) {
+        form.data.spellbook.active_concentration = null;
+    }
+    form.data.concentration_spell = null;
+    concentrationPrompt.value = null;
 };
 
 const rollAbility = (abilityKey) => {
@@ -2068,14 +2310,19 @@ const castSpell = async (payload) => {
     }
 
     // Track active Concentration spell on sheet
-    if (canEdit.value && spell.concentration && form.data.spellbook) {
-        const prev = form.data.spellbook.active_concentration;
-        const isDifferent = prev && prev.name && prev.name !== spell.name;
-        form.data.spellbook.active_concentration = {
+    if (canEdit.value && spell.concentration) {
+        const concObj = {
             uid: spell.uid || null,
             name: spell.name,
             name_fa: spell.name_fa || null,
         };
+        const prev = form.data.concentration_spell || form.data.spellbook?.active_concentration;
+        const isDifferent = prev && prev.name && prev.name !== spell.name;
+        form.data.concentration_spell = { ...concObj };
+        if (form.data.spellbook) {
+            form.data.spellbook.active_concentration = { ...concObj };
+        }
+        concentrationPrompt.value = null;
         if (isDifferent) {
             toast?.info(t('spells.concentrationReplacedToast', { name: localizeItemName(spell) }));
         }
@@ -2798,6 +3045,9 @@ let lastRemoteCombatHp = null;
 
 const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: activeId }) => {
     if (!active || isCreate.value) {
+        if (activeCombat.value && canEdit.value && form.data.active_cover !== 'none') {
+            form.data.active_cover = 'none';
+        }
         activeCombat.value = null;
         combatantsList.value = [];
         activeCombatantId.value = null;
@@ -2814,7 +3064,11 @@ const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: ac
     if (!selfUnit || selfUnit.hp_current === null) return;
 
     if (lastRemoteCombatHp !== null && selfUnit.hp_current !== lastRemoteCombatHp) {
+        const dmgTaken = lastRemoteCombatHp - selfUnit.hp_current;
         form.data.hp.current = selfUnit.hp_current;
+        if (dmgTaken > 0) {
+            triggerConcentrationCheck(dmgTaken);
+        }
     }
     lastRemoteCombatHp = selfUnit.hp_current;
 };
@@ -2825,6 +3079,7 @@ const init = async () => {
     savedMessage.value = '';
     latestBroadcastRoll.value = null;
     rollFeedOpen.value = false;
+    concentrationPrompt.value = null;
 
     try {
         if (isCreate.value) {
@@ -2935,6 +3190,22 @@ watch(
         if (prevHp <= 0 && nextHp > 0 && form.data.death_saves) {
             form.data.death_saves.successes = 0;
             form.data.death_saves.failures = 0;
+        }
+    }
+);
+
+watch(
+    () => [...(form.data.conditions || [])],
+    (nextConds) => {
+        if (!canEdit.value || !form.data.concentration_spell) return;
+        if (doesConditionBreakConcentration(nextConds)) {
+            const brokenName = localizeItemName(form.data.concentration_spell);
+            form.data.concentration_spell = null;
+            if (form.data.spellbook) {
+                form.data.spellbook.active_concentration = null;
+            }
+            concentrationPrompt.value = null;
+            toast?.warning(t('rulesSystem.concBrokenConditionToast', { spell: brokenName }));
         }
     }
 );

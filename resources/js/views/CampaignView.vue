@@ -99,7 +99,15 @@
                     </div>
 
                     <!-- Quick Session Status & DM Gear Trigger -->
-                    <div v-if="isDm || activeSession" class="flex flex-wrap items-center gap-2 ms-auto">
+                    <div class="flex flex-wrap items-center gap-2 ms-auto">
+                        <button
+                            type="button"
+                            @click="rulesDrawerOpen = true"
+                            class="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-200 hover:text-amber-300 font-bold text-xs transition cursor-pointer"
+                        >
+                            <AppIcon name="scroll" icon-class="w-3.5 h-3.5 text-amber-400" />
+                            <span>{{ t('rulesSystem.rulesDrawerBtn') }}</span>
+                        </button>
                         <!-- Live Session Pill -->
                         <div
                             v-if="activeSession"
@@ -726,6 +734,12 @@
             @roll-die="rollQuickDie"
             @clear-history="clearDiceHistory"
         />
+
+        <!-- Quick Rules Reference Drawer -->
+        <RulesReferenceDrawer
+            :open="rulesDrawerOpen"
+            @close="rulesDrawerOpen = false"
+        />
     </div>
 </template>
 
@@ -743,6 +757,7 @@ import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
 import DmSettingsModal from '../components/DmSettingsModal.vue';
 import CharacterWizardModal from '../components/CharacterWizardModal.vue';
+import RulesReferenceDrawer from '../components/RulesReferenceDrawer.vue';
 import DiceRoller from '../components/DiceRoller.vue';
 import { useI18n } from '../composables/useI18n';
 import {
@@ -811,6 +826,7 @@ const rulesExpanded = ref(false);
 const dmSettingsOpen = ref(false);
 const dmSettingsTab = ref('campaign');
 const wizardOpen = ref(false);
+const rulesDrawerOpen = ref(false);
 
 const HERO_THEME_MAP = {
     amber: {

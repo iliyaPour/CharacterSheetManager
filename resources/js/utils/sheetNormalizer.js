@@ -185,6 +185,8 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
     auto_ac: false,
     unarmored_mode: 'standard',
     ac_misc_bonus: 0,
+    active_cover: 'none',
+    concentration_spell: null,
     count_coin_weight: false,
     initiative_bonus: 0,
     speed: 30,
@@ -362,6 +364,26 @@ export const normalizeSheetData = (
             ? incoming.spellbook.spellcasting_class
             : className || '';
 
+    const rawConc = incoming.concentration_spell;
+    let concentrationSpell = null;
+    if (rawConc && typeof rawConc === 'object' && rawConc.name) {
+        concentrationSpell = {
+            uid: rawConc.uid || null,
+            name: String(rawConc.name),
+            name_fa: rawConc.name_fa || null,
+        };
+    } else if (typeof rawConc === 'string' && rawConc.trim()) {
+        concentrationSpell = { uid: null, name: rawConc.trim(), name_fa: null };
+    } else if (normalizedSpellbook.active_concentration?.name) {
+        concentrationSpell = { ...normalizedSpellbook.active_concentration };
+    }
+    normalizedSpellbook.active_concentration = concentrationSpell ? { ...concentrationSpell } : null;
+
+    const validCovers = ['none', 'half', 'three-quarters', 'full'];
+    const activeCover = validCovers.includes(incoming.active_cover)
+        ? incoming.active_cover
+        : 'none';
+
     return {
         ...defaults,
         ...incoming,
@@ -415,6 +437,8 @@ export const normalizeSheetData = (
             ? incoming.unarmored_mode
             : 'standard',
         ac_misc_bonus: Number(incoming.ac_misc_bonus) || 0,
+        active_cover: activeCover,
+        concentration_spell: concentrationSpell,
         count_coin_weight: Boolean(incoming.count_coin_weight),
         initiative_bonus: Number(incoming.initiative_bonus) || 0,
         speed: incoming.speed ?? 30,
