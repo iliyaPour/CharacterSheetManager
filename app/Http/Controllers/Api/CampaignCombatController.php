@@ -113,6 +113,7 @@ class CampaignCombatController extends Controller
                     'hp_max' => $hpMax,
                     'ac' => $ac,
                     'actions' => null,
+                    'avatar_url' => $sheet->avatar_url,
                     'is_hidden' => false,
                 ]);
             }
@@ -133,6 +134,7 @@ class CampaignCombatController extends Controller
                     $isBoss = (bool) $monster->is_boss;
                     $actions = is_array($monster->actions) ? $monster->actions : [];
                     $notes = $monster->notes;
+                    $avatarUrl = $monster->image_url;
                     $monsterId = $monster->id;
                 } elseif (! empty($entry['name'])) {
                     $baseName = trim((string) $entry['name']);
@@ -142,6 +144,7 @@ class CampaignCombatController extends Controller
                     $isBoss = (bool) ($entry['is_boss'] ?? false);
                     $actions = [];
                     $notes = isset($entry['notes']) ? trim((string) $entry['notes']) : null;
+                    $avatarUrl = null;
                     $monsterId = null;
                 } else {
                     continue;
@@ -167,6 +170,7 @@ class CampaignCombatController extends Controller
                         'ac' => $ac,
                         'actions' => $actions,
                         'notes' => $notes,
+                        'avatar_url' => $avatarUrl,
                         'is_hidden' => $isHidden,
                     ]);
                 }
@@ -522,6 +526,7 @@ class CampaignCombatController extends Controller
                 $isBoss = (bool) $monster->is_boss;
                 $actions = is_array($monster->actions) ? $monster->actions : [];
                 $notes = $monster->notes;
+                $avatarUrl = $monster->image_url;
                 $monsterId = $monster->id;
             } else {
                 $baseName = trim((string) $validated['name']);
@@ -531,6 +536,7 @@ class CampaignCombatController extends Controller
                 $isBoss = (bool) ($validated['is_boss'] ?? false);
                 $actions = is_array($validated['actions'] ?? null) ? array_values($validated['actions']) : [];
                 $notes = isset($validated['notes']) ? trim((string) $validated['notes']) : null;
+                $avatarUrl = null;
                 $monsterId = null;
             }
 
@@ -552,6 +558,7 @@ class CampaignCombatController extends Controller
                     'ac' => $ac,
                     'actions' => $actions,
                     'notes' => $notes,
+                    'avatar_url' => $avatarUrl,
                     'is_hidden' => $isHidden,
                 ]);
             }
@@ -788,6 +795,7 @@ class CampaignCombatController extends Controller
                     'ac' => $c->ac,
                     'actions' => $isDm ? ($c->actions ?? []) : [],
                     'notes' => $isDm ? $c->notes : null,
+                    'avatar_url' => $c->avatar_url,
                 ];
 
                 if (! $isDm) {

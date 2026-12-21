@@ -50,6 +50,45 @@
                             <span>{{ error }}</span>
                         </div>
 
+                        <!-- Monster Image Picker -->
+                        <div class="flex flex-wrap items-center gap-3.5 p-3 rounded-2xl bg-slate-950/70 border border-slate-800/90">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-rose-500/35 overflow-hidden flex items-center justify-center shrink-0">
+                                <img
+                                    v-if="imagePreviewUrl"
+                                    :src="imagePreviewUrl"
+                                    :alt="form.name || 'Monster preview'"
+                                    class="w-full h-full object-cover"
+                                />
+                                <AppIcon v-else name="skull" icon-class="w-7 h-7 text-rose-400/75" />
+                            </div>
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                                <p class="text-xs font-bold text-slate-200">{{ t('bestiary.imageLabel') }}</p>
+                                <p class="text-[11px] text-slate-400">{{ t('bestiary.imageHint') }}</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 cursor-pointer transition">
+                                        <AppIcon name="upload" icon-class="w-3.5 h-3.5" />
+                                        <span>{{ imagePreviewUrl ? t('bestiary.changeImageBtn') : t('bestiary.uploadImageBtn') }}</span>
+                                        <input
+                                            ref="monsterImageInputRef"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp"
+                                            class="sr-only"
+                                            @change="onImagePicked"
+                                        />
+                                    </label>
+                                    <button
+                                        v-if="imagePreviewUrl"
+                                        type="button"
+                                        @click="clearMonsterImage"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer transition"
+                                    >
+                                        <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                        <span>{{ t('common.delete') }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Names -->
                         <div class="grid sm:grid-cols-2 gap-4">
                             <div>
@@ -348,6 +387,7 @@ import api from '../api';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 import { DAMAGE_TYPES } from '../utils/combatCalc';
+import { compressImageForUpload } from '../utils/imageCompress';
 
 const { t, localizeDamageType, translateApiMessage } = useI18n();
 
@@ -371,7 +411,38 @@ const emit = defineEmits(['close', 'saved']);
 const isEdit = computed(() => !!props.monster?.id);
 const saving = ref(false);
 const error = ref('');
+const monsterImageInputRef = ref(null);
+const pendingImageFile = ref(null);
+const removeExistingImage = ref(false);
+const existingImageUrl = ref(null);
+const localPreviewUrl = ref(null);
 let actionSeq = 1;
+
+const imagePreviewUrl = computed(() => localPreviewUrl.value || (removeExistingImage.value ? null : existingImageUrl.value));
+
+const revokeLocalPreview = () => {
+    if (localPreviewUrl.value) {
+        URL.revokeObjectURL(localPreviewUrl.value);
+        localPreviewUrl.value = null;
+    }
+};
+
+const onImagePicked = async (e) => {
+    const file = e.target?.files?.[0] || null;
+    if (!file) return;
+    const compressed = await compressImageForUpload(file, { maxDimension: 512, quality: 0.82 });
+    revokeLocalPreview();
+    pendingImageFile.value = compressed;
+    removeExistingImage.value = false;
+    localPreviewUrl.value = URL.createObjectURL(compressed);
+};
+
+const clearMonsterImage = () => {
+    revokeLocalPreview();
+    pendingImageFile.value = null;
+    if (monsterImageInputRef.value) monsterImageInputRef.value.value = '';
+    if (existingImageUrl.value) removeExistingImage.value = true;
+};
 
 const form = reactive({
     name: '',
@@ -397,7 +468,12 @@ const mapAction = (raw = {}) => ({
 
 const syncForm = () => {
     error.value = '';
+    revokeLocalPreview();
+    pendingImageFile.value = null;
+    removeExistingImage.value = false;
+    if (monsterImageInputRef.value) monsterImageInputRef.value.value = '';
     if (props.monster) {
+        existingImageUrl.value = props.monster.image_url || null;
         form.name = props.monster.name || '';
         form.name_fa = props.monster.name_fa || '';
         form.hp_max = Number(props.monster.hp_max) || 10;
@@ -409,6 +485,7 @@ const syncForm = () => {
             : [];
         form.notes = props.monster.notes || '';
     } else {
+        existingImageUrl.value = null;
         form.name = '';
         form.name_fa = '';
         form.hp_max = 25;
@@ -474,7 +551,29 @@ const submit = async () => {
             ? await api.put(`/campaigns/${props.campaignId}/monsters/${props.monster.id}`, payload)
             : await api.post(`/campaigns/${props.campaignId}/monsters`, payload);
 
-        emit('saved', { monster: response.data, isEdit: isEdit.value });
+        let savedMonster = response.data;
+
+        if (pendingImageFile.value && savedMonster?.id) {
+            const fd = new FormData();
+            fd.append('image', pendingImageFile.value, pendingImageFile.value.name);
+            const imgRes = await api.post(
+                `/campaigns/${props.campaignId}/monsters/${savedMonster.id}/image`,
+                fd,
+                { headers: { 'Content-Type': 'multipart/form-data' } }
+            );
+            savedMonster = imgRes.data?.monster || { ...savedMonster, image_url: imgRes.data?.image_url };
+        } else if (removeExistingImage.value && isEdit.value && savedMonster?.id) {
+            const imgRes = await api.delete(
+                `/campaigns/${props.campaignId}/monsters/${savedMonster.id}/image`
+            );
+            savedMonster = imgRes.data?.monster || { ...savedMonster, image_url: null };
+        }
+
+        revokeLocalPreview();
+        pendingImageFile.value = null;
+        removeExistingImage.value = false;
+
+        emit('saved', { monster: savedMonster, isEdit: isEdit.value });
     } catch (err) {
         error.value = translateApiMessage(err.response?.data?.message, 'bestiary.saveError');
     } finally {
@@ -489,5 +588,8 @@ const handleKeydown = (e) => {
 };
 
 onMounted(() => window.addEventListener('keydown', handleKeydown));
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown));
+onUnmounted(() => {
+    revokeLocalPreview();
+    window.removeEventListener('keydown', handleKeydown);
+});
 </script>

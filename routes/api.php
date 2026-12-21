@@ -17,6 +17,9 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
+    Route::put('/auth/password', [AuthController::class, 'updatePassword']);
+    Route::delete('/auth/account', [AuthController::class, 'destroyAccount']);
 
     Route::get('/reminders', [CampaignSessionController::class, 'reminders']);
 
@@ -40,6 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/campaigns/{campaign}/media', [CampaignMediaController::class, 'index']);
     Route::post('/campaigns/{campaign}/media', [CampaignMediaController::class, 'store']);
+    Route::get('/campaigns/{campaign}/media/{media}/download', [CampaignMediaController::class, 'download']);
     Route::delete('/campaigns/{campaign}/media', [CampaignMediaController::class, 'clear']);
     Route::delete('/campaigns/{campaign}/media/{media}', [CampaignMediaController::class, 'destroy']);
 
@@ -51,6 +55,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/campaigns/{campaign}/monsters', [CampaignMonsterController::class, 'index']);
     Route::post('/campaigns/{campaign}/monsters', [CampaignMonsterController::class, 'store']);
     Route::put('/campaigns/{campaign}/monsters/{monster}', [CampaignMonsterController::class, 'update']);
+    Route::post('/campaigns/{campaign}/monsters/{monster}/image', [CampaignMonsterController::class, 'uploadImage']);
+    Route::delete('/campaigns/{campaign}/monsters/{monster}/image', [CampaignMonsterController::class, 'deleteImage']);
     Route::delete('/campaigns/{campaign}/monsters/{monster}', [CampaignMonsterController::class, 'destroy']);
 
     Route::get('/campaigns/{campaign}/combat', [CampaignCombatController::class, 'show']);
@@ -70,4 +76,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/rolls', [CampaignRollController::class, 'store']);
 
     Route::apiResource('sheets', CharacterSheetController::class);
+    Route::post('/sheets/{sheet}/avatar', [CharacterSheetController::class, 'uploadAvatar']);
+    Route::delete('/sheets/{sheet}/avatar', [CharacterSheetController::class, 'deleteAvatar']);
 });

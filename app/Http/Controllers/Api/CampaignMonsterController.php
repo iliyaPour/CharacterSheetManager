@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignCombat;
+use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class CampaignMonsterController extends Controller
@@ -72,9 +75,78 @@ class CampaignMonsterController extends Controller
 
         abort_unless($monster->campaign_id === $campaign->id, 404);
 
+        if (! empty($monster->image_path)) {
+            Storage::disk('public')->delete($monster->image_path);
+        }
+
         $monster->delete();
 
         return response()->json(['message' => 'Campaign monster deleted.']);
+    }
+
+    public function uploadImage(Request $request, Campaign $campaign, CampaignMonster $monster)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can upload monster images.'], 403);
+        }
+
+        abort_unless($monster->campaign_id === $campaign->id, 404);
+
+        $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if (! empty($monster->image_path)) {
+            Storage::disk('public')->delete($monster->image_path);
+        }
+
+        $path = $request->file('image')->store("monsters/{$campaign->id}", 'public');
+        $monster->update(['image_path' => $path]);
+        $monster->refresh();
+
+        $this->syncImageToActiveCombat($campaign, $monster);
+
+        return response()->json([
+            'monster' => $monster,
+            'image_url' => $monster->image_url,
+        ]);
+    }
+
+    public function deleteImage(Request $request, Campaign $campaign, CampaignMonster $monster)
+    {
+        if ($campaign->dm_id !== $request->user()->id) {
+            return response()->json(['message' => 'Only the DM can remove monster images.'], 403);
+        }
+
+        abort_unless($monster->campaign_id === $campaign->id, 404);
+
+        if (! empty($monster->image_path)) {
+            Storage::disk('public')->delete($monster->image_path);
+        }
+
+        $monster->update(['image_path' => null]);
+        $monster->refresh();
+
+        $this->syncImageToActiveCombat($campaign, $monster);
+
+        return response()->json([
+            'monster' => $monster,
+            'image_url' => null,
+        ]);
+    }
+
+    private function syncImageToActiveCombat(Campaign $campaign, CampaignMonster $monster): void
+    {
+        $activeCombat = CampaignCombat::where('campaign_id', $campaign->id)
+            ->where('status', 'active')
+            ->latest('id')
+            ->first();
+
+        if ($activeCombat) {
+            CampaignCombatant::where('combat_id', $activeCombat->id)
+                ->where('monster_id', $monster->id)
+                ->update(['avatar_url' => $monster->image_url]);
+        }
     }
 
     private function validateMonster(Request $request): array

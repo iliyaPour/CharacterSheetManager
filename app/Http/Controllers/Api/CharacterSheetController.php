@@ -9,6 +9,7 @@ use App\Models\CampaignCombatant;
 use App\Models\CharacterSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 
 class CharacterSheetController extends Controller
 {
@@ -156,8 +157,89 @@ class CharacterSheetController extends Controller
     {
         Gate::authorize('delete', $sheet);
 
+        if (! empty($sheet->avatar_path)) {
+            Storage::disk('public')->delete($sheet->avatar_path);
+        }
+
         $sheet->delete();
 
         return response()->json(['message' => 'Character sheet deleted.']);
+    }
+
+    public function uploadAvatar(Request $request, CharacterSheet $sheet)
+    {
+        $user = $request->user();
+        $isOwner = $sheet->user_id === $user->id;
+        $isCampaignDm = $sheet->campaign_id !== null
+            && $sheet->campaign
+            && $sheet->campaign->dm_id === $user->id;
+
+        if (! $isOwner && ! $isCampaignDm) {
+            return response()->json(['message' => 'You are not authorized to update this portrait.'], 403);
+        }
+
+        $request->validate([
+            'avatar' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if (! empty($sheet->avatar_path)) {
+            Storage::disk('public')->delete($sheet->avatar_path);
+        }
+
+        $path = $request->file('avatar')->store('avatars', 'public');
+        $sheet->update(['avatar_path' => $path]);
+        $sheet->refresh();
+
+        $this->syncAvatarToActiveCombat($sheet);
+
+        return response()->json([
+            'sheet' => $sheet,
+            'avatar_url' => $sheet->avatar_url,
+        ]);
+    }
+
+    public function deleteAvatar(Request $request, CharacterSheet $sheet)
+    {
+        $user = $request->user();
+        $isOwner = $sheet->user_id === $user->id;
+        $isCampaignDm = $sheet->campaign_id !== null
+            && $sheet->campaign
+            && $sheet->campaign->dm_id === $user->id;
+
+        if (! $isOwner && ! $isCampaignDm) {
+            return response()->json(['message' => 'You are not authorized to remove this portrait.'], 403);
+        }
+
+        if (! empty($sheet->avatar_path)) {
+            Storage::disk('public')->delete($sheet->avatar_path);
+        }
+
+        $sheet->update(['avatar_path' => null]);
+        $sheet->refresh();
+
+        $this->syncAvatarToActiveCombat($sheet);
+
+        return response()->json([
+            'sheet' => $sheet,
+            'avatar_url' => null,
+        ]);
+    }
+
+    private function syncAvatarToActiveCombat(CharacterSheet $sheet): void
+    {
+        if (empty($sheet->campaign_id)) {
+            return;
+        }
+
+        $activeCombat = CampaignCombat::where('campaign_id', $sheet->campaign_id)
+            ->where('status', 'active')
+            ->latest('id')
+            ->first();
+
+        if ($activeCombat) {
+            CampaignCombatant::where('combat_id', $activeCombat->id)
+                ->where('character_sheet_id', $sheet->id)
+                ->update(['avatar_url' => $sheet->avatar_url]);
+        }
     }
 }

@@ -309,9 +309,57 @@
                         </span>
                     </div>
 
-                    <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-300 leading-tight break-words">
-                        {{ form.name?.trim() || (isCreate ? t('sheet.newSheetTitle') : t('sheet.unnamedHero')) }}
-                    </h1>
+                    <div class="flex items-start gap-3.5 min-w-0">
+                        <!-- Character Portrait -->
+                        <div class="shrink-0 flex flex-col items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="avatarUrl ? (avatarPreviewOpen = true) : (canManageAvatar && avatarInputRef?.click())"
+                                class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-950 border-2 border-amber-500/40 hover:border-amber-400 overflow-hidden flex items-center justify-center transition shadow-lg cursor-pointer"
+                                :title="avatarUrl ? t('sheet.portraitPreviewTitle') : (canManageAvatar ? t('sheet.portraitUploadBtn') : form.name)"
+                            >
+                                <img
+                                    v-if="avatarUrl"
+                                    :src="avatarUrl"
+                                    :alt="form.name || 'Character portrait'"
+                                    class="w-full h-full object-cover"
+                                />
+                                <span v-else class="font-display text-2xl font-bold text-amber-300 uppercase">
+                                    {{ (form.name?.trim() || 'H').charAt(0) }}
+                                </span>
+                            </button>
+                            <div v-if="canManageAvatar" class="flex items-center gap-1">
+                                <label
+                                    class="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-amber-300 cursor-pointer transition whitespace-nowrap"
+                                >
+                                    <span>{{ uploadingAvatar ? '...' : (avatarUrl ? t('sheet.portraitChangeBtn') : t('sheet.portraitUploadBtn')) }}</span>
+                                    <input
+                                        ref="avatarInputRef"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        class="sr-only"
+                                        :disabled="uploadingAvatar"
+                                        @change="onAvatarPicked"
+                                    />
+                                </label>
+                                <button
+                                    v-if="avatarUrl"
+                                    type="button"
+                                    :disabled="uploadingAvatar"
+                                    @click="removeAvatar"
+                                    class="p-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 cursor-pointer transition disabled:opacity-45"
+                                    :title="t('sheet.portraitRemoveBtn')"
+                                    :aria-label="t('sheet.portraitRemoveBtn')"
+                                >
+                                    <AppIcon name="trash" icon-class="w-3 h-3" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-300 leading-tight break-words">
+                                {{ form.name?.trim() || (isCreate ? t('sheet.newSheetTitle') : t('sheet.unnamedHero')) }}
+                            </h1>
 
                     <div class="flex flex-wrap items-center gap-2 pt-0.5">
                         <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-slate-300">
@@ -352,6 +400,8 @@
                                 × {{ t('rulesSystem.dropConcBtn') }}
                             </button>
                         </span>
+                    </div>
+                    </div>
                     </div>
                 </div>
 
@@ -1168,6 +1218,30 @@
             @close="featsOpen = false"
             @select="handleSelectFeat"
         />
+        <!-- Portrait Lightbox Preview -->
+        <Teleport to="body">
+            <div
+                v-if="avatarPreviewOpen && avatarUrl"
+                class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/88 backdrop-blur-md"
+                @click.self="avatarPreviewOpen = false"
+            >
+                <div class="relative max-w-lg w-full flex flex-col items-center gap-3">
+                    <button
+                        type="button"
+                        @click="avatarPreviewOpen = false"
+                        class="self-end p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-white cursor-pointer"
+                        :aria-label="t('media.lightboxClose')"
+                    >
+                        <AppIcon name="x" icon-class="w-4 h-4" />
+                    </button>
+                    <img
+                        :src="avatarUrl"
+                        :alt="form.name || 'Character portrait'"
+                        class="max-h-[80dvh] max-w-full rounded-2xl border border-amber-500/40 shadow-2xl object-contain"
+                    />
+                </div>
+            </div>
+        </Teleport>
     </form>
 </template>
 
@@ -1175,6 +1249,7 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
+import { compressImageForUpload } from '../utils/imageCompress';
 import AppIcon from '../components/AppIcon.vue';
 import CombatQueueStrip from '../components/CombatQueueStrip.vue';
 import SheetCoreTab from '../components/SheetCoreTab.vue';
@@ -1285,6 +1360,10 @@ const canEdit = ref(true);
 const ownerName = ref('');
 const campaignTitle = ref('');
 const sheetCampaignMeta = ref(null);
+const avatarUrl = ref(null);
+const uploadingAvatar = ref(false);
+const avatarPreviewOpen = ref(false);
+const avatarInputRef = ref(null);
 const availableCampaigns = ref([]);
 
 const activeTab = ref('core');
@@ -3315,6 +3394,45 @@ const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: ac
     lastRemoteCombatHp = selfUnit.hp_current;
 };
 
+const canManageAvatar = computed(() => !isCreate.value && (canEdit.value || isCampaignDm.value));
+
+const onAvatarPicked = async (e) => {
+    const file = e.target?.files?.[0] || null;
+    if (!file || isCreate.value || uploadingAvatar.value) return;
+    uploadingAvatar.value = true;
+    try {
+        const compressed = await compressImageForUpload(file, { maxDimension: 512, quality: 0.84 });
+        const fd = new FormData();
+        fd.append('avatar', compressed, compressed.name);
+        const { data } = await api.post(`/sheets/${route.params.id}/avatar`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        avatarUrl.value = data.avatar_url || data.sheet?.avatar_url || null;
+        if (activeCombat.value) combatStripRefreshNonce.value += 1;
+        toast?.success(t('sheet.portraitUploadedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'sheet.portraitErrorToast'));
+    } finally {
+        uploadingAvatar.value = false;
+        if (avatarInputRef.value) avatarInputRef.value.value = '';
+    }
+};
+
+const removeAvatar = async () => {
+    if (isCreate.value || uploadingAvatar.value || !avatarUrl.value) return;
+    uploadingAvatar.value = true;
+    try {
+        await api.delete(`/sheets/${route.params.id}/avatar`);
+        avatarUrl.value = null;
+        if (activeCombat.value) combatStripRefreshNonce.value += 1;
+        toast?.success(t('sheet.portraitRemovedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'sheet.portraitErrorToast'));
+    } finally {
+        uploadingAvatar.value = false;
+    }
+};
+
 const init = async () => {
     loading.value = true;
     loadError.value = '';
@@ -3326,6 +3444,7 @@ const init = async () => {
     try {
         if (isCreate.value) {
             resetForm();
+            avatarUrl.value = null;
             sheetCampaignMeta.value = null;
             await loadCampaignOptions();
             canEdit.value = true;
@@ -3336,6 +3455,7 @@ const init = async () => {
             ownerName.value = sheet.user?.name || t('common.unknown');
             campaignTitle.value = sheet.campaign?.name || '';
             sheetCampaignMeta.value = sheet.campaign || null;
+            avatarUrl.value = sheet.avatar_url || null;
 
             const incoming = sheet.data || {};
             const rawClass = sheet.class || '';

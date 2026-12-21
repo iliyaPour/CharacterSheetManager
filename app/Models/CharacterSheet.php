@@ -13,6 +13,7 @@ class CharacterSheet extends Model
         'race',
         'class',
         'level',
+        'avatar_path',
         'data',
     ];
 
@@ -20,6 +21,17 @@ class CharacterSheet extends Model
         'data' => 'array',
         'level' => 'integer',
     ];
+
+    protected $appends = ['avatar_url'];
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (! empty($this->avatar_path)) {
+            return '/storage/' . ltrim($this->avatar_path, '/');
+        }
+
+        return null;
+    }
 
     public function user()
     {

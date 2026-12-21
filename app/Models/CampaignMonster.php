@@ -16,7 +16,19 @@ class CampaignMonster extends Model
         'is_boss',
         'actions',
         'notes',
+        'image_path',
     ];
+
+    protected $appends = ['image_url'];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        if (! empty($this->image_path)) {
+            return '/storage/' . ltrim($this->image_path, '/');
+        }
+
+        return null;
+    }
 
     protected $attributes = [
         'hp_max' => 10,

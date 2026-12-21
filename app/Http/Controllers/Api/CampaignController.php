@@ -319,6 +319,7 @@ class CampaignController extends Controller
 
         $lifecycle->purgeCampaignMedia($campaign->id);
         Storage::disk('public')->deleteDirectory("session-media/{$campaign->id}");
+        Storage::disk('public')->deleteDirectory("monsters/{$campaign->id}");
 
         $campaign->characterSheets()->update(['campaign_id' => null]);
         $campaign->delete();

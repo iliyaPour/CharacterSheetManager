@@ -19,6 +19,7 @@ class CampaignCombatant extends Model
         'ac',
         'actions',
         'notes',
+        'avatar_url',
         'is_hidden',
     ];
 

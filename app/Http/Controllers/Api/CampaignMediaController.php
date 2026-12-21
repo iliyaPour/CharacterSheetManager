@@ -8,6 +8,7 @@ use App\Models\CampaignMedia;
 use App\Services\SessionLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class CampaignMediaController extends Controller
@@ -72,6 +73,28 @@ class CampaignMediaController extends Controller
         ]);
 
         return response()->json($media, 201);
+    }
+
+    public function download(Request $request, Campaign $campaign, CampaignMedia $media)
+    {
+        if (! $campaign->isMember($request->user())) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        }
+
+        abort_unless($media->campaign_id === $campaign->id, 404);
+
+        if (empty($media->file_path) || ! Storage::disk('public')->exists($media->file_path)) {
+            return response()->json(['message' => 'Media file not found.'], 404);
+        }
+
+        $ext = pathinfo($media->file_path, PATHINFO_EXTENSION);
+        $base = $media->title ? Str::slug($media->title) : '';
+        if ($base === '') {
+            $base = $media->media_type === 'audio' ? "ambience-{$media->id}" : "handout-{$media->id}";
+        }
+        $safeName = $ext ? "{$base}.{$ext}" : $base;
+
+        return Storage::disk('public')->download($media->file_path, $safeName);
     }
 
     public function destroy(Request $request, Campaign $campaign, CampaignMedia $media)

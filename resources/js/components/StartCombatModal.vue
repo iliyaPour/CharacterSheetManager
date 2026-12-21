@@ -86,27 +86,38 @@
                                             : 'border-slate-800/90'
                                     "
                                 >
-                                    <div class="min-w-0 space-y-1">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-display text-sm font-bold text-white truncate">
-                                                {{ localizeItemName(row.monster) }}
-                                            </span>
-                                            <span
-                                                v-if="row.monster.is_boss"
-                                                class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200"
-                                            >
-                                                <AppIcon name="crown" icon-class="w-2.5 h-2.5 text-amber-300" />
-                                                <span>{{ t('bestiary.bossBadge') }}</span>
-                                            </span>
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                                            <img
+                                                v-if="row.monster.image_url"
+                                                :src="row.monster.image_url"
+                                                :alt="row.monster.name"
+                                                class="w-full h-full object-cover"
+                                            />
+                                            <AppIcon v-else name="skull" icon-class="w-5 h-5 text-rose-400/75" />
                                         </div>
-                                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums" dir="ltr">
-                                            <span class="text-rose-300">{{ t('bestiary.hpShort') }} {{ row.monster.hp_max }}</span>
-                                            <span class="text-slate-600">•</span>
-                                            <span class="text-sky-300">{{ t('bestiary.acShort') }} {{ row.monster.ac }}</span>
-                                            <span class="text-slate-600">•</span>
-                                            <span class="text-amber-300">
-                                                {{ t('bestiary.initShort') }} {{ row.monster.initiative_bonus >= 0 ? `+${row.monster.initiative_bonus}` : row.monster.initiative_bonus }}
-                                            </span>
+                                        <div class="min-w-0 space-y-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-display text-sm font-bold text-white truncate">
+                                                    {{ localizeItemName(row.monster) }}
+                                                </span>
+                                                <span
+                                                    v-if="row.monster.is_boss"
+                                                    class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200"
+                                                >
+                                                    <AppIcon name="crown" icon-class="w-2.5 h-2.5 text-amber-300" />
+                                                    <span>{{ t('bestiary.bossBadge') }}</span>
+                                                </span>
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums" dir="ltr">
+                                                <span class="text-rose-300">{{ t('bestiary.hpShort') }} {{ row.monster.hp_max }}</span>
+                                                <span class="text-slate-600">•</span>
+                                                <span class="text-sky-300">{{ t('bestiary.acShort') }} {{ row.monster.ac }}</span>
+                                                <span class="text-slate-600">•</span>
+                                                <span class="text-amber-300">
+                                                    {{ t('bestiary.initShort') }} {{ row.monster.initiative_bonus >= 0 ? `+${row.monster.initiative_bonus}` : row.monster.initiative_bonus }}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
 

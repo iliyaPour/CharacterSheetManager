@@ -190,15 +190,27 @@
                                     {{ formatExpiry(img.expires_at) }}
                                 </p>
                             </div>
-                            <button
-                                v-if="isDm && !viewerOnly"
-                                type="button"
-                                @click="deleteMedia(img)"
-                                class="p-2 sm:p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
-                                :aria-label="t('common.delete')"
-                            >
-                                <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
-                            </button>
+                            <div class="flex items-center gap-0.5 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="downloadMedia(img)"
+                                    :disabled="downloadingId === img.id"
+                                    class="p-2 sm:p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition cursor-pointer shrink-0 disabled:opacity-45"
+                                    :title="t('media.downloadBtn')"
+                                    :aria-label="t('media.downloadBtn')"
+                                >
+                                    <AppIcon name="download" icon-class="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                    v-if="isDm && !viewerOnly"
+                                    type="button"
+                                    @click="deleteMedia(img)"
+                                    class="p-2 sm:p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer shrink-0"
+                                    :aria-label="t('common.delete')"
+                                >
+                                    <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -223,8 +235,18 @@
                                     {{ track.title || t('media.ambienceLabel') }}
                                 </span>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1 shrink-0">
                                 <span class="text-[10px] text-slate-500">{{ formatExpiry(track.expires_at) }}</span>
+                                <button
+                                    type="button"
+                                    @click="downloadMedia(track)"
+                                    :disabled="downloadingId === track.id"
+                                    class="p-2 sm:p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 transition cursor-pointer shrink-0 disabled:opacity-45"
+                                    :title="t('media.downloadBtn')"
+                                    :aria-label="t('media.downloadBtn')"
+                                >
+                                    <AppIcon name="download" icon-class="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                     v-if="isDm && !viewerOnly"
                                     type="button"
@@ -261,27 +283,84 @@
                 <div
                     v-if="lightboxItem"
                     data-media-lightbox="true"
-                    class="fixed inset-0 z-[65] flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md"
-                    @click.self="lightboxItem = null"
+                    class="fixed inset-0 z-[65] flex flex-col items-center justify-center p-3 sm:p-4 bg-black/92 backdrop-blur-md"
+                    @click.self="closeLightbox"
                 >
-                    <div class="w-full max-w-5xl flex items-center justify-between gap-3 mb-3 text-white">
-                        <span class="font-display text-sm sm:text-base font-bold truncate">
+                    <div class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2.5 mb-3 text-white">
+                        <span class="font-display text-sm sm:text-base font-bold truncate min-w-0">
                             {{ lightboxItem.title || t('media.handoutsLabel') }}
                         </span>
-                        <button
-                            type="button"
-                            @click="lightboxItem = null"
-                            class="p-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:text-white transition cursor-pointer shrink-0"
-                            :aria-label="t('media.lightboxClose')"
-                        >
-                            <AppIcon name="x" icon-class="w-4 h-4" />
-                        </button>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <div dir="ltr" class="inline-flex items-center rounded-xl bg-slate-900/90 border border-slate-700 overflow-hidden">
+                                <button
+                                    type="button"
+                                    @click="adjustZoom(-0.25)"
+                                    :disabled="zoomScale <= 1"
+                                    class="w-9 h-9 inline-flex items-center justify-center text-slate-200 hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
+                                    :title="t('media.zoomOut')"
+                                    :aria-label="t('media.zoomOut')"
+                                >
+                                    <AppIcon name="minus" icon-class="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="zoomScale = 1"
+                                    class="px-2.5 h-9 text-xs font-mono font-bold tabular-nums text-amber-300 hover:bg-slate-800 transition cursor-pointer"
+                                    :title="t('media.zoomReset')"
+                                >
+                                    {{ Math.round(zoomScale * 100) }}%
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="adjustZoom(0.25)"
+                                    :disabled="zoomScale >= 3"
+                                    class="w-9 h-9 inline-flex items-center justify-center text-slate-200 hover:bg-slate-800 transition cursor-pointer disabled:opacity-40"
+                                    :title="t('media.zoomIn')"
+                                    :aria-label="t('media.zoomIn')"
+                                >
+                                    <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+
+                            <button
+                                type="button"
+                                @click="downloadMedia(lightboxItem)"
+                                :disabled="downloadingId === lightboxItem.id"
+                                class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500 border border-amber-400/50 text-amber-200 hover:text-slate-950 text-xs font-bold transition cursor-pointer shrink-0 disabled:opacity-45"
+                                :title="t('media.downloadBtn')"
+                            >
+                                <AppIcon name="download" icon-class="w-3.5 h-3.5" />
+                                <span class="hidden sm:inline">{{ t('media.downloadBtn') }}</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                @click="closeLightbox"
+                                class="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:text-white transition cursor-pointer shrink-0"
+                                :aria-label="t('media.lightboxClose')"
+                            >
+                                <AppIcon name="x" icon-class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
-                    <img
-                        :src="lightboxItem.url"
-                        :alt="lightboxItem.title || 'Session handout preview'"
-                        class="max-h-[82dvh] max-w-full rounded-2xl border border-slate-800 shadow-2xl object-contain"
-                    />
+
+                    <div
+                        class="w-full max-w-6xl max-h-[82dvh] overflow-auto rounded-2xl border border-slate-800/80 bg-black/50 flex"
+                        :class="zoomScale > 1 ? 'items-start justify-start p-2 cursor-grab' : 'items-center justify-center'"
+                        @wheel.prevent="onLightboxWheel"
+                        @click.self="closeLightbox"
+                    >
+                        <img
+                            :src="lightboxItem.url"
+                            :alt="lightboxItem.title || 'Session handout preview'"
+                            :style="{
+                                transform: `scale(${zoomScale})`,
+                                transformOrigin: zoomScale > 1 ? 'top left' : 'center center',
+                            }"
+                            class="max-h-[80dvh] max-w-full rounded-xl shadow-2xl object-contain transition-transform duration-150 select-none"
+                        />
+                    </div>
                 </div>
             </Transition>
         </Teleport>
@@ -331,8 +410,63 @@ const externalUrl = ref('');
 const uploading = ref(false);
 const clearing = ref(false);
 const lightboxItem = ref(null);
+const zoomScale = ref(1);
+const downloadingId = ref(null);
 const imageInputRef = ref(null);
 const audioInputRef = ref(null);
+
+watch(lightboxItem, () => {
+    zoomScale.value = 1;
+});
+
+const closeLightbox = () => {
+    lightboxItem.value = null;
+    zoomScale.value = 1;
+};
+
+const adjustZoom = (delta) => {
+    const next = Math.round((zoomScale.value + delta) * 100) / 100;
+    zoomScale.value = Math.max(1, Math.min(3, next));
+};
+
+const onLightboxWheel = (e) => {
+    const delta = e.deltaY < 0 ? 0.2 : -0.2;
+    adjustZoom(delta);
+};
+
+const downloadMedia = async (item) => {
+    if (!item) return;
+    if (item.external_url) {
+        window.open(item.external_url, '_blank', 'noopener,noreferrer');
+        return;
+    }
+    if (downloadingId.value === item.id) return;
+    downloadingId.value = item.id;
+    try {
+        const res = await api.get(
+            `/campaigns/${props.campaignId}/media/${item.id}/download`,
+            { responseType: 'blob' }
+        );
+        const contentDisp = res.headers?.['content-disposition'] || '';
+        const match = contentDisp.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+        const extFromUrl = String(item.file_path || item.url || '').split('.').pop()?.split('?')[0] || '';
+        const fallbackBase = (item.title || `${item.media_type}-${item.id}`).replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g, '-');
+        const filename = match ? decodeURIComponent(match[1]) : (extFromUrl ? `${fallbackBase}.${extFromUrl}` : fallbackBase);
+
+        const blobUrl = URL.createObjectURL(res.data);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'media.downloadError'));
+    } finally {
+        downloadingId.value = null;
+    }
+};
 
 const uploadModes = computed(() => [
     { key: 'image', label: t('media.imageTab'), icon: 'image' },
@@ -442,7 +576,7 @@ const clearAllMedia = async () => {
 };
 
 const onEsc = (e) => {
-    if (e.key === 'Escape' && lightboxItem.value) lightboxItem.value = null;
+    if (e.key === 'Escape' && lightboxItem.value) closeLightbox();
 };
 
 onMounted(() => window.addEventListener('keydown', onEsc));

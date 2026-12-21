@@ -104,13 +104,36 @@
                             </div>
                         </div>
 
-                        <p class="text-xs font-bold text-white truncate flex items-center gap-1.5">
-                            <AppIcon
-                                :name="unit.is_monster ? 'skull' : 'sword'"
-                                :icon-class="unit.is_monster ? 'w-3.5 h-3.5 text-rose-400 shrink-0' : 'w-3.5 h-3.5 text-emerald-400 shrink-0'"
-                            />
-                            <span class="truncate">{{ displayName(unit) }}</span>
-                        </p>
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div
+                                class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 border-2 shadow-sm"
+                                :class="
+                                    unit.is_boss
+                                        ? 'border-rose-400 bg-rose-950/60 text-rose-200'
+                                        : unit.is_monster
+                                          ? 'border-rose-500/50 bg-slate-900 text-rose-300'
+                                          : 'border-emerald-500/55 bg-emerald-950/50 text-emerald-200'
+                                "
+                            >
+                                <img
+                                    v-if="unit.avatar_url"
+                                    :src="unit.avatar_url"
+                                    :alt="displayName(unit)"
+                                    class="w-full h-full object-cover"
+                                />
+                                <AppIcon
+                                    v-else-if="unit.is_monster"
+                                    name="skull"
+                                    icon-class="w-4 h-4 text-rose-400"
+                                />
+                                <span v-else class="text-xs font-bold uppercase">
+                                    {{ displayName(unit).charAt(0) || 'H' }}
+                                </span>
+                            </div>
+                            <p class="text-xs font-bold text-white truncate min-w-0">
+                                {{ displayName(unit) }}
+                            </p>
+                        </div>
 
                         <p
                             v-if="isDm && unit.is_monster && unit.notes"

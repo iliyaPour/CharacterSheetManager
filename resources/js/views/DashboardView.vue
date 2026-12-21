@@ -350,17 +350,30 @@
                         </div>
 
                         <!-- Identity & Race/Class Tags -->
-                        <div>
-                            <h3 class="font-display font-bold text-lg text-white truncate">
-                                {{ sheet.name }}
-                            </h3>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
-                                    {{ localizeRace(sheet.race) }}
+                        <div class="flex items-start gap-3 min-w-0">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-950 border border-amber-500/30 overflow-hidden flex items-center justify-center shrink-0">
+                                <img
+                                    v-if="sheet.avatar_url"
+                                    :src="sheet.avatar_url"
+                                    :alt="sheet.name"
+                                    class="w-full h-full object-cover"
+                                />
+                                <span v-else class="font-display text-lg font-bold text-amber-300 uppercase">
+                                    {{ sheet.name?.charAt(0) || 'H' }}
                                 </span>
-                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
-                                    {{ localizeClass(sheet.class) }}
-                                </span>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h3 class="font-display font-bold text-lg text-white truncate">
+                                    {{ sheet.name }}
+                                </h3>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-slate-300">
+                                        {{ localizeRace(sheet.race) }}
+                                    </span>
+                                    <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-950 border border-slate-800 text-amber-200/90">
+                                        {{ localizeClass(sheet.class) }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
 

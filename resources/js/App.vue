@@ -58,15 +58,18 @@
                         <span>{{ t('app.newSheet') }}</span>
                     </router-link>
 
-                    <div
+                    <button
                         v-if="currentUser"
-                        class="hidden lg:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-xs text-slate-300"
+                        type="button"
+                        @click="accountModalOpen = true"
+                        class="hidden lg:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/45 text-xs text-slate-300 hover:text-amber-200 transition cursor-pointer"
+                        :title="t('account.modalTitle')"
                     >
                         <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-[11px] uppercase shrink-0">
                             {{ currentUser.name?.charAt(0) || 'A' }}
                         </span>
                         <span class="max-w-[130px] truncate font-medium">{{ currentUser.name }}</span>
-                    </div>
+                    </button>
 
                     <button
                         type="button"
@@ -123,15 +126,18 @@
                     v-if="mobileMenuOpen"
                     class="md:hidden border-t border-slate-800/80 bg-[#090b10]/95 backdrop-blur-xl px-3 py-3 space-y-2"
                 >
-                    <div
+                    <button
                         v-if="currentUser"
-                        class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs text-slate-300"
+                        type="button"
+                        @click="mobileMenuOpen = false; accountModalOpen = true"
+                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800/80 hover:border-amber-500/40 text-xs text-slate-300 hover:text-amber-200 transition cursor-pointer"
                     >
                         <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-xs uppercase shrink-0">
                             {{ currentUser.name?.charAt(0) || 'A' }}
                         </span>
                         <span class="font-medium truncate text-start flex-1">{{ currentUser.name }}</span>
-                    </div>
+                        <AppIcon name="settings" icon-class="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
 
                     <router-link
                         to="/"
@@ -264,6 +270,14 @@
             @confirm="resolveConfirm(true)"
             @cancel="resolveConfirm(false)"
         />
+
+        <AccountSettingsModal
+            :open="accountModalOpen"
+            :user="currentUser"
+            @close="accountModalOpen = false"
+            @updated="handleProfileUpdated"
+            @deleted="handleAccountDeleted"
+        />
     </div>
 </template>
 
@@ -276,6 +290,7 @@ import LangToggle from './components/LangToggle.vue';
 import RemindersMenu from './components/RemindersMenu.vue';
 import ToastContainer from './components/ToastContainer.vue';
 import ConfirmModal from './components/ConfirmModal.vue';
+import AccountSettingsModal from './components/AccountSettingsModal.vue';
 import { useI18n } from './composables/useI18n';
 import { useSessionHub, formatElapsedTimer } from './composables/useSessionHub';
 
@@ -300,6 +315,7 @@ const forceCloseSession = computed(() =>
 
 const currentUser = ref(null);
 const mobileMenuOpen = ref(false);
+const accountModalOpen = ref(false);
 const toasts = ref([]);
 let nextToastId = 1;
 
@@ -440,6 +456,21 @@ watch(
 
 const handleHudEndSession = (sess) => {
     endActiveSession(sess, { toast, t, translateApiMessage });
+};
+
+const handleProfileUpdated = (updatedUser) => {
+    if (updatedUser) {
+        currentUser.value = updatedUser;
+    }
+};
+
+const handleAccountDeleted = () => {
+    accountModalOpen.value = false;
+    mobileMenuOpen.value = false;
+    clearSessionHub();
+    localStorage.removeItem('dnd_token');
+    currentUser.value = null;
+    router.push({ name: 'auth' });
 };
 
 const logout = async () => {
