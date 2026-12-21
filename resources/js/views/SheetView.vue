@@ -94,15 +94,25 @@
                     </label>
                     <select
                         v-model="combatTargetId"
-                        class="fantasy-input min-h-[40px] px-3 py-1.5 rounded-xl text-xs min-w-[180px]"
+                        class="fantasy-input min-h-[40px] px-3 py-1.5 rounded-xl text-xs min-w-[190px]"
                     >
                         <option :value="null">{{ t('combat.noEnemyOption') }}</option>
-                        <option v-for="foe in enemyTargets" :key="foe.id" :value="foe.id">
-                            {{ foe.name_fa ? localizeItemName(foe) : foe.name }}
-                            <template v-if="foe.hp_current !== null && foe.hp_max !== null">
-                                (HP {{ foe.hp_current }}/{{ foe.hp_max }})
-                            </template>
-                        </option>
+                        <optgroup v-if="monsterTargets.length > 0" :label="t('combat.targetGroupMonsters')">
+                            <option v-for="foe in monsterTargets" :key="'foe-' + foe.id" :value="foe.id">
+                                {{ foe.name_fa ? localizeItemName(foe) : foe.name }}
+                                <template v-if="foe.hp_current !== null && foe.hp_max !== null">
+                                    (HP {{ foe.hp_current }}/{{ foe.hp_max }})
+                                </template>
+                            </option>
+                        </optgroup>
+                        <optgroup v-if="allyTargets.length > 0" :label="t('combat.targetGroupAllies')">
+                            <option v-for="ally in allyTargets" :key="'ally-' + ally.id" :value="ally.id">
+                                {{ ally.name }}{{ selfCombatant && ally.id === selfCombatant.id ? ` (${t('combat.youTag')})` : '' }}
+                                <template v-if="ally.hp_current !== null && ally.hp_max !== null">
+                                    (HP {{ ally.hp_current }}/{{ ally.hp_max }})
+                                </template>
+                            </option>
+                        </optgroup>
                     </select>
                 </div>
             </div>
@@ -953,6 +963,9 @@
                     :stats-locked="statsLocked"
                     :equipped-weapons="equippedWeapons"
                     :primary-action-locked="hasPrimaryActionDrafted"
+                    :race="form.race"
+                    :in-active-combat="Boolean(activeCombat)"
+                    :can-draft-combat-action="isMyCombatTurn && !hasPrimaryActionDrafted"
                     @roll-ability="rollAbility"
                     @roll-saving-throw="rollSavingThrow"
                     @roll-skill="rollSkill"
@@ -974,6 +987,9 @@
                     @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
                     @roll-class-resource="rollClassResource"
+                    @use-lay-on-hands="useLayOnHands"
+                    @roll-divine-smite="rollDivineSmite"
+                    @roll-breath-weapon="rollBreathWeapon"
                     @open-feats-modal="featsOpen = true"
                     @remove-feat="removeFeat"
                     @add-infusion="addInfusion"
@@ -1156,7 +1172,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch, inject } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
@@ -1516,6 +1532,7 @@ const inferredHitDie = computed(() =>
 
 const adjustHp = (delta) => {
     form.data.hp.current = Math.max(0, (Number(form.data.hp.current) || 0) + delta);
+    scheduleCombatHpSync({ immediate: false });
 };
 
 const triggerConcentrationCheck = (damageTaken) => {
@@ -1585,6 +1602,7 @@ const applyHpDelta = ({ mode, amount }) => {
         const cap = Math.max(max, current);
         form.data.hp.current = Math.min(cap, current + safeAmount);
     }
+    scheduleCombatHpSync({ immediate: true });
 };
 
 const totalHitDiceCount = computed(() => {
@@ -1653,6 +1671,7 @@ const executeLongRest = ({ fedAndHydrated = true } = {}) => {
         t('rulesSystem.longRestExactToast', { recovered: recovery.hitDiceRecovered }),
         t('rest.longRestToastTitle')
     );
+    scheduleCombatHpSync({ immediate: true });
 };
 
 const rollOneShortRestHitDie = ({ sides, rolled, gain }) => {
@@ -1681,6 +1700,7 @@ const rollOneShortRestHitDie = ({ sides, rolled, gain }) => {
         isCrit: false,
         isFumble: false,
     });
+    scheduleCombatHpSync({ immediate: true });
 };
 
 const completeShortRestResources = () => {
@@ -1695,6 +1715,7 @@ const completeShortRestResources = () => {
                 form.data.class_resources_used[r.key] = 0;
             }
         }
+        form.data.class_resources_used.breath_weapon = 0;
     }
 
     toast?.success(t('rulesSystem.shortRestResourcesDoneToast'));
@@ -2225,17 +2246,179 @@ const rollSpellAttackBonus = () => {
     recordRoll({ kind: 'spell_cast_attack' }, 20, spellStats.value.spellAttackBonus);
 };
 
+const useLayOnHands = async ({ amount, max, mode }) => {
+    if (!canEdit.value) return;
+    if (!form.data.class_resources_used || typeof form.data.class_resources_used !== 'object') {
+        form.data.class_resources_used = {};
+    }
+    const poolMax = Math.max(0, Number(max) || 0);
+    const used = Math.max(0, Number(form.data.class_resources_used.lay_on_hands) || 0);
+    const remaining = Math.max(0, poolMax - used);
+    const spend = mode === 'cure' ? 5 : Math.max(1, Math.floor(Number(amount) || 0));
+
+    if (spend > remaining) {
+        toast?.warning(t('classSystem.resources.lay_on_hands_insufficient_toast'));
+        return;
+    }
+
+    form.data.class_resources_used.lay_on_hands = used + spend;
+
+    if (mode === 'cure') {
+        toast?.success(t('classSystem.resources.lay_on_hands_cured_toast'));
+        scheduleCombatHpSync({ immediate: true });
+        return;
+    }
+
+    if (mode === 'combat' && isMyCombatTurn.value && !hasPrimaryActionDrafted.value) {
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: t('classSystem.resources.lay_on_hands'),
+            roll_type: 'heal',
+            attack_total: null,
+            damage_total: spend,
+            damage_type: 'Healing',
+            formula: `Lay on Hands (${spend} HP)`,
+            is_crit: false,
+            is_fumble: false,
+        });
+        return;
+    }
+
+    const hpMax = Math.max(1, Number(form.data.hp.max) || 1);
+    const cur = Math.max(0, Number(form.data.hp.current) || 0);
+    form.data.hp.current = Math.min(Math.max(hpMax, cur), cur + spend);
+    toast?.success(t('classSystem.resources.lay_on_hands_healed_toast', { amount: spend }));
+    scheduleCombatHpSync({ immediate: true });
+};
+
+const rollDivineSmite = ({ slotLevel, vsFiendUndead }) => {
+    const lvl = Math.max(1, Math.min(5, Number(slotLevel) || 1));
+    if (canEdit.value && form.data.spellbook?.slots) {
+        const slot = form.data.spellbook.slots[String(lvl)];
+        if (slot && slot.max > 0 && slot.used < slot.max) {
+            slot.used += 1;
+        } else {
+            toast?.warning(t('classSystem.resources.divine_smite_no_slot', { level: lvl }));
+        }
+    }
+    const diceCount = Math.min(5, 1 + lvl) + (vsFiendUndead ? 1 : 0);
+    const rolls = Array.from({ length: diceCount }, () => randomDie(8));
+    const total = rolls.reduce((sum, val) => sum + val, 0);
+    commitSheetRoll({
+        id: nextRollId++,
+        kind: 'class_resource',
+        label: t('classSystem.resources.divine_smite'),
+        sides: 8,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: total,
+        modifier: 0,
+        total,
+        damageType: 'Radiant',
+        isCrit: false,
+        isFumble: false,
+    });
+};
+
+const rollBreathWeapon = async ({ dice, dc }) => {
+    const parsed = parseDiceExpression(String(dice || '2d6'));
+    if (!parsed) return;
+
+    if (canEdit.value) {
+        if (!form.data.class_resources_used || typeof form.data.class_resources_used !== 'object') {
+            form.data.class_resources_used = {};
+        }
+        form.data.class_resources_used.breath_weapon = 1;
+    }
+
+    const rolls = Array.from({ length: parsed.count }, () => randomDie(parsed.sides));
+    const total = rolls.reduce((sum, val) => sum + val, 0);
+    const notice = t('classSystem.resources.breath_weapon_notice', { dice, dc });
+    toast?.info(notice);
+
+    const entry = {
+        id: nextRollId++,
+        kind: 'class_resource',
+        label: t('classSystem.resources.breath_weapon'),
+        sides: parsed.sides,
+        mode: 'normal',
+        rolls,
+        chosenIndex: 0,
+        natural: total,
+        modifier: 0,
+        total,
+        isCrit: false,
+        isFumble: false,
+    };
+
+    if (isMyCombatTurn.value && !hasPrimaryActionDrafted.value) {
+        commitSheetRoll(entry, { skipBroadcast: true });
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: t('classSystem.resources.breath_weapon'),
+            roll_type: 'save',
+            attack_total: null,
+            damage_total: total,
+            damage_type: null,
+            formula: `${dice} [${rolls.join(', ')}] • CON DC ${dc}`,
+            is_crit: false,
+            is_fumble: false,
+        });
+        return;
+    }
+
+    commitSheetRoll(entry);
+};
+
 const rollSpellDamage = async (payload) => {
     const spell = payload?.spell || payload;
     const castLevel = payload?.castLevel ?? spell?.level;
     const effects = calculateSpellEffects(spell, spellStats.value, castLevel);
-    if (!effects.parsedDice) return;
 
     const isPrimaryCombatAction =
         isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    const baseRolls = Array.from({ length: effects.parsedDice.count }, () =>
+    if (effects.isFixedHeal) {
+        const selectedTarget = allCombatTargets.value.find(
+            (u) => Number(u.id) === Number(combatTargetId.value)
+        );
+        const healAmount = effects.isFixedHealFull
+            ? Math.max(1, Number(selectedTarget?.hp_max || form.data.hp.max) || 1)
+            : Number(effects.fixedHealAmount) || 0;
+
+        if (effects.isFixedHealPool) {
+            toast?.success(t('spells.fixedHealPoolToast', { name: localizeItemName(spell), amount: healAmount }));
+        } else {
+            toast?.success(t('spells.fixedHealToast', { name: localizeItemName(spell), amount: healAmount }));
+        }
+
+        if (isPrimaryCombatAction) {
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: localizeItemName(spell),
+                roll_type: 'heal',
+                attack_total: null,
+                damage_total: healAmount,
+                damage_type: 'Healing',
+                formula: effects.isFixedHealFull
+                    ? `Full HP (${healAmount})`
+                    : `${healAmount} HP`,
+                is_crit: false,
+                is_fumble: false,
+            });
+        }
+        return;
+    }
+
+    if (!effects.parsedDice) return;
+
+    const totalBaseDice = effects.parsedDice.count * (effects.dartCount || 1);
+    const baseRolls = Array.from({ length: totalBaseDice }, () =>
         randomDie(effects.parsedDice.sides)
     );
     const extraRolls = effects.extraUpcastParsed
@@ -2271,7 +2454,16 @@ const rollSpellDamage = async (payload) => {
         const extraTerm = effects.extraUpcastParsed
             ? ` + ${effects.extraUpcastParsed.count}d${effects.extraUpcastParsed.sides}`
             : '';
-        const formula = `${effects.parsedDice.count}d${effects.parsedDice.sides}${extraTerm} [${rolls.join(', ')}]${modStr}`;
+        const prefix =
+            (effects.dartCount || 1) > 1
+                ? `${effects.dartCount} × (${effects.parsedDice.count}d${effects.parsedDice.sides}${
+                      effects.parsedDice.flatBonus ? `+${effects.parsedDice.flatBonus}` : ''
+                  })`
+                : `${effects.parsedDice.count}d${effects.parsedDice.sides}${extraTerm}`;
+        const formula =
+            (effects.dartCount || 1) > 1
+                ? `${prefix} [${rolls.join(', ')}]${modStr}`
+                : `${prefix} [${rolls.join(', ')}]${modStr}`;
         await submitCombatDraft({
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
@@ -2404,7 +2596,7 @@ const castSpell = async (payload) => {
         return;
     }
 
-    if (effects.parsedDice) {
+    if (effects.parsedDice || effects.isFixedHeal) {
         await rollSpellDamage({ spell, castLevel: effectiveLevel });
         return;
     }
@@ -2932,7 +3124,9 @@ const isMyCombatTurn = computed(() =>
     )
 );
 
-const enemyTargets = computed(() => combatantsList.value.filter((c) => c.is_monster));
+const monsterTargets = computed(() => combatantsList.value.filter((c) => c.is_monster));
+const allyTargets = computed(() => combatantsList.value.filter((c) => !c.is_monster));
+const allCombatTargets = computed(() => [...monsterTargets.value, ...allyTargets.value]);
 
 const hasPrimaryActionDrafted = computed(() =>
     Boolean(
@@ -2943,7 +3137,7 @@ const hasPrimaryActionDrafted = computed(() =>
 );
 
 watch(
-    enemyTargets,
+    allCombatTargets,
     (targets) => {
         if (targets.length === 0) {
             combatTargetId.value = null;
@@ -2951,9 +3145,10 @@ watch(
         }
         const exists = targets.some((f) => Number(f.id) === Number(combatTargetId.value));
         if (!exists) {
-            const standing =
-                targets.find((f) => f.hp_current === null || f.hp_current > 0) || targets[0];
-            combatTargetId.value = standing.id;
+            const standingMonster = monsterTargets.value.find(
+                (f) => f.hp_current === null || f.hp_current > 0
+            );
+            combatTargetId.value = standingMonster?.id ?? targets[0].id;
         }
     },
     { immediate: true }
@@ -3042,6 +3237,49 @@ const skipCombatTurn = async () => {
 };
 
 let lastRemoteCombatHp = null;
+let pendingLocalHpEdit = false;
+let hpSyncTimer = null;
+
+const performCombatHpSave = async () => {
+    if (isCreate.value || !canEdit.value || !activeCombat.value || !form.campaign_id) {
+        pendingLocalHpEdit = false;
+        return;
+    }
+    if (Array.isArray(form.data.classes) && form.data.classes.length > 0) {
+        form.class = formatClassesSummaryString(form.data.classes, form.class);
+        form.level = getTotalClassLevel(form.data.classes, form.level);
+    }
+    form.data.notes = form.data.features_traits;
+    form.data.inventory = form.data.equipment_notes;
+
+    const savedHp = Math.max(0, Number(form.data.hp.current) || 0);
+    try {
+        await api.put(`/sheets/${route.params.id}`, form);
+        lastRemoteCombatHp = savedHp;
+        combatStripRefreshNonce.value += 1;
+    } catch (_) {
+        // Silent retry opportunity on next manual save
+    } finally {
+        pendingLocalHpEdit = false;
+    }
+};
+
+const scheduleCombatHpSync = ({ immediate = false } = {}) => {
+    if (isCreate.value || !canEdit.value || !activeCombat.value || !form.campaign_id) return;
+    pendingLocalHpEdit = true;
+    if (hpSyncTimer) {
+        clearTimeout(hpSyncTimer);
+        hpSyncTimer = null;
+    }
+    if (immediate) {
+        performCombatHpSave();
+        return;
+    }
+    hpSyncTimer = setTimeout(() => {
+        hpSyncTimer = null;
+        performCombatHpSave();
+    }, 400);
+};
 
 const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: activeId }) => {
     if (!active || isCreate.value) {
@@ -3052,11 +3290,15 @@ const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: ac
         combatantsList.value = [];
         activeCombatantId.value = null;
         lastRemoteCombatHp = null;
+        pendingLocalHpEdit = false;
         return;
     }
     activeCombat.value = combat || null;
     combatantsList.value = combatants || [];
     activeCombatantId.value = activeId ?? null;
+
+    // Guard against stale combat poll overwriting an in-flight local HP edit
+    if (pendingLocalHpEdit) return;
 
     const selfUnit = (combatants || []).find(
         (c) => Number(c.character_sheet_id) === Number(route.params.id)
@@ -3156,6 +3398,10 @@ const saveSheet = async () => {
             const { data } = await api.put(`/sheets/${route.params.id}`, form);
             sheetCampaignMeta.value = data.campaign || null;
             campaignTitle.value = data.campaign?.name || '';
+            lastRemoteCombatHp = Math.max(0, Number(form.data.hp.current) || 0);
+            if (activeCombat.value) {
+                combatStripRefreshNonce.value += 1;
+            }
             savedMessage.value = t('sheet.savedBadge');
             toast?.success(t('sheet.characterSavedToast'));
             setTimeout(() => (savedMessage.value = ''), 2500);
@@ -3218,4 +3464,10 @@ watch(
 );
 
 onMounted(init);
+onBeforeUnmount(() => {
+    if (hpSyncTimer) {
+        clearTimeout(hpSyncTimer);
+        hpSyncTimer = null;
+    }
+});
 </script>

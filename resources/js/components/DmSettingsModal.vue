@@ -879,6 +879,30 @@
                                     </div>
                                 </div>
 
+                                <!-- Fellow Player HP Visibility -->
+                                <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                        {{ t('combatSettings.playerHpVisibilityLabel') }}
+                                    </label>
+                                    <div class="grid sm:grid-cols-3 gap-2">
+                                        <button
+                                            v-for="opt in playerHpVisibilityOptions"
+                                            :key="'player-hp-' + opt.key"
+                                            type="button"
+                                            @click="combatForm.player_hp_visibility = opt.key"
+                                            class="min-h-[44px] p-2.5 rounded-xl border text-start transition cursor-pointer space-y-0.5"
+                                            :class="
+                                                combatForm.player_hp_visibility === opt.key
+                                                    ? 'bg-emerald-500/15 border-emerald-400/65 text-emerald-200'
+                                                    : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                            "
+                                        >
+                                            <span class="block text-xs font-bold">{{ opt.label }}</span>
+                                            <span class="block text-[10px] text-slate-400 leading-snug">{{ opt.hint }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
                                 <!-- Initiative Mode -->
                                 <div class="pt-3 border-t border-slate-800/80 space-y-2">
                                     <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1158,6 +1182,7 @@ const detailsForm = reactive({
 const combatForm = reactive({
     enabled: true,
     monster_hp_visibility: 'status',
+    player_hp_visibility: 'exact',
     initiative_mode: 'manual',
 });
 
@@ -1173,6 +1198,7 @@ const syncDetailsForm = () => {
     const cs = props.campaign.combat_settings || {};
     combatForm.enabled = cs.enabled !== undefined ? Boolean(cs.enabled) : true;
     combatForm.monster_hp_visibility = cs.monster_hp_visibility || 'status';
+    combatForm.player_hp_visibility = cs.player_hp_visibility || 'exact';
     combatForm.initiative_mode = cs.initiative_mode || 'manual';
 };
 
@@ -1263,6 +1289,24 @@ const hpVisibilityOptions = computed(() => [
     },
 ]);
 
+const playerHpVisibilityOptions = computed(() => [
+    {
+        key: 'hidden',
+        label: t('combatSettings.hpHidden'),
+        hint: t('combatSettings.playerHpHiddenHint'),
+    },
+    {
+        key: 'status',
+        label: t('combatSettings.hpStatus'),
+        hint: t('combatSettings.playerHpStatusHint'),
+    },
+    {
+        key: 'exact',
+        label: t('combatSettings.hpExact'),
+        hint: t('combatSettings.playerHpExactHint'),
+    },
+]);
+
 const initiativeModeOptions = computed(() => [
     {
         key: 'manual',
@@ -1280,6 +1324,7 @@ const submitCombatSettings = () => {
     emit('save-combat-settings', {
         enabled: Boolean(combatForm.enabled),
         monster_hp_visibility: combatForm.monster_hp_visibility || 'status',
+        player_hp_visibility: combatForm.player_hp_visibility || 'exact',
         initiative_mode: combatForm.initiative_mode || 'manual',
     });
 };

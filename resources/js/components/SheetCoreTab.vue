@@ -818,8 +818,9 @@
             </div>
 
             <!-- Dynamic Class Resources Tracker -->
+            <!-- Class Resources & Special Feature Pools -->
             <section
-                v-if="classResources.length > 0"
+                v-if="classResources.length > 0 || hasDivineSmite || isDragonborn"
                 class="rounded-2xl bg-slate-950/60 border border-amber-500/25 p-3.5 sm:p-4 space-y-2.5"
             >
                 <div class="flex items-center justify-between gap-2">
@@ -933,37 +934,175 @@
                         <!-- Pool counter (Ki, Sorcery Points, Lay on Hands) -->
                         <div
                             v-else-if="res.kind === 'pool'"
-                            dir="ltr"
-                            class="flex flex-wrap items-center justify-between gap-2"
+                            class="space-y-2"
                         >
-                            <div class="flex items-center gap-1.5">
+                            <div dir="ltr" class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        v-if="canEdit"
+                                        type="button"
+                                        @click="adjustResourceUsed(res, res.step || 1)"
+                                        class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-rose-300 cursor-pointer"
+                                    >
+                                        -{{ res.step || 1 }}
+                                    </button>
+                                    <span class="font-mono text-sm font-extrabold text-amber-300 tabular-nums px-1.5">
+                                        {{ resourceRemaining(res) }} / {{ res.max }}
+                                    </span>
+                                    <button
+                                        v-if="canEdit"
+                                        type="button"
+                                        @click="adjustResourceUsed(res, -(res.step || 1))"
+                                        class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-emerald-300 cursor-pointer"
+                                    >
+                                        +{{ res.step || 1 }}
+                                    </button>
+                                </div>
                                 <button
-                                    v-if="canEdit"
+                                    v-if="canEdit && resourceRemaining(res) < res.max"
                                     type="button"
-                                    @click="adjustResourceUsed(res, res.step || 1)"
-                                    class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-rose-300 cursor-pointer"
+                                    @click="resetResource(res)"
+                                    class="text-[10px] font-semibold text-slate-400 hover:text-amber-300 underline cursor-pointer"
                                 >
-                                    -{{ res.step || 1 }}
-                                </button>
-                                <span class="font-mono text-sm font-extrabold text-amber-300 tabular-nums px-1.5">
-                                    {{ resourceRemaining(res) }} / {{ res.max }}
-                                </span>
-                                <button
-                                    v-if="canEdit"
-                                    type="button"
-                                    @click="adjustResourceUsed(res, -(res.step || 1))"
-                                    class="px-2 py-0.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-emerald-300 cursor-pointer"
-                                >
-                                    +{{ res.step || 1 }}
+                                    {{ t('classSystem.resetUsedBtn') }}
                                 </button>
                             </div>
+
+                            <!-- Paladin Lay on Hands Interactive Controls -->
+                            <div
+                                v-if="canEdit && res.key === 'lay_on_hands'"
+                                class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5"
+                            >
+                                <input
+                                    v-model.number="layOnHandsAmount"
+                                    type="number"
+                                    dir="ltr"
+                                    min="1"
+                                    :max="Math.max(1, resourceRemaining(res))"
+                                    class="w-16 h-7 text-center bg-slate-950 border border-slate-700 rounded-lg text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-400"
+                                    :aria-label="t('classSystem.resources.lay_on_hands_amount')"
+                                />
+                                <button
+                                    type="button"
+                                    :disabled="resourceRemaining(res) < 1"
+                                    @click="$emit('useLayOnHands', { amount: layOnHandsAmount, max: res.max, mode: 'self' })"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 border border-emerald-500/40 text-emerald-300 hover:text-slate-950 text-[11px] font-bold transition cursor-pointer disabled:opacity-40"
+                                >
+                                    <AppIcon name="heart" icon-class="w-3 h-3" />
+                                    <span>{{ t('classSystem.resources.lay_on_hands_heal_self') }}</span>
+                                </button>
+                                <button
+                                    v-if="inActiveCombat"
+                                    type="button"
+                                    :disabled="resourceRemaining(res) < 1 || !canDraftCombatAction"
+                                    @click="$emit('useLayOnHands', { amount: layOnHandsAmount, max: res.max, mode: 'combat' })"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-[11px] font-bold transition cursor-pointer disabled:opacity-40"
+                                >
+                                    <AppIcon name="sparkles" icon-class="w-3 h-3" />
+                                    <span>{{ t('classSystem.resources.lay_on_hands_heal_target') }}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="resourceRemaining(res) < 5"
+                                    @click="$emit('useLayOnHands', { amount: 5, max: res.max, mode: 'cure' })"
+                                    class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-sky-500/15 hover:bg-sky-500 border border-sky-500/40 text-sky-300 hover:text-slate-950 text-[11px] font-bold transition cursor-pointer disabled:opacity-40"
+                                >
+                                    <span>{{ t('classSystem.resources.lay_on_hands_cure') }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Paladin Divine Smite Quick Roll Chip -->
+                    <div
+                        v-if="hasDivineSmite"
+                        class="rounded-xl bg-amber-950/20 border border-amber-500/35 px-3 py-2.5 space-y-2"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                                <AppIcon name="sparkles" icon-class="w-3.5 h-3.5 text-amber-400" />
+                                <span>{{ t('classSystem.resources.divine_smite') }}</span>
+                            </span>
+                            <span dir="ltr" class="text-[11px] font-mono font-bold text-amber-300 inline-block">
+                                {{ divineSmiteDice }} Radiant
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select
+                                v-model.number="smiteSlotLevel"
+                                dir="ltr"
+                                :aria-label="t('classSystem.resources.divine_smite_slot')"
+                                class="fantasy-input h-7 px-2 rounded-lg text-[11px] font-mono font-bold text-amber-300 bg-slate-900 border-slate-700"
+                            >
+                                <option v-for="lvl in [1, 2, 3, 4, 5]" :key="'smite-lvl-' + lvl" :value="lvl">
+                                    L{{ lvl }} ({{ Math.min(5, 1 + lvl) }}d8)
+                                </option>
+                            </select>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                                <input v-model="smiteVsFiend" type="checkbox" class="w-3.5 h-3.5 accent-amber-400" />
+                                <span>{{ t('classSystem.resources.divine_smite_fiend') }}</span>
+                            </label>
                             <button
-                                v-if="canEdit && resourceRemaining(res) < res.max"
+                                v-if="canEdit"
                                 type="button"
-                                @click="resetResource(res)"
+                                @click="$emit('rollDivineSmite', { slotLevel: smiteSlotLevel, vsFiendUndead: smiteVsFiend })"
+                                class="ms-auto inline-flex items-center gap-1 h-7 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500 border border-amber-400/50 text-amber-200 hover:text-slate-950 text-[11px] font-bold transition cursor-pointer"
+                            >
+                                <AppIcon name="flame" icon-class="w-3 h-3" />
+                                <span>{{ t('classSystem.resources.divine_smite_btn') }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Dragonborn Breath Weapon Quick Roll Chip -->
+                    <div
+                        v-if="isDragonborn"
+                        class="rounded-xl bg-rose-950/20 border border-rose-500/35 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold text-rose-200 flex items-center gap-1.5">
+                                <AppIcon name="flame" icon-class="w-3.5 h-3.5 text-rose-400" />
+                                <span>{{ t('classSystem.resources.breath_weapon') }}</span>
+                            </span>
+                            <span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-semibold">
+                                {{ t('classSystem.shortRestTag') }}
+                            </span>
+                            <span dir="ltr" class="text-[11px] font-mono text-amber-300 inline-block">
+                                CON DC {{ breathSaveDc }}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button
+                                v-if="canEdit"
+                                type="button"
+                                :disabled="breathWeaponUsed >= 1"
+                                @click="breathWeaponUsed = 1"
+                                class="w-5 h-5 rounded-full border transition cursor-pointer"
+                                :class="
+                                    breathWeaponUsed === 0
+                                        ? 'bg-amber-400 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.45)]'
+                                        : 'bg-slate-950 border-slate-700'
+                                "
+                                :title="t('classSystem.resources.breath_weapon')"
+                            ></button>
+                            <button
+                                v-if="canEdit && breathWeaponUsed >= 1"
+                                type="button"
+                                @click="breathWeaponUsed = 0"
                                 class="text-[10px] font-semibold text-slate-400 hover:text-amber-300 underline cursor-pointer"
                             >
                                 {{ t('classSystem.resetUsedBtn') }}
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="primaryActionLocked || (canEdit && breathWeaponUsed >= 1)"
+                                @click="$emit('rollBreathWeapon', { dice: breathWeaponDice, dc: breathSaveDc })"
+                                class="inline-flex items-center gap-1 h-7 px-3 rounded-lg bg-rose-500/20 hover:bg-rose-500 border border-rose-400/50 text-rose-200 hover:text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                            >
+                                <AppIcon name="d20" icon-class="w-3 h-3" />
+                                <span dir="ltr" class="font-mono inline-block">
+                                    {{ t('classSystem.resources.breath_weapon_btn', { dice: breathWeaponDice }) }}
+                                </span>
                             </button>
                         </div>
                     </div>
@@ -1525,6 +1664,18 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    race: {
+        type: String,
+        default: '',
+    },
+    inActiveCombat: {
+        type: Boolean,
+        default: false,
+    },
+    canDraftCombatAction: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 defineEmits([
@@ -1549,6 +1700,9 @@ defineEmits([
     'useConsumable',
     'removeEquipmentItem',
     'rollClassResource',
+    'useLayOnHands',
+    'rollDivineSmite',
+    'rollBreathWeapon',
     'openFeatsModal',
     'removeFeat',
     'addInfusion',
@@ -1586,6 +1740,39 @@ const artificerLevel = computed(() => {
 const warlockLevel = computed(() => {
     const entry = (props.data.classes || []).find((c) => c.classId === 'warlock');
     return entry ? Number(entry.level) || 0 : 0;
+});
+
+const paladinLevel = computed(() => {
+    const entry = (props.data.classes || []).find((c) => c.classId === 'paladin');
+    return entry ? Number(entry.level) || 0 : 0;
+});
+
+const hasDivineSmite = computed(() => paladinLevel.value >= 2);
+const layOnHandsAmount = ref(5);
+const smiteSlotLevel = ref(1);
+const smiteVsFiend = ref(false);
+const divineSmiteDice = computed(() => {
+    const count = Math.min(5, 1 + (Number(smiteSlotLevel.value) || 1)) + (smiteVsFiend.value ? 1 : 0);
+    return `${count}d8`;
+});
+
+const isDragonborn = computed(() => /dragonborn|دراگون|اژدها/i.test(String(props.race || '')));
+const breathWeaponDice = computed(() => {
+    const lvl = Math.max(1, Number(props.level) || 1);
+    if (lvl >= 16) return '5d6';
+    if (lvl >= 11) return '4d6';
+    if (lvl >= 6) return '3d6';
+    return '2d6';
+});
+const breathSaveDc = computed(
+    () => 8 + getAbilityModifier(props.data.stats?.con) + (Number(props.profBonus) || 2)
+);
+const breathWeaponUsed = computed({
+    get: () => (Number(props.data.class_resources_used?.breath_weapon) || 0) >= 1 ? 1 : 0,
+    set: (val) => {
+        const map = ensureUsedMap();
+        map.breath_weapon = val ? 1 : 0;
+    },
 });
 
 const hasEldritchAdept = computed(() =>

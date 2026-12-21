@@ -61,6 +61,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/combat/end-turn', [CampaignCombatController::class, 'endTurn']);
     Route::post('/campaigns/{campaign}/combat/skip-turn', [CampaignCombatController::class, 'skipTurn']);
     Route::post('/campaigns/{campaign}/combat/apply-damage', [CampaignCombatController::class, 'applyDamage']);
+    Route::post('/campaigns/{campaign}/combat/combatants', [CampaignCombatController::class, 'storeCombatant']);
+    Route::patch('/campaigns/{campaign}/combat/combatants/{combatant}', [CampaignCombatController::class, 'updateCombatant']);
+    Route::delete('/campaigns/{campaign}/combat/combatants/{combatant}', [CampaignCombatController::class, 'destroyCombatant']);
     Route::post('/campaigns/{campaign}/combat/end', [CampaignCombatController::class, 'end']);
 
     Route::get('/campaigns/{campaign}/rolls', [CampaignRollController::class, 'index']);

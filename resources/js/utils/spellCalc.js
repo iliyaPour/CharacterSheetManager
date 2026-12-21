@@ -304,6 +304,19 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
     const usesSpellMod = Boolean(spell?.add_casting_mod || spell?.add_spell_mod);
     const modAdd = usesSpellMod ? (Number(spellStats?.castingMod) || 0) : 0;
 
+    const isFixedHealFull = Boolean(spell?.fixed_heal_full);
+    const hasFixedHealNumeric = Number(spell?.fixed_heal) > 0;
+    const fixedHealAmount = hasFixedHealNumeric
+        ? Number(spell.fixed_heal) + (Number(spell.fixed_heal_upcast) || 0) * levelsAbove
+        : null;
+    const isFixedHealPool = Boolean(spell?.fixed_heal_pool);
+    const isFixedHeal = isFixedHealFull || fixedHealAmount !== null;
+
+    const baseDarts = Number(spell?.base_darts) || 0;
+    const dartCount = baseDarts > 0
+        ? baseDarts + (Number(spell?.upcast_darts) || 0) * levelsAbove
+        : 1;
+
     let baseDice = '';
     let totalFlatBonus = modAdd;
     let diceFormula = '';
@@ -315,13 +328,27 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
             : '';
         totalFlatBonus =
             parsedDice.flatBonus + (extraUpcastParsed ? extraUpcastParsed.flatBonus : 0) + modAdd;
-        if (totalFlatBonus > 0) {
+        if (dartCount > 1) {
+            const perDartFlat = parsedDice.flatBonus;
+            const dartExpr =
+                perDartFlat > 0
+                    ? `${baseDice}+${perDartFlat}`
+                    : perDartFlat < 0
+                      ? `${baseDice}-${Math.abs(perDartFlat)}`
+                      : baseDice;
+            diceFormula = `${dartCount} × (${dartExpr})`;
+            totalFlatBonus = perDartFlat * dartCount + modAdd;
+        } else if (totalFlatBonus > 0) {
             diceFormula = `${baseDice}${extraDice} + ${totalFlatBonus}`;
         } else if (totalFlatBonus < 0) {
             diceFormula = `${baseDice}${extraDice} - ${Math.abs(totalFlatBonus)}`;
         } else {
             diceFormula = `${baseDice}${extraDice}`;
         }
+    } else if (isFixedHealFull) {
+        diceFormula = 'Full HP';
+    } else if (fixedHealAmount !== null) {
+        diceFormula = isFixedHealPool ? `${fixedHealAmount} HP (Pool)` : `${fixedHealAmount} HP`;
     } else if (spell?.damage_dice) {
         baseDice = String(spell.damage_dice).trim();
         diceFormula = baseDice;
@@ -334,9 +361,15 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
         effectiveLevel,
         totalFlatBonus,
         diceFormula,
+        dartCount,
+        isFixedHeal,
+        isFixedHealFull,
+        isFixedHealPool,
+        fixedHealAmount,
         hasAttackRoll: spell?.roll_type === 'attack',
         hasSave: spell?.roll_type === 'save' && !!spell?.save_ability,
         isHealing:
+            isFixedHeal ||
             spell?.roll_type === 'heal' ||
             String(spell?.damage_type || '').toLowerCase() === 'healing',
     };

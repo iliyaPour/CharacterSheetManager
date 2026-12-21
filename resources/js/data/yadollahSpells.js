@@ -6536,6 +6536,8 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Healing",
     "add_spell_mod": false,
     "upcast_dice": null,
+    "fixed_heal": 70,
+    "fixed_heal_upcast": 10,
     "yadollah_page": 438
   },
   {
@@ -8027,6 +8029,8 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Force",
     "add_spell_mod": false,
     "upcast_dice": null,
+    "base_darts": 3,
+    "upcast_darts": 1,
     "yadollah_page": 452
   },
   {
@@ -8214,6 +8218,8 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Healing",
     "add_spell_mod": false,
     "upcast_dice": null,
+    "fixed_heal": 700,
+    "fixed_heal_pool": true,
     "yadollah_page": 454
   },
   {
@@ -9643,6 +9649,7 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Healing",
     "add_spell_mod": false,
     "upcast_dice": null,
+    "fixed_heal_full": true,
     "yadollah_page": 470
   },
   {

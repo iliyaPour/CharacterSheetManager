@@ -10,6 +10,7 @@ class Campaign extends Model
     public const DEFAULT_COMBAT_SETTINGS = [
         'enabled' => true,
         'monster_hp_visibility' => 'status',
+        'player_hp_visibility' => 'exact',
         'initiative_mode' => 'manual',
     ];
 
@@ -36,7 +37,7 @@ class Campaign extends Model
         'lock_sheet_stats' => false,
         'min_level' => 1,
         'max_level' => 20,
-        'combat_settings' => '{"enabled":true,"monster_hp_visibility":"status","initiative_mode":"manual"}',
+        'combat_settings' => '{"enabled":true,"monster_hp_visibility":"status","player_hp_visibility":"exact","initiative_mode":"manual"}',
         'total_play_minutes' => 0,
     ];
 

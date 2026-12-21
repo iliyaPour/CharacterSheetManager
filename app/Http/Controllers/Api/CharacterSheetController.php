@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
+use App\Models\CampaignCombat;
+use App\Models\CampaignCombatant;
 use App\Models\CharacterSheet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -123,6 +125,29 @@ class CharacterSheetController extends Controller
         }
 
         $sheet->update($validated);
+
+        // Sync sheet HP / Max HP / AC to active combatant row(s) in the campaign
+        if (! empty($sheet->campaign_id)) {
+            $activeCombat = CampaignCombat::where('campaign_id', $sheet->campaign_id)
+                ->where('status', 'active')
+                ->latest('id')
+                ->first();
+
+            if ($activeCombat) {
+                $sheetData = is_array($sheet->data) ? $sheet->data : [];
+                $hpMax = max(1, (int) data_get($sheetData, 'hp.max', 10));
+                $hpCurrent = max(0, min($hpMax, (int) data_get($sheetData, 'hp.current', $hpMax)));
+                $ac = (int) data_get($sheetData, 'ac', 10);
+
+                CampaignCombatant::where('combat_id', $activeCombat->id)
+                    ->where('character_sheet_id', $sheet->id)
+                    ->update([
+                        'hp_max' => $hpMax,
+                        'hp_current' => $hpCurrent,
+                        'ac' => $ac,
+                    ]);
+            }
+        }
 
         return response()->json($sheet->load('campaign:id,name,dm_id,lock_sheet_stats,min_level,max_level,combat_settings'));
     }

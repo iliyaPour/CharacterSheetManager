@@ -36,6 +36,7 @@ class CampaignCombatSetupTest extends TestCase
             [
                 'enabled' => true,
                 'monster_hp_visibility' => 'status',
+                'player_hp_visibility' => 'exact',
                 'initiative_mode' => 'manual',
             ],
             $campaign->fresh()->combat_settings
@@ -492,5 +493,187 @@ class CampaignCombatSetupTest extends TestCase
             ->assertJsonPath('combat.round', 2);
 
         $this->assertSame(40, $heroUnit->fresh()->hp_current);
+    }
+
+    public function test_sheet_hp_sync_ally_healing_dm_live_edit_and_player_hp_visibility(): void
+    {
+        $dm = User::factory()->create();
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+
+        $campaign = Campaign::create([
+            'dm_id' => $dm->id,
+            'name' => 'Crypt of Echoes',
+            'players_can_view_sheets' => true,
+            'combat_settings' => [
+                'enabled' => true,
+                'monster_hp_visibility' => 'status',
+                'player_hp_visibility' => 'status',
+                'initiative_mode' => 'manual',
+            ],
+        ]);
+        $campaign->players()->attach([$alice->id, $bob->id]);
+
+        $aliceSheet = CharacterSheet::create([
+            'user_id' => $alice->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Alice',
+            'class' => 'Cleric',
+            'level' => 3,
+            'data' => [
+                'stats' => ['str' => 12, 'dex' => 12, 'con' => 14, 'int' => 10, 'wis' => 16, 'cha' => 12],
+                'hp' => ['current' => 15, 'max' => 30],
+                'ac' => 16,
+            ],
+        ]);
+
+        $bobSheet = CharacterSheet::create([
+            'user_id' => $bob->id,
+            'campaign_id' => $campaign->id,
+            'name' => 'Bob',
+            'class' => 'Fighter',
+            'level' => 3,
+            'data' => [
+                'stats' => ['str' => 16, 'dex' => 12, 'con' => 14, 'int' => 10, 'wis' => 10, 'cha' => 10],
+                'hp' => ['current' => 10, 'max' => 32],
+                'ac' => 18,
+            ],
+        ]);
+
+        $orc = CampaignMonster::create([
+            'campaign_id' => $campaign->id,
+            'name' => 'Orc Warlord',
+            'hp_max' => 45,
+            'ac' => 15,
+            'initiative_bonus' => 1,
+            'is_boss' => true,
+            'notes' => 'Aggressive trait',
+            'actions' => [
+                ['name' => 'Greataxe', 'type' => 'action', 'hit_bonus' => 6, 'damage_dice' => '1d12+4'],
+            ],
+        ]);
+
+        // Start combat (Alice init 20, Orc init 12, Bob init 8)
+        Sanctum::actingAs($dm);
+        $started = $this->postJson("/api/campaigns/{$campaign->id}/combat/start", [
+            'auto_roll' => false,
+            'player_initiatives' => [
+                $aliceSheet->id => 20,
+                $bobSheet->id => 8,
+            ],
+            'monsters' => [
+                ['monster_id' => $orc->id, 'count' => 1, 'initiative' => 12],
+            ],
+        ])->assertCreated()->json();
+
+        $aliceUnit = collect($started['combatants'])->firstWhere('character_sheet_id', $aliceSheet->id);
+        $bobUnit = collect($started['combatants'])->firstWhere('character_sheet_id', $bobSheet->id);
+        $orcUnit = collect($started['combatants'])->firstWhere('is_monster', true);
+
+        $this->assertSame('Aggressive trait', $orcUnit['notes']);
+        $this->assertSame($aliceUnit['id'], $started['active_combatant_id']);
+
+        // 1. Audit #4: Player updates sheet HP/AC -> syncs immediately to active campaign_combatants
+        Sanctum::actingAs($alice);
+        $this->putJson("/api/sheets/{$aliceSheet->id}", [
+            'data' => [
+                'stats' => ['str' => 12, 'dex' => 12, 'con' => 14, 'int' => 10, 'wis' => 16, 'cha' => 12],
+                'hp' => ['current' => 22, 'max' => 30],
+                'ac' => 17,
+            ],
+        ])->assertOk();
+
+        $this->assertSame(22, CampaignCombatant::find($aliceUnit['id'])->hp_current);
+        $this->assertSame(17, CampaignCombatant::find($aliceUnit['id'])->ac);
+
+        // 2. Audit #7: Player-to-player HP visibility ('status' vs 'hidden' vs 'exact')
+        $aliceView = $this->getJson("/api/campaigns/{$campaign->id}/combat")->assertOk()->json('combatants');
+        $aliceSeesSelf = collect($aliceView)->firstWhere('id', $aliceUnit['id']);
+        $aliceSeesBob = collect($aliceView)->firstWhere('id', $bobUnit['id']);
+        $this->assertSame(22, $aliceSeesSelf['hp_current']);
+        $this->assertNull($aliceSeesBob['hp_current']);
+        $this->assertSame('bloodied', $aliceSeesBob['health_status']); // 10/32 = 31.25% -> bloodied
+        $this->assertSame(18, $aliceSeesBob['ac']); // players_can_view_sheets is true
+        $this->assertNull(collect($aliceView)->firstWhere('id', $orcUnit['id'])['notes']);
+
+        // Test 'hidden' player_hp_visibility with players_can_view_sheets = false
+        Sanctum::actingAs($dm);
+        $this->patchJson("/api/campaigns/{$campaign->id}/settings", [
+            'players_can_view_sheets' => false,
+            'combat_settings' => ['player_hp_visibility' => 'hidden'],
+        ])->assertOk();
+
+        Sanctum::actingAs($alice);
+        $hiddenBob = collect($this->getJson("/api/campaigns/{$campaign->id}/combat")->assertOk()->json('combatants'))
+            ->firstWhere('id', $bobUnit['id']);
+        $this->assertNull($hiddenBob['hp_current']);
+        $this->assertSame('hidden', $hiddenBob['health_status']);
+        $this->assertNull($hiddenBob['ac']);
+
+        // 3. Audit #5: Alice heals Bob via draft-action + end-turn (syncs back to Bob's CharacterSheet)
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/draft-action", [
+            'actor_name' => 'Alice',
+            'target_id' => $bobUnit['id'],
+            'action_name' => 'Cure Wounds',
+            'roll_type' => 'heal',
+            'damage_total' => 12,
+            'damage_type' => 'Healing',
+        ])->assertOk();
+
+        $this->postJson("/api/campaigns/{$campaign->id}/combat/end-turn")->assertOk();
+        $this->assertSame(22, CampaignCombatant::find($bobUnit['id'])->hp_current);
+        $this->assertSame(22, data_get($bobSheet->fresh()->data, 'hp.current'));
+
+        // 4. Audit #1 & #6: Player cannot edit combatants; DM can adjust HP (+/-), edit monster live, preserve active turn on init change, add & remove reinforcement
+        Sanctum::actingAs($alice);
+        $this->patchJson("/api/campaigns/{$campaign->id}/combat/combatants/{$orcUnit['id']}", [
+            'hp_current' => 1,
+        ])->assertForbidden();
+
+        Sanctum::actingAs($dm);
+        // DM delta damage on Bob syncs back to Bob's sheet
+        $this->patchJson("/api/campaigns/{$campaign->id}/combat/combatants/{$bobUnit['id']}", [
+            'hp_delta' => -5,
+        ])->assertOk();
+        $this->assertSame(17, CampaignCombatant::find($bobUnit['id'])->hp_current);
+        $this->assertSame(17, data_get($bobSheet->fresh()->data, 'hp.current'));
+
+        // Active combatant is Orc Warlord (turn index 1); lowering Orc's initiative keeps Orc active!
+        $patched = $this->patchJson("/api/campaigns/{$campaign->id}/combat/combatants/{$orcUnit['id']}", [
+            'name' => 'Enraged Orc',
+            'notes' => 'Phase 2',
+            'ac' => 17,
+            'hp_max' => 60,
+            'hp_current' => 50,
+            'initiative' => 2,
+            'is_hidden' => false,
+        ])->assertOk()->json();
+
+        $this->assertSame($orcUnit['id'], $patched['active_combatant_id']);
+        $updatedOrc = collect($patched['combatants'])->firstWhere('id', $orcUnit['id']);
+        $this->assertSame('Enraged Orc', $updatedOrc['name']);
+        $this->assertSame('Phase 2', $updatedOrc['notes']);
+        $this->assertSame(50, $updatedOrc['hp_current']);
+        $this->assertSame(60, $updatedOrc['hp_max']);
+
+        // Add inline reinforcement mid-fight, then remove it without deleting underlying records
+        $withReinforcement = $this->postJson("/api/campaigns/{$campaign->id}/combat/combatants", [
+            'name' => 'Goblin Scout',
+            'hp_max' => 10,
+            'ac' => 13,
+            'initiative' => 15,
+            'count' => 1,
+        ])->assertCreated()->json();
+
+        $this->assertSame($orcUnit['id'], $withReinforcement['active_combatant_id']);
+        $scout = collect($withReinforcement['combatants'])->firstWhere('name', 'Goblin Scout');
+        $this->assertNotNull($scout);
+
+        $afterRemove = $this->deleteJson("/api/campaigns/{$campaign->id}/combat/combatants/{$scout['id']}")
+            ->assertOk()
+            ->json();
+        $this->assertSame($orcUnit['id'], $afterRemove['active_combatant_id']);
+        $this->assertNotNull(CampaignMonster::find($orc->id));
+        $this->assertNotNull(CharacterSheet::find($bobSheet->id));
     }
 }

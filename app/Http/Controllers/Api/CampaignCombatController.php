@@ -69,6 +69,7 @@ class CampaignCombatController extends Controller
             'monsters.*.initiative_bonus' => ['nullable', 'integer', 'min:-20', 'max:30'],
             'monsters.*.is_boss' => ['sometimes', 'boolean'],
             'monsters.*.initiative' => ['nullable', 'integer', 'min:-20', 'max:50'],
+            'monsters.*.notes' => ['nullable', 'string', 'max:2000'],
             'player_initiatives' => ['nullable', 'array'],
         ]);
 
@@ -131,6 +132,7 @@ class CampaignCombatController extends Controller
                     $initBonus = (int) $monster->initiative_bonus;
                     $isBoss = (bool) $monster->is_boss;
                     $actions = is_array($monster->actions) ? $monster->actions : [];
+                    $notes = $monster->notes;
                     $monsterId = $monster->id;
                 } elseif (! empty($entry['name'])) {
                     $baseName = trim((string) $entry['name']);
@@ -139,6 +141,7 @@ class CampaignCombatController extends Controller
                     $initBonus = (int) ($entry['initiative_bonus'] ?? 0);
                     $isBoss = (bool) ($entry['is_boss'] ?? false);
                     $actions = [];
+                    $notes = isset($entry['notes']) ? trim((string) $entry['notes']) : null;
                     $monsterId = null;
                 } else {
                     continue;
@@ -163,6 +166,7 @@ class CampaignCombatController extends Controller
                         'hp_max' => $hpMax,
                         'ac' => $ac,
                         'actions' => $actions,
+                        'notes' => $notes,
                         'is_hidden' => $isHidden,
                     ]);
                 }
@@ -462,6 +466,248 @@ class CampaignCombatController extends Controller
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
     }
 
+    public function storeCombatant(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if ($campaign->dm_id !== $user->id) {
+            return response()->json(['message' => 'Only the DM can add combatants to combat.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'monster_id' => ['nullable', 'integer'],
+            'count' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'auto_roll' => ['sometimes', 'boolean'],
+            'name' => ['required_without:monster_id', 'nullable', 'string', 'max:255'],
+            'hp_max' => ['nullable', 'integer', 'min:1', 'max:9999'],
+            'ac' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'initiative_bonus' => ['nullable', 'integer', 'min:-20', 'max:30'],
+            'initiative' => ['nullable', 'integer', 'min:-20', 'max:50'],
+            'is_boss' => ['sometimes', 'boolean'],
+            'is_hidden' => ['sometimes', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'actions' => ['nullable', 'array', 'max:20'],
+            'actions.*.name' => ['required_with:actions', 'string', 'max:150'],
+            'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
+            'actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
+            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
+            'actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
+            'actions.*.damage_type' => ['nullable', 'string', 'max:60'],
+            'actions.*.description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $autoRoll = array_key_exists('auto_roll', $validated)
+            ? (bool) $validated['auto_roll']
+            : (($campaign->combat_settings['initiative_mode'] ?? 'manual') === 'auto');
+
+        $activeId = $this->resolveActiveCombatant($combat)?->id;
+
+        DB::transaction(function () use ($campaign, $combat, $validated, $autoRoll, $activeId) {
+            $count = max(1, min(20, (int) ($validated['count'] ?? 1)));
+            $isHidden = (bool) ($validated['is_hidden'] ?? false);
+
+            if (! empty($validated['monster_id'])) {
+                $monster = CampaignMonster::where('campaign_id', $campaign->id)
+                    ->findOrFail($validated['monster_id']);
+
+                $baseName = $monster->name;
+                $hpMax = max(1, (int) $monster->hp_max);
+                $ac = (int) $monster->ac;
+                $initBonus = (int) $monster->initiative_bonus;
+                $isBoss = (bool) $monster->is_boss;
+                $actions = is_array($monster->actions) ? $monster->actions : [];
+                $notes = $monster->notes;
+                $monsterId = $monster->id;
+            } else {
+                $baseName = trim((string) $validated['name']);
+                $hpMax = max(1, (int) ($validated['hp_max'] ?? 10));
+                $ac = (int) ($validated['ac'] ?? 10);
+                $initBonus = (int) ($validated['initiative_bonus'] ?? 0);
+                $isBoss = (bool) ($validated['is_boss'] ?? false);
+                $actions = is_array($validated['actions'] ?? null) ? array_values($validated['actions']) : [];
+                $notes = isset($validated['notes']) ? trim((string) $validated['notes']) : null;
+                $monsterId = null;
+            }
+
+            for ($i = 1; $i <= $count; $i++) {
+                $displayName = $count > 1 ? "{$baseName} #{$i}" : $baseName;
+                $initiative = array_key_exists('initiative', $validated) && $validated['initiative'] !== null
+                    ? (int) $validated['initiative']
+                    : ($autoRoll ? (random_int(1, 20) + $initBonus) : $initBonus);
+
+                $combat->combatants()->create([
+                    'character_sheet_id' => null,
+                    'monster_id' => $monsterId,
+                    'name' => $displayName,
+                    'is_monster' => true,
+                    'is_boss' => $isBoss,
+                    'initiative' => $initiative,
+                    'hp_current' => $hpMax,
+                    'hp_max' => $hpMax,
+                    'ac' => $ac,
+                    'actions' => $actions,
+                    'notes' => $notes,
+                    'is_hidden' => $isHidden,
+                ]);
+            }
+
+            if ($activeId !== null) {
+                $this->preserveActiveTurnIndex($combat, $activeId);
+            }
+        });
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user), 201);
+    }
+
+    public function updateCombatant(Request $request, Campaign $campaign, CampaignCombatant $combatant)
+    {
+        $user = $request->user();
+
+        if ($campaign->dm_id !== $user->id) {
+            return response()->json(['message' => 'Only the DM can edit combatants in combat.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'ac' => ['sometimes', 'required', 'integer', 'min:1', 'max:50'],
+            'hp_max' => ['sometimes', 'required', 'integer', 'min:1', 'max:9999'],
+            'hp_current' => ['sometimes', 'required', 'integer', 'min:0', 'max:9999'],
+            'hp_delta' => ['sometimes', 'required', 'integer', 'min:-9999', 'max:9999'],
+            'initiative' => ['sometimes', 'required', 'integer', 'min:-20', 'max:50'],
+            'is_boss' => ['sometimes', 'required', 'boolean'],
+            'is_hidden' => ['sometimes', 'required', 'boolean'],
+            'actions' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'actions.*.name' => ['required_with:actions', 'string', 'max:150'],
+            'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
+            'actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
+            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
+            'actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
+            'actions.*.damage_type' => ['nullable', 'string', 'max:60'],
+            'actions.*.description' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $activeId = $this->resolveActiveCombatant($combat)?->id;
+
+        DB::transaction(function () use ($combat, $combatant, $validated, $activeId) {
+            $combatant->loadMissing('characterSheet');
+            $nextMax = array_key_exists('hp_max', $validated)
+                ? max(1, (int) $validated['hp_max'])
+                : max(1, (int) $combatant->hp_max);
+
+            $updates = [];
+
+            foreach (['name', 'notes', 'ac', 'initiative', 'is_boss', 'is_hidden'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $updates[$field] = $validated[$field];
+                }
+            }
+
+            if (array_key_exists('actions', $validated)) {
+                $updates['actions'] = is_array($validated['actions'])
+                    ? array_values($validated['actions'])
+                    : [];
+            }
+
+            $hpChanged = false;
+            $nextCurrent = (int) $combatant->hp_current;
+
+            if (array_key_exists('hp_max', $validated)) {
+                $updates['hp_max'] = $nextMax;
+                $hpChanged = true;
+            }
+
+            if (array_key_exists('hp_current', $validated)) {
+                $nextCurrent = max(0, min($nextMax, (int) $validated['hp_current']));
+                $updates['hp_current'] = $nextCurrent;
+                $hpChanged = true;
+            } elseif (array_key_exists('hp_delta', $validated)) {
+                $nextCurrent = max(0, min($nextMax, (int) $combatant->hp_current + (int) $validated['hp_delta']));
+                $updates['hp_current'] = $nextCurrent;
+                $hpChanged = true;
+            } elseif (array_key_exists('hp_max', $validated) && $nextCurrent > $nextMax) {
+                $nextCurrent = $nextMax;
+                $updates['hp_current'] = $nextCurrent;
+                $hpChanged = true;
+            }
+
+            if (! empty($updates)) {
+                $combatant->update($updates);
+            }
+
+            if ($hpChanged && $combatant->characterSheet) {
+                $this->syncSheetHp(
+                    $combatant->characterSheet,
+                    $nextCurrent,
+                    $nextMax,
+                    array_key_exists('hp_max', $validated) ? $nextMax : null
+                );
+            }
+
+            if (array_key_exists('initiative', $validated) && $activeId !== null) {
+                $this->preserveActiveTurnIndex($combat, $activeId);
+            }
+        });
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function destroyCombatant(Request $request, Campaign $campaign, CampaignCombatant $combatant)
+    {
+        $user = $request->user();
+
+        if ($campaign->dm_id !== $user->id) {
+            return response()->json(['message' => 'Only the DM can remove combatants from combat.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
+
+        $activeId = $this->resolveActiveCombatant($combat)?->id;
+        $removingActive = $activeId !== null && (int) $activeId === (int) $combatant->id;
+
+        DB::transaction(function () use ($combat, $combatant, $activeId, $removingActive) {
+            $combatant->delete();
+
+            $remaining = $combat->combatants()->count();
+            if ($remaining <= 0) {
+                $combat->current_turn_index = 0;
+                $combat->pending_action = null;
+                $combat->reroll_allowed = false;
+                $combat->save();
+
+                return;
+            }
+
+            if ($removingActive) {
+                $combat->current_turn_index = min($combat->current_turn_index, $remaining - 1);
+                $combat->pending_action = null;
+                $combat->reroll_allowed = false;
+                $combat->save();
+            } elseif ($activeId !== null) {
+                $this->preserveActiveTurnIndex($combat, $activeId);
+            }
+        });
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
     public function end(Request $request, Campaign $campaign)
     {
         $user = $request->user();
@@ -516,11 +762,12 @@ class CampaignCombatController extends Controller
         }
 
         $hpVisibility = $combatSettings['monster_hp_visibility'] ?? 'status';
+        $playerHpVisibility = $combatSettings['player_hp_visibility'] ?? 'exact';
 
         $visibleList = $allSorted
             ->filter(fn (CampaignCombatant $c) => $isDm || ! $c->is_hidden)
             ->values()
-            ->map(function (CampaignCombatant $c) use ($isDm, $user, $campaign, $hpVisibility) {
+            ->map(function (CampaignCombatant $c) use ($isDm, $user, $campaign, $hpVisibility, $playerHpVisibility) {
                 $healthStatus = $this->resolveHealthStatus($c->hp_current, $c->hp_max);
                 $isOwner = $c->characterSheet && $c->characterSheet->user_id === $user->id;
 
@@ -540,6 +787,7 @@ class CampaignCombatController extends Controller
                     'hp_max' => $c->hp_max,
                     'ac' => $c->ac,
                     'actions' => $isDm ? ($c->actions ?? []) : [],
+                    'notes' => $isDm ? $c->notes : null,
                 ];
 
                 if (! $isDm) {
@@ -553,10 +801,19 @@ class CampaignCombatController extends Controller
                             $payload['hp_current'] = null;
                             $payload['hp_max'] = null;
                         }
-                    } elseif (! $isOwner && ! $campaign->players_can_view_sheets) {
-                        $payload['hp_current'] = null;
-                        $payload['hp_max'] = null;
-                        $payload['ac'] = null;
+                    } elseif (! $isOwner) {
+                        if ($playerHpVisibility === 'hidden') {
+                            $payload['hp_current'] = null;
+                            $payload['hp_max'] = null;
+                            $payload['health_status'] = 'hidden';
+                        } elseif ($playerHpVisibility === 'status') {
+                            $payload['hp_current'] = null;
+                            $payload['hp_max'] = null;
+                        }
+
+                        if (! $campaign->players_can_view_sheets) {
+                            $payload['ac'] = null;
+                        }
                     }
                 }
 
@@ -640,13 +897,32 @@ class CampaignCombatController extends Controller
         $combat->save();
     }
 
-    private function syncSheetHp($sheet, int $nextHp, int $fallbackMax): void
+    private function preserveActiveTurnIndex(CampaignCombat $combat, int $activeCombatantId): void
+    {
+        $allSorted = $combat->combatants()
+            ->orderByDesc('initiative')
+            ->orderBy('is_monster')
+            ->orderBy('id')
+            ->pluck('id')
+            ->values();
+
+        $idx = $allSorted->search(fn ($id) => (int) $id === $activeCombatantId);
+        if ($idx !== false) {
+            $combat->current_turn_index = (int) $idx;
+            $combat->save();
+        }
+    }
+
+    private function syncSheetHp($sheet, int $nextHp, int $fallbackMax, ?int $explicitMax = null): void
     {
         $data = is_array($sheet->data) ? $sheet->data : [];
         if (! isset($data['hp']) || ! is_array($data['hp'])) {
-            $data['hp'] = ['current' => $nextHp, 'max' => max(1, $fallbackMax)];
+            $data['hp'] = ['current' => $nextHp, 'max' => max(1, $explicitMax ?? $fallbackMax)];
         } else {
             $data['hp']['current'] = $nextHp;
+            if ($explicitMax !== null) {
+                $data['hp']['max'] = max(1, $explicitMax);
+            }
         }
         $sheet->data = $data;
         $sheet->save();

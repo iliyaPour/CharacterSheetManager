@@ -152,6 +152,7 @@ class CampaignController extends Controller
             'combat_settings' => ['sometimes', 'array'],
             'combat_settings.enabled' => ['sometimes', 'required', 'boolean'],
             'combat_settings.monster_hp_visibility' => ['sometimes', 'required', Rule::in(['hidden', 'status', 'exact'])],
+            'combat_settings.player_hp_visibility' => ['sometimes', 'required', Rule::in(['hidden', 'status', 'exact'])],
             'combat_settings.initiative_mode' => ['sometimes', 'required', Rule::in(['auto', 'manual'])],
         ]);
 

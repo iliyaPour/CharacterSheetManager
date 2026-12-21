@@ -28,6 +28,15 @@
             <div v-if="isDm" class="flex flex-wrap items-center gap-2 shrink-0 ms-auto">
                 <button
                     type="button"
+                    @click="openAddEnemyModal"
+                    class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition cursor-pointer"
+                >
+                    <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('combat.dmAddEnemyBtn') }}</span>
+                </button>
+
+                <button
+                    type="button"
                     :disabled="advancing"
                     @click="advanceTurn"
                     class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
@@ -102,10 +111,18 @@
                             />
                             <span class="truncate">{{ displayName(unit) }}</span>
                         </p>
+
+                        <p
+                            v-if="isDm && unit.is_monster && unit.notes"
+                            class="text-[10px] text-slate-400 line-clamp-2 leading-snug"
+                            :title="unit.notes"
+                        >
+                            {{ unit.notes }}
+                        </p>
                     </div>
 
                     <!-- HP / Condition & AC Footer -->
-                    <div class="pt-1.5 border-t border-slate-800/80 space-y-1">
+                    <div class="pt-1.5 border-t border-slate-800/80 space-y-1.5">
                         <div v-if="unit.hp_current !== null" class="space-y-1">
                             <div class="flex items-center justify-between text-[10px]">
                                 <span dir="ltr" class="font-mono font-bold tabular-nums text-slate-200 inline-block">
@@ -136,6 +153,58 @@
                             >
                                 AC {{ unit.ac }}
                             </span>
+                        </div>
+
+                        <!-- DM Manual HP & Monster Edit Controls -->
+                        <div v-if="isDm" class="pt-1.5 border-t border-slate-800/60 space-y-1.5">
+                            <div class="flex items-center gap-1" dir="ltr">
+                                <button
+                                    type="button"
+                                    :disabled="updatingCombatantId === unit.id"
+                                    @click="adjustCombatantHp(unit, -(getHpStep(unit.id)))"
+                                    class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 font-bold flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-45"
+                                    :title="t('combat.dmHpEditBtn')"
+                                >
+                                    <AppIcon name="minus" icon-class="w-3 h-3" />
+                                </button>
+                                <input
+                                    :value="getHpStep(unit.id)"
+                                    @input="setHpStep(unit.id, $event.target.value)"
+                                    type="number"
+                                    min="0"
+                                    max="9999"
+                                    class="w-full min-w-0 h-7 text-center bg-slate-900 border border-slate-700/80 rounded-lg text-[11px] font-mono font-bold tabular-nums text-white focus:outline-none focus:border-amber-400"
+                                    :aria-label="t('combat.dmHpEditBtn')"
+                                />
+                                <button
+                                    type="button"
+                                    :disabled="updatingCombatantId === unit.id"
+                                    @click="adjustCombatantHp(unit, getHpStep(unit.id))"
+                                    class="w-7 h-7 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 font-bold flex items-center justify-center transition cursor-pointer shrink-0 disabled:opacity-45"
+                                    :title="t('combat.dmHpEditBtn')"
+                                >
+                                    <AppIcon name="plus" icon-class="w-3 h-3" />
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="updatingCombatantId === unit.id"
+                                    @click="setExactCombatantHp(unit, getHpStep(unit.id))"
+                                    class="h-7 px-1.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-400/50 text-[10px] font-bold text-amber-300 transition cursor-pointer shrink-0 disabled:opacity-45"
+                                    :title="t('combat.dmHpSetBtn')"
+                                >
+                                    {{ t('combat.dmHpSetBtn') }}
+                                </button>
+                            </div>
+
+                            <button
+                                v-if="unit.is_monster"
+                                type="button"
+                                @click="openEditCombatant(unit)"
+                                class="w-full inline-flex items-center justify-center gap-1 h-6 rounded-lg bg-slate-900/90 hover:bg-amber-500/15 border border-slate-800 hover:border-amber-500/40 text-[10px] font-bold text-slate-300 hover:text-amber-300 transition cursor-pointer"
+                            >
+                                <AppIcon name="edit" icon-class="w-2.5 h-2.5" />
+                                <span>{{ t('combat.dmEditMonsterBtn') }}</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -289,11 +358,252 @@
                 </button>
             </div>
         </div>
+
+        <!-- DM Edit Combatant Modal -->
+        <Teleport to="body">
+            <div
+                v-if="editModalOpen && isDm"
+                class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-sm"
+                @click.self="closeEditCombatant"
+            >
+                <div class="w-full max-w-xl max-h-[90dvh] overflow-y-auto fantasy-card rounded-2xl border border-amber-500/40 bg-slate-950 p-4 sm:p-5 space-y-4 text-start shadow-2xl">
+                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                        <h3 class="font-display text-base font-bold text-amber-300">
+                            {{ t('combat.dmEditModalTitle') }}
+                        </h3>
+                        <button
+                            type="button"
+                            @click="closeEditCombatant"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                            :aria-label="t('common.cancel')"
+                        >
+                            <AppIcon name="x" icon-class="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <form @submit.prevent="saveEditCombatant" class="space-y-3.5">
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmNameLabel') }}</label>
+                            <input v-model.trim="editForm.name" type="text" required class="fantasy-input w-full px-3 py-2 rounded-xl text-xs" />
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmHpCurrentLabel') }}</label>
+                                <input v-model.number="editForm.hp_current" type="number" dir="ltr" min="0" max="9999" required class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmHpMaxLabel') }}</label>
+                                <input v-model.number="editForm.hp_max" type="number" dir="ltr" min="1" max="9999" required class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmAcLabel') }}</label>
+                                <input v-model.number="editForm.ac" type="number" dir="ltr" min="1" max="50" required class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmInitLabel') }}</label>
+                                <input v-model.number="editForm.initiative" type="number" dir="ltr" min="-20" max="50" required class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-4 text-xs">
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-rose-200 font-semibold">
+                                <input v-model="editForm.is_boss" type="checkbox" class="w-4 h-4 accent-rose-500" />
+                                <span>{{ t('combat.dmBossToggle') }}</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-violet-200 font-semibold">
+                                <input v-model="editForm.is_hidden" type="checkbox" class="w-4 h-4 accent-violet-500" />
+                                <span>{{ t('combat.dmHiddenToggle') }}</span>
+                            </label>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmNotesLabel') }}</label>
+                            <textarea v-model="editForm.notes" rows="2" dir="auto" :placeholder="t('combat.dmNotesPlaceholder')" class="fantasy-input w-full px-3 py-2 rounded-xl text-xs"></textarea>
+                        </div>
+
+                        <div class="space-y-2 pt-2 border-t border-slate-800/80">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">{{ t('combat.dmActionsTitle') }}</span>
+                                <button
+                                    type="button"
+                                    @click="addEditAction"
+                                    class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 transition cursor-pointer"
+                                >
+                                    {{ t('combat.dmAddActionBtn') }}
+                                </button>
+                            </div>
+                            <div
+                                v-for="(act, idx) in editForm.actions"
+                                :key="'edit-act-' + idx"
+                                class="grid grid-cols-12 gap-1.5 items-center bg-slate-900/70 border border-slate-800 p-2 rounded-xl"
+                            >
+                                <input v-model="act.name" type="text" required placeholder="Name" class="col-span-5 fantasy-input px-2 py-1 rounded-lg text-xs" />
+                                <input v-model.number="act.hit_bonus" type="number" dir="ltr" placeholder="+4" class="col-span-2 fantasy-input px-1.5 py-1 rounded-lg text-xs font-mono text-center" />
+                                <input v-model="act.damage_dice" type="text" dir="ltr" placeholder="1d8+2" class="col-span-4 fantasy-input px-2 py-1 rounded-lg text-xs font-mono text-center" />
+                                <button
+                                    type="button"
+                                    @click="editForm.actions.splice(idx, 1)"
+                                    class="col-span-1 flex items-center justify-center p-1 text-slate-500 hover:text-rose-400 cursor-pointer"
+                                    :aria-label="t('common.delete')"
+                                >
+                                    <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                :disabled="savingEdit"
+                                @click="removeCombatant"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                            >
+                                <AppIcon name="trash" icon-class="w-3.5 h-3.5" />
+                                <span>{{ t('combat.dmRemoveCombatantBtn') }}</span>
+                            </button>
+
+                            <div class="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="closeEditCombatant"
+                                    class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                                >
+                                    {{ t('common.cancel') }}
+                                </button>
+                                <button
+                                    type="submit"
+                                    :disabled="savingEdit"
+                                    class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                                >
+                                    {{ t('combat.dmSaveCombatantBtn') }}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
+
+        <!-- DM Add Mid-Fight Enemy Modal -->
+        <Teleport to="body">
+            <div
+                v-if="addEnemyOpen && isDm"
+                class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-sm"
+                @click.self="addEnemyOpen = false"
+            >
+                <div class="w-full max-w-md max-h-[90dvh] overflow-y-auto fantasy-card rounded-2xl border border-emerald-500/40 bg-slate-950 p-4 sm:p-5 space-y-4 text-start shadow-2xl">
+                    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                        <h3 class="font-display text-base font-bold text-emerald-300">
+                            {{ t('combat.dmAddEnemyModalTitle') }}
+                        </h3>
+                        <button
+                            type="button"
+                            @click="addEnemyOpen = false"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                            :aria-label="t('common.cancel')"
+                        >
+                            <AppIcon name="x" icon-class="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800">
+                        <button
+                            type="button"
+                            @click="addEnemyForm.mode = 'bestiary'"
+                            class="py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                            :class="addEnemyForm.mode === 'bestiary' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'"
+                        >
+                            {{ t('combat.dmAddFromBestiary') }}
+                        </button>
+                        <button
+                            type="button"
+                            @click="addEnemyForm.mode = 'inline'"
+                            class="py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                            :class="addEnemyForm.mode === 'inline' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'"
+                        >
+                            {{ t('combat.dmAddInline') }}
+                        </button>
+                    </div>
+
+                    <form @submit.prevent="submitAddEnemy" class="space-y-3">
+                        <template v-if="addEnemyForm.mode === 'bestiary'">
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('bestiary.title') }}</label>
+                                <select v-model="addEnemyForm.monster_id" required class="fantasy-input w-full px-3 py-2 rounded-xl text-xs">
+                                    <option v-for="m in monsters" :key="m.id" :value="m.id">
+                                        {{ localizeItemName(m) }} (HP {{ m.hp_max }} • AC {{ m.ac }})
+                                    </option>
+                                </select>
+                            </div>
+                        </template>
+
+                        <template v-else>
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmNameLabel') }}</label>
+                                <input v-model.trim="addEnemyForm.name" type="text" required class="fantasy-input w-full px-3 py-2 rounded-xl text-xs" />
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="space-y-1">
+                                    <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmHpMaxLabel') }}</label>
+                                    <input v-model.number="addEnemyForm.hp_max" type="number" dir="ltr" min="1" max="9999" required class="fantasy-input w-full px-2 py-2 rounded-xl text-xs font-mono text-center" />
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmAcLabel') }}</label>
+                                    <input v-model.number="addEnemyForm.ac" type="number" dir="ltr" min="1" max="50" required class="fantasy-input w-full px-2 py-2 rounded-xl text-xs font-mono text-center" />
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmInitLabel') }}</label>
+                                    <input v-model.number="addEnemyForm.initiative_bonus" type="number" dir="ltr" min="-20" max="30" class="fantasy-input w-full px-2 py-2 rounded-xl text-xs font-mono text-center" />
+                                </div>
+                            </div>
+                            <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-rose-200 font-semibold">
+                                <input v-model="addEnemyForm.is_boss" type="checkbox" class="w-4 h-4 accent-rose-500" />
+                                <span>{{ t('combat.dmBossToggle') }}</span>
+                            </label>
+                        </template>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmCountLabel') }}</label>
+                                <input v-model.number="addEnemyForm.count" type="number" dir="ltr" min="1" max="20" required class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block text-[11px] font-semibold text-slate-300">{{ t('combat.dmInitLabel') }} (opt.)</label>
+                                <input v-model="addEnemyForm.initiative" type="number" dir="ltr" min="-20" max="50" class="fantasy-input w-full px-2.5 py-2 rounded-xl text-xs font-mono text-center" />
+                            </div>
+                        </div>
+
+                        <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-violet-200 font-semibold">
+                            <input v-model="addEnemyForm.is_hidden" type="checkbox" class="w-4 h-4 accent-violet-500" />
+                            <span>{{ t('combat.dmHiddenToggle') }}</span>
+                        </label>
+
+                        <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+                            <button
+                                type="button"
+                                @click="addEnemyOpen = false"
+                                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                            >
+                                {{ t('common.cancel') }}
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="addingEnemy"
+                                class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                            >
+                                {{ t('combat.dmAddEnemyBtn') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
     </section>
 </template>
 
 <script setup>
-import { ref, computed, watch, inject, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, inject, onMounted, onBeforeUnmount } from 'vue';
 import api from '../api';
 import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
@@ -317,6 +627,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    monsters: {
+        type: Array,
+        default: () => [],
+    },
     refreshNonce: {
         type: Number,
         default: 0,
@@ -333,6 +647,244 @@ const ending = ref(false);
 const approvingReroll = ref(false);
 const applyingDamage = ref(false);
 const selectedTargetId = ref(null);
+const updatingCombatantId = ref(null);
+const hpStepMap = reactive({});
+
+const editModalOpen = ref(false);
+const savingEdit = ref(false);
+const editingCombatantId = ref(null);
+const editForm = reactive({
+    name: '',
+    hp_current: 10,
+    hp_max: 10,
+    ac: 10,
+    initiative: 0,
+    is_boss: false,
+    is_hidden: false,
+    notes: '',
+    actions: [],
+});
+
+const addEnemyOpen = ref(false);
+const addingEnemy = ref(false);
+const addEnemyForm = reactive({
+    mode: 'bestiary',
+    monster_id: null,
+    name: '',
+    hp_max: 12,
+    ac: 12,
+    initiative_bonus: 0,
+    initiative: '',
+    count: 1,
+    is_boss: false,
+    is_hidden: false,
+});
+
+const getHpStep = (unitId) => {
+    const val = hpStepMap[unitId];
+    return val === undefined ? 5 : val;
+};
+
+const setHpStep = (unitId, raw) => {
+    const parsed = parseInt(raw, 10);
+    hpStepMap[unitId] = Number.isFinite(parsed) ? Math.max(0, Math.min(9999, parsed)) : 0;
+};
+
+const adjustCombatantHp = async (unit, delta) => {
+    if (!props.isDm || !delta || updatingCombatantId.value === unit.id) return;
+    updatingCombatantId.value = unit.id;
+    try {
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/combatants/${unit.id}`,
+            { hp_delta: delta }
+        );
+        applyPayload(data);
+        emit('hp-updated');
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        updatingCombatantId.value = null;
+    }
+};
+
+const setExactCombatantHp = async (unit, exactValue) => {
+    if (!props.isDm || updatingCombatantId.value === unit.id) return;
+    const safeVal = Math.max(0, Math.min(9999, parseInt(exactValue, 10) || 0));
+    updatingCombatantId.value = unit.id;
+    try {
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/combatants/${unit.id}`,
+            { hp_current: safeVal }
+        );
+        applyPayload(data);
+        emit('hp-updated');
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        updatingCombatantId.value = null;
+    }
+};
+
+const openEditCombatant = (unit) => {
+    editingCombatantId.value = unit.id;
+    editForm.name = unit.name || '';
+    editForm.hp_current = Number(unit.hp_current) || 0;
+    editForm.hp_max = Math.max(1, Number(unit.hp_max) || 1);
+    editForm.ac = Number(unit.ac) || 10;
+    editForm.initiative = Number(unit.initiative) || 0;
+    editForm.is_boss = Boolean(unit.is_boss);
+    editForm.is_hidden = Boolean(unit.is_hidden);
+    editForm.notes = unit.notes || '';
+    editForm.actions = Array.isArray(unit.actions)
+        ? unit.actions.map((a) => ({
+              name: a.name || '',
+              name_fa: a.name_fa || '',
+              type: a.type || 'action',
+              hit_bonus: a.hit_bonus ?? null,
+              damage_dice: a.damage_dice || '',
+              damage_type: a.damage_type || '',
+              description: a.description || '',
+          }))
+        : [];
+    editModalOpen.value = true;
+};
+
+const closeEditCombatant = () => {
+    editModalOpen.value = false;
+    editingCombatantId.value = null;
+};
+
+const addEditAction = () => {
+    editForm.actions.push({
+        name: '',
+        name_fa: '',
+        type: 'action',
+        hit_bonus: 4,
+        damage_dice: '1d6+2',
+        damage_type: 'slashing',
+        description: '',
+    });
+};
+
+const saveEditCombatant = async () => {
+    if (!props.isDm || !editingCombatantId.value || savingEdit.value) return;
+    savingEdit.value = true;
+    try {
+        const cleanActions = editForm.actions
+            .filter((a) => String(a.name || '').trim() !== '')
+            .map((a) => ({
+                name: String(a.name).trim(),
+                name_fa: a.name_fa ? String(a.name_fa).trim() : null,
+                type: ['action', 'reaction', 'bonus'].includes(a.type) ? a.type : 'action',
+                hit_bonus:
+                    a.hit_bonus === '' || a.hit_bonus === null || a.hit_bonus === undefined
+                        ? null
+                        : Number(a.hit_bonus),
+                damage_dice: a.damage_dice ? String(a.damage_dice).trim() : null,
+                damage_type: a.damage_type ? String(a.damage_type).trim() : null,
+                description: a.description ? String(a.description).trim() : null,
+            }));
+
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/combatants/${editingCombatantId.value}`,
+            {
+                name: editForm.name,
+                hp_current: Number(editForm.hp_current) || 0,
+                hp_max: Math.max(1, Number(editForm.hp_max) || 1),
+                ac: Number(editForm.ac) || 10,
+                initiative: Number(editForm.initiative) || 0,
+                is_boss: Boolean(editForm.is_boss),
+                is_hidden: Boolean(editForm.is_hidden),
+                notes: editForm.notes ? editForm.notes.trim() : null,
+                actions: cleanActions,
+            }
+        );
+        applyPayload(data);
+        closeEditCombatant();
+        toast?.success(t('combat.dmCombatantUpdatedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        savingEdit.value = false;
+    }
+};
+
+const removeCombatant = async () => {
+    if (!props.isDm || !editingCombatantId.value || savingEdit.value) return;
+    const confirmed = askConfirm
+        ? await askConfirm({
+              title: t('combat.dmRemoveConfirmTitle'),
+              message: t('combat.dmRemoveConfirmMsg', { name: editForm.name }),
+              confirmLabel: t('common.delete'),
+              cancelLabel: t('common.cancel'),
+              variant: 'danger',
+          })
+        : true;
+    if (!confirmed) return;
+
+    savingEdit.value = true;
+    try {
+        const { data } = await api.delete(
+            `/campaigns/${props.campaignId}/combat/combatants/${editingCombatantId.value}`
+        );
+        applyPayload(data);
+        closeEditCombatant();
+        toast?.success(t('combat.dmCombatantRemovedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        savingEdit.value = false;
+    }
+};
+
+const openAddEnemyModal = () => {
+    addEnemyForm.mode = props.monsters.length > 0 ? 'bestiary' : 'inline';
+    addEnemyForm.monster_id = props.monsters[0]?.id ?? null;
+    addEnemyForm.name = '';
+    addEnemyForm.hp_max = 12;
+    addEnemyForm.ac = 12;
+    addEnemyForm.initiative_bonus = 0;
+    addEnemyForm.initiative = '';
+    addEnemyForm.count = 1;
+    addEnemyForm.is_boss = false;
+    addEnemyForm.is_hidden = false;
+    addEnemyOpen.value = true;
+};
+
+const submitAddEnemy = async () => {
+    if (!props.isDm || addingEnemy.value) return;
+    addingEnemy.value = true;
+    try {
+        const payload = {
+            count: Math.max(1, Math.min(20, Number(addEnemyForm.count) || 1)),
+            is_hidden: Boolean(addEnemyForm.is_hidden),
+        };
+        if (addEnemyForm.initiative !== '' && addEnemyForm.initiative !== null) {
+            payload.initiative = Number(addEnemyForm.initiative);
+        }
+        if (addEnemyForm.mode === 'bestiary' && addEnemyForm.monster_id) {
+            payload.monster_id = Number(addEnemyForm.monster_id);
+        } else {
+            payload.name = addEnemyForm.name;
+            payload.hp_max = Math.max(1, Number(addEnemyForm.hp_max) || 1);
+            payload.ac = Math.max(1, Number(addEnemyForm.ac) || 10);
+            payload.initiative_bonus = Number(addEnemyForm.initiative_bonus) || 0;
+            payload.is_boss = Boolean(addEnemyForm.is_boss);
+        }
+
+        const { data } = await api.post(
+            `/campaigns/${props.campaignId}/combat/combatants`,
+            payload
+        );
+        applyPayload(data);
+        addEnemyOpen.value = false;
+        toast?.success(t('combat.dmCombatantAddedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        addingEnemy.value = false;
+    }
+};
 
 let pollTimer = null;
 let isFetching = false;

@@ -223,6 +223,7 @@
             :campaign-id="campaign.id"
             :combat-enabled="combatEnabled"
             :is-dm="isDm"
+            :monsters="campaign.monsters || []"
             :refresh-nonce="combatRefreshNonce"
             @combat-state-change="onCombatStateChange"
             @hp-updated="fetchCampaign({ silent: true })"

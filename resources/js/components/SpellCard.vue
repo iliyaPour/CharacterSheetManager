@@ -134,7 +134,7 @@
                             class="font-mono font-bold inline-block tabular-nums"
                             :class="effects.isHealing ? 'text-emerald-300' : 'text-rose-300'"
                         >
-                            {{ effects.diceFormula }}
+                            {{ effects.isFixedHealFull ? t('spells.fullHpLabel') : effects.diceFormula }}
                         </strong>
                         <span
                             v-if="spell.damage_type && String(spell.damage_type).toLowerCase() !== 'healing'"
@@ -145,7 +145,21 @@
                     </span>
 
                     <span
-                        v-if="spell.upcast_dice"
+                        v-if="spell.fixed_heal_upcast"
+                        dir="ltr"
+                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 inline-block"
+                    >
+                        +{{ spell.fixed_heal_upcast }} HP/lvl
+                    </span>
+                    <span
+                        v-else-if="spell.upcast_darts"
+                        dir="ltr"
+                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 inline-block"
+                    >
+                        +{{ spell.upcast_darts }} dart/lvl
+                    </span>
+                    <span
+                        v-else-if="spell.upcast_dice"
                         dir="ltr"
                         class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 inline-block"
                     >
@@ -215,7 +229,7 @@
                 </button>
 
                 <button
-                    v-if="effects.parsedDice"
+                    v-if="effects.parsedDice || effects.isFixedHeal"
                     type="button"
                     :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('rollDamage', { spell, castLevel: selectedCastLevel })"
@@ -227,7 +241,15 @@
                     "
                 >
                     <AppIcon :name="effects.isHealing ? 'heart' : 'flame'" icon-class="w-3.5 h-3.5" />
-                    <span>{{ effects.isHealing ? t('spells.rollHealBtn') : t('spells.rollDamageBtn') }}</span>
+                    <span>
+                        {{
+                            effects.isFixedHeal
+                                ? t('spells.applyHealBtn')
+                                : effects.isHealing
+                                  ? t('spells.rollHealBtn')
+                                  : t('spells.rollDamageBtn')
+                        }}
+                    </span>
                 </button>
 
                 <button

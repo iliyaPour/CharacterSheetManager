@@ -18,6 +18,7 @@ class CampaignCombatant extends Model
         'hp_max',
         'ac',
         'actions',
+        'notes',
         'is_hidden',
     ];
 
