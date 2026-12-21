@@ -104,6 +104,36 @@
                             </div>
                         </div>
 
+                        <!-- Turn Action Economy Dots (A / BA / R / M) -->
+                        <div
+                            dir="ltr"
+                            class="flex items-center justify-between gap-1 pt-0.5"
+                        >
+                            <button
+                                v-for="eco in ECONOMY_SLOTS"
+                                :key="`${unit.id}-${eco.key}`"
+                                type="button"
+                                :disabled="!canToggleEconomy(unit)"
+                                @click="toggleEconomy(unit, eco.key)"
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-mono font-bold transition shrink-0"
+                                :class="[
+                                    unit[eco.key]
+                                        ? 'bg-slate-900/70 border-slate-800 text-slate-500 line-through opacity-60'
+                                        : eco.activeClass,
+                                    canToggleEconomy(unit) ? 'cursor-pointer hover:brightness-115' : 'cursor-default',
+                                ]"
+                                :title="t(eco.tooltipKey) + (unit[eco.key] ? ` (${t('combat.economyUsed')})` : ` (${t('combat.economyReady')})`)"
+                                :aria-pressed="Boolean(unit[eco.key])"
+                                :aria-label="t(eco.tooltipKey)"
+                            >
+                                <span
+                                    class="w-2 h-2 rounded-full transition"
+                                    :class="unit[eco.key] ? 'bg-slate-600' : eco.dotClass"
+                                ></span>
+                                <span>{{ eco.short }}</span>
+                            </button>
+                        </div>
+
                         <div class="flex items-center gap-2 min-w-0">
                             <div
                                 class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 border-2 shadow-sm"
@@ -635,7 +665,63 @@ import { randomDie, rollDiceExpression } from '../utils/rollHelpers';
 
 const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
+const currentUser = inject('currentUser', ref(null));
 const { t, localizeItemName, translateApiMessage } = useI18n();
+
+const ECONOMY_SLOTS = [
+    {
+        key: 'action_used',
+        short: 'A',
+        tooltipKey: 'combat.economyAction',
+        activeClass: 'bg-amber-500/15 border-amber-400/55 text-amber-200',
+        dotClass: 'bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]',
+    },
+    {
+        key: 'bonus_used',
+        short: 'BA',
+        tooltipKey: 'combat.economyBonus',
+        activeClass: 'bg-violet-500/15 border-violet-400/55 text-violet-200',
+        dotClass: 'bg-violet-400 shadow-[0_0_6px_rgba(167,139,250,0.7)]',
+    },
+    {
+        key: 'reaction_used',
+        short: 'R',
+        tooltipKey: 'combat.economyReaction',
+        activeClass: 'bg-sky-500/15 border-sky-400/55 text-sky-200',
+        dotClass: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.7)]',
+    },
+    {
+        key: 'movement_used',
+        short: 'M',
+        tooltipKey: 'combat.economyMovement',
+        activeClass: 'bg-emerald-500/15 border-emerald-400/55 text-emerald-200',
+        dotClass: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]',
+    },
+];
+
+const canToggleEconomy = (unit) =>
+    props.isDm ||
+    (unit?.owner_user_id != null &&
+        currentUser.value?.id != null &&
+        Number(unit.owner_user_id) === Number(currentUser.value.id));
+
+const toggleEconomy = async (unit, field) => {
+    if (!canToggleEconomy(unit)) return;
+    const prevValue = Boolean(unit[field]);
+    const nextValue = !prevValue;
+    // Optimistic UI update
+    unit[field] = nextValue;
+    try {
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/combatants/${unit.id}/economy`,
+            { [field]: nextValue }
+        );
+        applyPayload(data);
+    } catch (err) {
+        unit[field] = prevValue;
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.economyError'));
+    }
+};
 
 const props = defineProps({
     campaignId: {

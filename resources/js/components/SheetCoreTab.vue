@@ -1174,21 +1174,14 @@
                                 <button
                                     type="button"
                                     :disabled="primaryActionLocked"
-                                    @click="$emit('rollCustomAttack', row)"
-                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                                    @click="$emit('rollCustom', row)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
                                 >
                                     <AppIcon name="d20" icon-class="w-3 h-3" />
-                                    <span>{{ t('equipment.rollAttackBtn') }}</span>
-                                </button>
-                                <button
-                                    v-if="hasDiceExpression(row.damage)"
-                                    type="button"
-                                    :disabled="primaryActionLocked"
-                                    @click="$emit('rollCustomDamage', row)"
-                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/35 text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
-                                >
-                                    <AppIcon name="flame" icon-class="w-3 h-3" />
-                                    <span>{{ t('equipment.rollDamageBtn') }}</span>
+                                    <span>{{ t('equipment.unifiedRollBtn') }}</span>
+                                    <span v-if="row.atk_bonus || row.damage" dir="ltr" class="font-mono text-[10px] opacity-85 inline-block">
+                                        ({{ [row.atk_bonus, row.damage].filter(Boolean).join(' · ') }})
+                                    </span>
                                 </button>
                                 <button
                                     v-if="canEdit"
@@ -1215,8 +1208,7 @@
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
                         compact
-                        @roll-attack="$emit('rollWeaponAttack', $event)"
-                        @roll-damage="$emit('rollWeaponDamage', $event)"
+                        @roll="$emit('rollWeapon', $event)"
                         @toggle-two-handed="$emit('toggleTwoHanded', $event)"
                         @use-consumable="$emit('useConsumable', $event)"
                     />
@@ -1369,8 +1361,7 @@
                         :prof-bonus="profBonus"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
-                        @roll-attack="$emit('rollWeaponAttack', $event)"
-                        @roll-damage="$emit('rollWeaponDamage', $event)"
+                        @roll="$emit('rollWeapon', $event)"
                         @adjust-qty="$emit('adjustEquipmentQty', $event)"
                         @toggle-equipped="$emit('toggleEquipmentEquipped', $event)"
                         @toggle-proficient="$emit('toggleEquipmentProficient', $event)"
@@ -1688,10 +1679,8 @@ defineEmits([
     'openShortRest',
     'rollDeathSave',
     'toggleDeathSave',
-    'rollWeaponAttack',
-    'rollWeaponDamage',
-    'rollCustomAttack',
-    'rollCustomDamage',
+    'rollWeapon',
+    'rollCustom',
     'openItemPicker',
     'adjustEquipmentQty',
     'toggleEquipmentEquipped',

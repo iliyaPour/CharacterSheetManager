@@ -285,7 +285,6 @@
                         :primary-action-locked="primaryActionLocked"
                         :is-active-concentration="isConcentratingOn(spell)"
                         @cast="$emit('castSpell', $event)"
-                        @roll-damage="$emit('rollSpellDamage', $event)"
                         @remove="$emit('removeSpell', $event)"
                     />
                 </div>
@@ -307,7 +306,6 @@
                         :primary-action-locked="primaryActionLocked"
                         :is-active-concentration="isConcentratingOn(spell)"
                         @cast="$emit('castSpell', $event)"
-                        @roll-damage="$emit('rollSpellDamage', $event)"
                         @remove="$emit('removeSpell', $event)"
                     />
                 </div>
@@ -377,7 +375,6 @@ defineEmits([
     'openSpellPicker',
     'rollSpellAttackBonus',
     'castSpell',
-    'rollSpellDamage',
     'removeSpell',
     'dropConcentration',
 ]);

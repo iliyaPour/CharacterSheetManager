@@ -230,6 +230,7 @@ class CampaignCombatController extends Controller
             'formula' => ['nullable', 'string', 'max:180'],
             'is_crit' => ['sometimes', 'boolean'],
             'is_fumble' => ['sometimes', 'boolean'],
+            'action_type' => ['sometimes', 'nullable', Rule::in(['action', 'bonus', 'reaction'])],
             'status' => ['sometimes', Rule::in(['draft', 'reroll_requested'])],
         ]);
 
@@ -308,6 +309,17 @@ class CampaignCombatController extends Controller
         ];
 
         $combat->save();
+
+        // Auto-mark matching turn action economy flag on the acting combatant
+        if ($activeCombatant) {
+            $economyType = $validated['action_type'] ?? 'action';
+            $economyColumn = match ($economyType) {
+                'bonus' => 'bonus_used',
+                'reaction' => 'reaction_used',
+                default => 'action_used',
+            };
+            $activeCombatant->update([$economyColumn => true]);
+        }
 
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
     }
@@ -671,6 +683,43 @@ class CampaignCombatController extends Controller
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
     }
 
+    public function updateEconomy(Request $request, Campaign $campaign, CampaignCombatant $combatant)
+    {
+        $user = $request->user();
+
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat) {
+            return response()->json(['message' => 'No active combat encounter found.'], 404);
+        }
+
+        abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
+
+        $combatant->loadMissing('characterSheet:id,user_id');
+        $isDm = $campaign->dm_id === $user->id;
+        $isOwner = $combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id;
+
+        if (! $isDm && ! $isOwner) {
+            return response()->json(['message' => 'Only the DM or combatant owner can toggle turn economy.'], 403);
+        }
+
+        $validated = $request->validate([
+            'action_used' => ['sometimes', 'boolean'],
+            'bonus_used' => ['sometimes', 'boolean'],
+            'reaction_used' => ['sometimes', 'boolean'],
+            'movement_used' => ['sometimes', 'boolean'],
+        ]);
+
+        if (! empty($validated)) {
+            $combatant->update($validated);
+        }
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
     public function destroyCombatant(Request $request, Campaign $campaign, CampaignCombatant $combatant)
     {
         $user = $request->user();
@@ -782,6 +831,7 @@ class CampaignCombatController extends Controller
                     'id' => $c->id,
                     'combat_id' => $c->combat_id,
                     'character_sheet_id' => $c->character_sheet_id,
+                    'owner_user_id' => $c->characterSheet?->user_id,
                     'monster_id' => $c->monster_id,
                     'name' => $c->name,
                     'name_fa' => $c->monster?->name_fa,
@@ -789,6 +839,10 @@ class CampaignCombatController extends Controller
                     'is_boss' => $c->is_boss,
                     'initiative' => $c->initiative,
                     'is_hidden' => $c->is_hidden,
+                    'action_used' => (bool) $c->action_used,
+                    'bonus_used' => (bool) $c->bonus_used,
+                    'reaction_used' => (bool) $c->reaction_used,
+                    'movement_used' => (bool) $c->movement_used,
                     'health_status' => $healthStatus,
                     'hp_current' => $c->hp_current,
                     'hp_max' => $c->hp_max,
@@ -903,6 +957,17 @@ class CampaignCombatController extends Controller
         $combat->pending_action = null;
         $combat->reroll_allowed = false;
         $combat->save();
+
+        // Reset all 4 turn economy flags (including Reaction) for the newly active combatant
+        $nextActive = $this->resolveActiveCombatant($combat);
+        if ($nextActive) {
+            $nextActive->update([
+                'action_used' => false,
+                'bonus_used' => false,
+                'reaction_used' => false,
+                'movement_used' => false,
+            ]);
+        }
     }
 
     private function preserveActiveTurnIndex(CampaignCombat $combat, int $activeCombatantId): void

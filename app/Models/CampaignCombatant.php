@@ -21,6 +21,10 @@ class CampaignCombatant extends Model
         'notes',
         'avatar_url',
         'is_hidden',
+        'action_used',
+        'bonus_used',
+        'reaction_used',
+        'movement_used',
     ];
 
     protected $attributes = [
@@ -31,6 +35,10 @@ class CampaignCombatant extends Model
         'hp_max' => 10,
         'ac' => 10,
         'is_hidden' => false,
+        'action_used' => false,
+        'bonus_used' => false,
+        'reaction_used' => false,
+        'movement_used' => false,
     ];
 
     protected $casts = [
@@ -42,6 +50,10 @@ class CampaignCombatant extends Model
         'ac' => 'integer',
         'actions' => 'array',
         'is_hidden' => 'boolean',
+        'action_used' => 'boolean',
+        'bonus_used' => 'boolean',
+        'reaction_used' => 'boolean',
+        'movement_used' => 'boolean',
     ];
 
     public function combat()

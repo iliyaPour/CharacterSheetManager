@@ -211,44 +211,34 @@
                     </option>
                 </select>
 
+                <!-- Concise Unified Outcome Preview -->
+                <span
+                    v-if="unifiedActionPreview"
+                    dir="ltr"
+                    class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 font-mono text-[11px] font-semibold text-slate-200 tabular-nums"
+                >
+                    {{ unifiedActionPreview }}
+                </span>
+
                 <button
                     type="button"
                     :disabled="primaryActionLocked && !isBonusOrReaction"
                     @click="$emit('cast', { spell, castLevel: selectedCastLevel })"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    :class="
+                        effects.isHealing
+                            ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-500/40 text-emerald-300 hover:text-slate-950'
+                            : 'bg-amber-500/15 hover:bg-amber-500 border-amber-500/40 text-amber-300 hover:text-slate-950'
+                    "
                 >
-                    <AppIcon name="sparkles" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('spells.castBtn') }}</span>
+                    <AppIcon :name="effects.isHealing ? 'heart' : 'sparkles'" icon-class="w-3.5 h-3.5" />
+                    <span>{{ effects.parsedDice || effects.isFixedHeal ? t('spells.castRollBtn') : t('spells.castBtn') }}</span>
                     <span
                         v-if="!spell.at_will && activeSlotInfo && activeSlotInfo.max > 0"
                         dir="ltr"
                         class="font-mono text-[11px] tabular-nums inline-block opacity-85"
                     >
                         ({{ Math.max(0, activeSlotInfo.max - activeSlotInfo.used) }}/{{ activeSlotInfo.max }})
-                    </span>
-                </button>
-
-                <button
-                    v-if="effects.parsedDice || effects.isFixedHeal"
-                    type="button"
-                    :disabled="primaryActionLocked && !isBonusOrReaction"
-                    @click="$emit('rollDamage', { spell, castLevel: selectedCastLevel })"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                    :class="
-                        effects.isHealing
-                            ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-500/40 text-emerald-300 hover:text-slate-950'
-                            : 'bg-rose-500/15 hover:bg-rose-500 border-rose-500/40 text-rose-300 hover:text-white'
-                    "
-                >
-                    <AppIcon :name="effects.isHealing ? 'heart' : 'flame'" icon-class="w-3.5 h-3.5" />
-                    <span>
-                        {{
-                            effects.isFixedHeal
-                                ? t('spells.applyHealBtn')
-                                : effects.isHealing
-                                  ? t('spells.rollHealBtn')
-                                  : t('spells.rollDamageBtn')
-                        }}
                     </span>
                 </button>
 
@@ -306,7 +296,7 @@ const props = defineProps({
     },
 });
 
-defineEmits(['cast', 'rollDamage', 'remove']);
+defineEmits(['cast', 'remove']);
 
 const baseLevel = computed(() => Math.max(0, Number(props.spell?.level) || 0));
 const selectedCastLevel = ref(baseLevel.value);
@@ -340,6 +330,29 @@ const slotSummaryText = (lvl) => {
 const effects = computed(() =>
     calculateSpellEffects(props.spell, props.spellStats, selectedCastLevel.value)
 );
+
+const unifiedActionPreview = computed(() => {
+    const parts = [];
+    if (effects.value.hasAttackRoll) {
+        parts.push(`1d20${props.spellStats.formattedSpellAttack}`);
+    } else if (effects.value.hasSave) {
+        parts.push(`${abilityShort(props.spell.save_ability)} DC ${props.spellStats.spellSaveDc}`);
+    }
+    if (effects.value.isFixedHealFull) {
+        parts.push(`Heal ${t('spells.fullHpLabel')}`);
+    } else if (effects.value.diceFormula) {
+        const typeLabel =
+            !effects.value.isHealing && props.spell.damage_type
+                ? ` ${props.spell.damage_type}`
+                : '';
+        parts.push(
+            effects.value.isHealing
+                ? `Heal ${effects.value.diceFormula}`
+                : `${effects.value.diceFormula}${typeLabel}`
+        );
+    }
+    return parts.join(' · ');
+});
 
 const isBonusOrReaction = computed(
     () =>

@@ -69,6 +69,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/combat/apply-damage', [CampaignCombatController::class, 'applyDamage']);
     Route::post('/campaigns/{campaign}/combat/combatants', [CampaignCombatController::class, 'storeCombatant']);
     Route::patch('/campaigns/{campaign}/combat/combatants/{combatant}', [CampaignCombatController::class, 'updateCombatant']);
+    Route::patch('/campaigns/{campaign}/combat/combatants/{combatant}/economy', [CampaignCombatController::class, 'updateEconomy']);
     Route::delete('/campaigns/{campaign}/combat/combatants/{combatant}', [CampaignCombatController::class, 'destroyCombatant']);
     Route::post('/campaigns/{campaign}/combat/end', [CampaignCombatController::class, 'end']);
 

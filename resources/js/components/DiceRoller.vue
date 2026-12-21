@@ -187,6 +187,32 @@
                                 {{ displayedRoll.total }}
                             </div>
                         </div>
+
+                        <!-- Unified Paired Damage / Heal Summary -->
+                        <div
+                            v-if="displayedRoll.pairedDamage"
+                            class="mt-2.5 pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs"
+                        >
+                            <div dir="ltr" class="font-mono text-[11px] text-slate-300 truncate inline-block">
+                                <span
+                                    class="font-bold me-1"
+                                    :class="displayedRoll.pairedDamage.isHealing ? 'text-emerald-300' : 'text-rose-300'"
+                                >
+                                    {{ displayedRoll.pairedDamage.isHealing ? t('spells.healingLabel') : t('equipment.damageLabel') }}:
+                                </span>
+                                <span>{{ displayedRoll.pairedDamage.formula }}</span>
+                                <span v-if="displayedRoll.pairedDamage.damageType" class="text-slate-400 ms-1">
+                                    {{ displayedRoll.pairedDamage.damageType }}
+                                </span>
+                            </div>
+                            <strong
+                                dir="ltr"
+                                class="font-mono text-base font-extrabold tabular-nums shrink-0 inline-block"
+                                :class="displayedRoll.pairedDamage.isHealing ? 'text-emerald-300' : 'text-rose-300'"
+                            >
+                                {{ displayedRoll.pairedDamage.total }}
+                            </strong>
+                        </div>
                     </div>
 
                     <div

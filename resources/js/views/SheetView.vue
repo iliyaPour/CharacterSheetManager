@@ -1025,10 +1025,8 @@
                     @open-short-rest="shortRestOpen = true"
                     @roll-death-save="rollDeathSave"
                     @toggle-death-save="toggleDeathSavePip"
-                    @roll-weapon-attack="rollWeaponAttack"
-                    @roll-weapon-damage="rollWeaponDamage"
-                    @roll-custom-attack="rollCustomAttack"
-                    @roll-custom-damage="rollCustomDamage"
+                    @roll-weapon="rollWeapon"
+                    @roll-custom="rollCustom"
                     @open-item-picker="itemPickerOpen = true"
                     @adjust-equipment-qty="adjustEquipmentQty"
                     @toggle-equipment-equipped="toggleEquipmentEquipped"
@@ -1076,7 +1074,6 @@
                     @open-spell-picker="spellPickerOpen = true"
                     @roll-spell-attack-bonus="rollSpellAttackBonus"
                     @cast-spell="castSpell"
-                    @roll-spell-damage="rollSpellDamage"
                     @remove-spell="removeSpell"
                     @drop-concentration="dropConcentration"
                 />
@@ -2455,10 +2452,10 @@ const rollBreathWeapon = async ({ dice, dc }) => {
 const rollSpellDamage = async (payload) => {
     const spell = payload?.spell || payload;
     const castLevel = payload?.castLevel ?? spell?.level;
+    const actionType = payload?.actionType || resolveSpellActionType(spell);
     const effects = calculateSpellEffects(spell, spellStats.value, castLevel);
 
-    const isPrimaryCombatAction =
-        isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
+    const isPrimaryCombatAction = isMyCombatTurn.value && actionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
     if (effects.isFixedHeal) {
@@ -2480,6 +2477,7 @@ const rollSpellDamage = async (payload) => {
                 actor_name: form.name?.trim() || ownerName.value,
                 target_id: combatTargetId.value,
                 action_name: localizeItemName(spell),
+                action_type: actionType,
                 roll_type: 'heal',
                 attack_total: null,
                 damage_total: healAmount,
@@ -2547,6 +2545,7 @@ const rollSpellDamage = async (payload) => {
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
             action_name: localizeItemName(spell),
+            action_type: actionType,
             roll_type: effects.isHealing ? 'heal' : spell.roll_type === 'save' ? 'save' : 'damage',
             attack_total: null,
             damage_total: total,
@@ -2561,14 +2560,32 @@ const rollSpellDamage = async (payload) => {
     commitSheetRoll(entry);
 };
 
+const resolveSpellActionType = (spell) => {
+    if (spell?.action_type === 'bonus' || /bonus/i.test(String(spell?.casting_time || ''))) {
+        return 'bonus';
+    }
+    if (spell?.action_type === 'reaction' || /reaction/i.test(String(spell?.casting_time || ''))) {
+        return 'reaction';
+    }
+    return 'action';
+};
+
+const resolveItemActionType = (item) => {
+    const propsList = Array.isArray(item?.properties) ? item.properties : [];
+    const combined = `${propsList.join(' ')} ${item?.name || ''}`;
+    if (/reaction/i.test(combined)) return 'reaction';
+    if (/bonus/i.test(combined)) return 'bonus';
+    return 'action';
+};
+
 const castSpell = async (payload) => {
     const spell = payload?.spell || payload;
     const baseLevel = Math.max(0, Number(spell?.level) || 0);
     const effectiveLevel =
         baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(payload?.castLevel ?? baseLevel) || baseLevel));
 
-    const isPrimaryCombatAction =
-        isMyCombatTurn.value && !isBonusOrReactionSpell(spell);
+    const spellActionType = resolveSpellActionType(spell);
+    const isPrimaryCombatAction = isMyCombatTurn.value && spellActionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
     if (canEdit.value && !spell.at_will && effectiveLevel >= 1 && form.data.spellbook?.slots) {
@@ -2600,26 +2617,37 @@ const castSpell = async (payload) => {
     }
 
     const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel);
+
+    // 1. Spell Attack (+ optional paired damage rolled together in a single card)
     if (effects.hasAttackRoll) {
-        if (isPrimaryCombatAction) {
-            const attackEntry = createRollEntry(
-                nextRollId++,
-                { kind: 'spell_attack', spell },
-                20,
-                spellStats.value.spellAttackBonus,
-                rollMode.value
-            );
-            commitSheetRoll(attackEntry, { skipBroadcast: true });
+        const attackEntry = createRollEntry(
+            nextRollId++,
+            { kind: 'spell_attack', spell },
+            20,
+            spellStats.value.spellAttackBonus,
+            rollMode.value
+        );
 
-            let dmgRoll = null;
-            if (effects.parsedDice) {
-                const flat = effects.totalFlatBonus;
-                const expr = `${effects.parsedDice.count}d${effects.parsedDice.sides}${
-                    flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
-                }`;
-                dmgRoll = rollDiceExpression(expr, { isCrit: attackEntry.isCrit });
+        let dmgRoll = null;
+        if (effects.parsedDice) {
+            const totalBaseDice = effects.parsedDice.count * (effects.dartCount || 1);
+            const flat = effects.totalFlatBonus;
+            const expr = `${totalBaseDice}d${effects.parsedDice.sides}${
+                flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
+            }`;
+            dmgRoll = rollDiceExpression(expr, { isCrit: attackEntry.isCrit });
+            if (dmgRoll) {
+                attackEntry.pairedDamage = {
+                    formula: dmgRoll.formula,
+                    total: dmgRoll.total,
+                    damageType: spell.damage_type || '',
+                    isHealing: false,
+                };
             }
+        }
 
+        if (isPrimaryCombatAction) {
+            commitSheetRoll(attackEntry, { skipBroadcast: true });
             const atkMod = spellStats.value.spellAttackBonus;
             const atkSign = atkMod === 0 ? '' : atkMod > 0 ? ` + ${atkMod}` : ` - ${Math.abs(atkMod)}`;
             const formula = `1d20 [${attackEntry.rolls.join(', ')}]${atkSign}${
@@ -2630,6 +2658,7 @@ const castSpell = async (payload) => {
                 actor_name: form.name?.trim() || ownerName.value,
                 target_id: combatTargetId.value,
                 action_name: localizeItemName(spell),
+                action_type: spellActionType,
                 roll_type: 'attack',
                 attack_total: attackEntry.total,
                 damage_total: dmgRoll ? dmgRoll.total : 0,
@@ -2641,10 +2670,11 @@ const castSpell = async (payload) => {
             return;
         }
 
-        recordRoll({ kind: 'spell_attack', spell }, 20, spellStats.value.spellAttackBonus);
+        commitSheetRoll(attackEntry);
         return;
     }
 
+    // 2. Save Spell notice + optional damage/heal
     if (effects.hasSave) {
         const saveNotice = t('spells.saveDcNoticeToast', {
             name: localizeItemName(spell),
@@ -2654,7 +2684,7 @@ const castSpell = async (payload) => {
         toast?.info(saveNotice);
 
         if (effects.parsedDice) {
-            await rollSpellDamage({ spell, castLevel: effectiveLevel });
+            await rollSpellDamage({ spell, castLevel: effectiveLevel, actionType: spellActionType });
             return;
         }
 
@@ -2663,6 +2693,7 @@ const castSpell = async (payload) => {
                 actor_name: form.name?.trim() || ownerName.value,
                 target_id: combatTargetId.value,
                 action_name: localizeItemName(spell),
+                action_type: spellActionType,
                 roll_type: 'save',
                 attack_total: null,
                 damage_total: 0,
@@ -2675,16 +2706,19 @@ const castSpell = async (payload) => {
         return;
     }
 
+    // 3. Direct damage, heal, or fixed-heal spell
     if (effects.parsedDice || effects.isFixedHeal) {
-        await rollSpellDamage({ spell, castLevel: effectiveLevel });
+        await rollSpellDamage({ spell, castLevel: effectiveLevel, actionType: spellActionType });
         return;
     }
 
+    // 4. Utility spell
     if (isPrimaryCombatAction) {
         await submitCombatDraft({
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
             action_name: localizeItemName(spell),
+            action_type: spellActionType,
             roll_type: 'utility',
             attack_total: null,
             damage_total: 0,
@@ -2731,15 +2765,14 @@ const clearDiceHistory = () => {
     rollHistory.value = lastRoll.value ? [lastRoll.value] : [];
 };
 
-const rollWeaponAttack = async (item) => {
+const rollWeapon = async (item) => {
     const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
-    if (calc.attackBonus === null) return;
+    const actionType = resolveItemActionType(item);
+    const isPrimaryCombatAction = isMyCombatTurn.value && actionType === 'action';
+    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    const isPrimaryCombatAction =
-        isMyCombatTurn.value && !isBonusOrReactionItem(item);
-    if (isPrimaryCombatAction) {
-        if (hasPrimaryActionDrafted.value) return;
-
+    // Weapon with attack bonus: roll attack + paired damage together in one card/log entry
+    if (calc.attackBonus !== null) {
         const entry = createRollEntry(
             nextRollId++,
             { kind: 'weapon_attack', item },
@@ -2747,7 +2780,6 @@ const rollWeaponAttack = async (item) => {
             calc.attackBonus,
             rollMode.value
         );
-        commitSheetRoll(entry, { skipBroadcast: true });
 
         let dmgRoll = null;
         if (calc.parsedDice) {
@@ -2756,51 +2788,56 @@ const rollWeaponAttack = async (item) => {
                 flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
             }`;
             dmgRoll = rollDiceExpression(expr, { isCrit: entry.isCrit });
+            if (dmgRoll) {
+                entry.pairedDamage = {
+                    formula: dmgRoll.formula,
+                    total: dmgRoll.total,
+                    damageType: item.damage_type || '',
+                    isHealing: false,
+                };
+            }
         }
 
-        const atkSign =
-            calc.attackBonus === 0
-                ? ''
-                : calc.attackBonus > 0
-                  ? ` + ${calc.attackBonus}`
-                  : ` - ${Math.abs(calc.attackBonus)}`;
-        const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
-            dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
-        }`;
+        if (isPrimaryCombatAction) {
+            commitSheetRoll(entry, { skipBroadcast: true });
+            const atkSign =
+                calc.attackBonus === 0
+                    ? ''
+                    : calc.attackBonus > 0
+                      ? ` + ${calc.attackBonus}`
+                      : ` - ${Math.abs(calc.attackBonus)}`;
+            const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
+                dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+            }`;
 
-        await submitCombatDraft({
-            actor_name: form.name?.trim() || ownerName.value,
-            target_id: combatTargetId.value,
-            action_name: localizeItemName(item),
-            roll_type: 'attack',
-            attack_total: entry.total,
-            damage_total: dmgRoll ? dmgRoll.total : 0,
-            damage_type: item.damage_type || null,
-            formula,
-            is_crit: entry.isCrit,
-            is_fumble: entry.isFumble,
-        });
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: localizeItemName(item),
+                action_type: actionType,
+                roll_type: 'attack',
+                attack_total: entry.total,
+                damage_total: dmgRoll ? dmgRoll.total : 0,
+                damage_type: item.damage_type || null,
+                formula,
+                is_crit: entry.isCrit,
+                is_fumble: entry.isFumble,
+            });
+            return;
+        }
+
+        commitSheetRoll(entry);
         return;
     }
 
-    recordRoll({ kind: 'weapon_attack', item }, 20, calc.attackBonus);
-};
-
-const rollWeaponDamage = async (item) => {
-    const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
+    // Fallback: damage-only item
     if (!calc.parsedDice) return;
-
-    const isPrimaryCombatAction =
-        isMyCombatTurn.value && !isBonusOrReactionItem(item);
-    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
-
     const rolls = Array.from({ length: calc.parsedDice.count }, () =>
         randomDie(calc.parsedDice.sides)
     );
     const diceSum = rolls.reduce((sum, val) => sum + val, 0);
     const modifier = calc.totalFlatBonus;
     const total = Math.max(0, diceSum + modifier);
-
     const entry = {
         id: nextRollId++,
         kind: 'weapon_damage',
@@ -2826,6 +2863,7 @@ const rollWeaponDamage = async (item) => {
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
             action_name: localizeItemName(item),
+            action_type: actionType,
             roll_type: 'damage',
             attack_total: null,
             damage_total: total,
@@ -2840,23 +2878,31 @@ const rollWeaponDamage = async (item) => {
     commitSheetRoll(entry);
 };
 
-const rollCustomAttack = async (row) => {
+const rollCustom = async (row) => {
     const atkBonus = parseInt(String(row.atk_bonus || '0').replace(/\s+/g, ''), 10) || 0;
     const actionLabel = row.name?.trim() || t('equipment.attackLabel');
+    if (isMyCombatTurn.value && hasPrimaryActionDrafted.value) return;
+
+    const entry = createRollEntry(
+        nextRollId++,
+        { kind: 'custom_attack', label: actionLabel },
+        20,
+        atkBonus,
+        rollMode.value
+    );
+
+    const dmgRoll = row.damage ? rollDiceExpression(row.damage, { isCrit: entry.isCrit }) : null;
+    if (dmgRoll) {
+        entry.pairedDamage = {
+            formula: dmgRoll.formula,
+            total: dmgRoll.total,
+            damageType: row.damage_type || '',
+            isHealing: false,
+        };
+    }
 
     if (isMyCombatTurn.value) {
-        if (hasPrimaryActionDrafted.value) return;
-
-        const entry = createRollEntry(
-            nextRollId++,
-            { kind: 'custom_attack', label: actionLabel },
-            20,
-            atkBonus,
-            rollMode.value
-        );
         commitSheetRoll(entry, { skipBroadcast: true });
-
-        const dmgRoll = row.damage ? rollDiceExpression(row.damage, { isCrit: entry.isCrit }) : null;
         const atkSign = atkBonus === 0 ? '' : atkBonus > 0 ? ` + ${atkBonus}` : ` - ${Math.abs(atkBonus)}`;
         const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
             dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
@@ -2866,6 +2912,7 @@ const rollCustomAttack = async (row) => {
             actor_name: form.name?.trim() || ownerName.value,
             target_id: combatTargetId.value,
             action_name: actionLabel,
+            action_type: 'action',
             roll_type: 'attack',
             attack_total: entry.total,
             damage_total: dmgRoll ? dmgRoll.total : 0,
@@ -2873,56 +2920,6 @@ const rollCustomAttack = async (row) => {
             formula,
             is_crit: entry.isCrit,
             is_fumble: entry.isFumble,
-        });
-        return;
-    }
-
-    recordRoll({ kind: 'custom_attack', label: actionLabel }, 20, atkBonus);
-};
-
-const rollCustomDamage = async (row) => {
-    const parsed = parseDiceExpression(row.damage || '');
-    if (!parsed) return;
-
-    if (isMyCombatTurn.value && hasPrimaryActionDrafted.value) return;
-
-    const actionLabel = row.name?.trim() || t('equipment.damageLabel');
-    const rolls = Array.from({ length: parsed.count }, () => randomDie(parsed.sides));
-    const diceSum = rolls.reduce((sum, val) => sum + val, 0);
-    const modifier = parsed.flatBonus;
-    const total = Math.max(0, diceSum + modifier);
-
-    const entry = {
-        id: nextRollId++,
-        kind: 'custom_damage',
-        label: actionLabel,
-        damageType: row.damage_type || '',
-        sides: parsed.sides,
-        mode: 'normal',
-        rolls,
-        chosenIndex: 0,
-        natural: diceSum,
-        modifier,
-        total,
-        isCrit: false,
-        isFumble: false,
-    };
-
-    if (isMyCombatTurn.value) {
-        commitSheetRoll(entry, { skipBroadcast: true });
-        const modStr = modifier === 0 ? '' : modifier > 0 ? ` + ${modifier}` : ` - ${Math.abs(modifier)}`;
-        const formula = `${parsed.count}d${parsed.sides} [${rolls.join(', ')}]${modStr}`;
-        await submitCombatDraft({
-            actor_name: form.name?.trim() || ownerName.value,
-            target_id: combatTargetId.value,
-            action_name: actionLabel,
-            roll_type: 'damage',
-            attack_total: null,
-            damage_total: total,
-            damage_type: row.damage_type || null,
-            formula,
-            is_crit: false,
-            is_fumble: false,
         });
         return;
     }

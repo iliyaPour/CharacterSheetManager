@@ -146,10 +146,16 @@ export const buildRollFormula = (entry) => {
     }
 
     if (Array.isArray(entry.rolls) && entry.rolls.length > 1) {
-        return `2d${entry.sides} [${entry.rolls.join(', ')}]${modPart}`;
+        const base = `2d${entry.sides} [${entry.rolls.join(', ')}]${modPart}`;
+        return entry.pairedDamage
+            ? `${base} | ${entry.pairedDamage.formula} = ${entry.pairedDamage.total}`
+            : base;
     }
 
-    return `1d${entry.sides} (${entry.natural})${modPart}`;
+    const base = `1d${entry.sides} (${entry.natural})${modPart}`;
+    return entry.pairedDamage
+        ? `${base} | ${entry.pairedDamage.formula} = ${entry.pairedDamage.total}`
+        : base;
 };
 
 export const createRollEntry = (id, meta, sides, modifier = 0, rollMode = 'normal') => {

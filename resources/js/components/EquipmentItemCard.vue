@@ -161,30 +161,19 @@
 
             <!-- Right: Roll Buttons & Controls -->
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <!-- One-Click Attack & Damage Roll Buttons -->
+                <!-- Single Unified Roll Button (Attack + Damage) -->
                 <button
-                    v-if="calc.isWeaponLike"
+                    v-if="calc.isWeaponLike || calc.parsedDice"
                     type="button"
                     :disabled="primaryActionLocked && !isBonusOrReaction"
-                    @click="$emit('rollAttack', item)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    @click="$emit('roll', item)"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                     <AppIcon name="d20" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('equipment.rollAttackBtn') }}</span>
-                    <span dir="ltr" class="font-mono tabular-nums inline-block opacity-90">
-                        ({{ calc.formattedAttack }})
+                    <span>{{ t('equipment.unifiedRollBtn') }}</span>
+                    <span dir="ltr" class="font-mono text-[11px] tabular-nums inline-block opacity-90">
+                        ({{ unifiedSummary }})
                     </span>
-                </button>
-
-                <button
-                    v-if="calc.parsedDice"
-                    type="button"
-                    :disabled="primaryActionLocked && !isBonusOrReaction"
-                    @click="$emit('rollDamage', item)"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                    <AppIcon name="flame" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('equipment.rollDamageBtn') }}</span>
                 </button>
 
                 <!-- 2H Versatile Toggle -->
@@ -355,8 +344,7 @@ const props = defineProps({
 });
 
 defineEmits([
-    'rollAttack',
-    'rollDamage',
+    'roll',
     'adjustQty',
     'toggleEquipped',
     'toggleProficient',
@@ -366,6 +354,13 @@ defineEmits([
 ]);
 
 const calc = computed(() => calculateWeaponStats(props.item, props.stats, props.profBonus));
+
+const unifiedSummary = computed(() => {
+    const parts = [];
+    if (calc.value.isWeaponLike) parts.push(calc.value.formattedAttack);
+    if (calc.value.damageFormula) parts.push(calc.value.damageFormula);
+    return parts.join(' · ') || '1d20';
+});
 
 const isBonusOrReaction = computed(() => {
     const propsList = Array.isArray(props.item?.properties) ? props.item.properties : [];
