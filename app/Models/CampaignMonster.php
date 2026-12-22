@@ -15,6 +15,10 @@ class CampaignMonster extends Model
         'initiative_bonus',
         'is_boss',
         'actions',
+        'resistances',
+        'immunities',
+        'vulnerabilities',
+        'condition_immunities',
         'notes',
         'image_path',
     ];
@@ -43,6 +47,10 @@ class CampaignMonster extends Model
         'initiative_bonus' => 'integer',
         'is_boss' => 'boolean',
         'actions' => 'array',
+        'resistances' => 'array',
+        'immunities' => 'array',
+        'vulnerabilities' => 'array',
+        'condition_immunities' => 'array',
     ];
 
     public function campaign()

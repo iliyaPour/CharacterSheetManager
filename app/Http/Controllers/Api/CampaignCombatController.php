@@ -8,6 +8,7 @@ use App\Models\CampaignCombat;
 use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
 use App\Models\User;
+use App\Services\DamageTraitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -71,6 +72,14 @@ class CampaignCombatController extends Controller
             'monsters.*.is_boss' => ['sometimes', 'boolean'],
             'monsters.*.initiative' => ['nullable', 'integer', 'min:-20', 'max:50'],
             'monsters.*.notes' => ['nullable', 'string', 'max:2000'],
+            'monsters.*.resistances' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'monsters.*.resistances.*' => ['string', 'max:40'],
+            'monsters.*.immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'monsters.*.immunities.*' => ['string', 'max:40'],
+            'monsters.*.vulnerabilities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'monsters.*.vulnerabilities.*' => ['string', 'max:40'],
+            'monsters.*.condition_immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'monsters.*.condition_immunities.*' => ['string', 'max:40'],
             'player_initiatives' => ['nullable', 'array'],
         ], $this->monsterActionRules('monsters.*.actions')));
 
@@ -106,6 +115,8 @@ class CampaignCombatController extends Controller
                     ? (random_int(1, 20) + $dexMod)
                     : (int) ($playerInitiatives[$sheet->id] ?? 0);
 
+                $traits = DamageTraitService::extractSheetTraits($sheet);
+
                 $combat->combatants()->create([
                     'character_sheet_id' => $sheet->id,
                     'monster_id' => null,
@@ -117,6 +128,10 @@ class CampaignCombatController extends Controller
                     'hp_max' => $hpMax,
                     'ac' => $ac,
                     'actions' => null,
+                    'resistances' => $traits['resistances'],
+                    'immunities' => $traits['immunities'],
+                    'vulnerabilities' => $traits['vulnerabilities'],
+                    'condition_immunities' => $traits['condition_immunities'],
                     'avatar_url' => $sheet->avatar_url,
                     'is_hidden' => false,
                     'active_cover' => $activeCover,
@@ -141,6 +156,18 @@ class CampaignCombatController extends Controller
                     $actions = $hasActionOverride
                         ? $this->normalizeMonsterActions($entry['actions'])
                         : (is_array($monster->actions) ? $this->normalizeMonsterActions($monster->actions) : []);
+                    $resistances = array_key_exists('resistances', $entry) && is_array($entry['resistances'])
+                        ? DamageTraitService::normalizeDamageTraits($entry['resistances'])
+                        : DamageTraitService::normalizeDamageTraits($monster->resistances ?? []);
+                    $immunities = array_key_exists('immunities', $entry) && is_array($entry['immunities'])
+                        ? DamageTraitService::normalizeDamageTraits($entry['immunities'])
+                        : DamageTraitService::normalizeDamageTraits($monster->immunities ?? []);
+                    $vulnerabilities = array_key_exists('vulnerabilities', $entry) && is_array($entry['vulnerabilities'])
+                        ? DamageTraitService::normalizeDamageTraits($entry['vulnerabilities'])
+                        : DamageTraitService::normalizeDamageTraits($monster->vulnerabilities ?? []);
+                    $conditionImmunities = array_key_exists('condition_immunities', $entry) && is_array($entry['condition_immunities'])
+                        ? DamageTraitService::normalizeConditionImmunities($entry['condition_immunities'])
+                        : DamageTraitService::normalizeConditionImmunities($monster->condition_immunities ?? []);
                     $notes = $monster->notes;
                     $avatarUrl = $monster->image_url;
                     $monsterId = $monster->id;
@@ -151,6 +178,10 @@ class CampaignCombatController extends Controller
                     $initBonus = (int) ($entry['initiative_bonus'] ?? 0);
                     $isBoss = (bool) ($entry['is_boss'] ?? false);
                     $actions = $hasActionOverride ? $this->normalizeMonsterActions($entry['actions']) : [];
+                    $resistances = DamageTraitService::normalizeDamageTraits($entry['resistances'] ?? []);
+                    $immunities = DamageTraitService::normalizeDamageTraits($entry['immunities'] ?? []);
+                    $vulnerabilities = DamageTraitService::normalizeDamageTraits($entry['vulnerabilities'] ?? []);
+                    $conditionImmunities = DamageTraitService::normalizeConditionImmunities($entry['condition_immunities'] ?? []);
                     $notes = isset($entry['notes']) ? trim((string) $entry['notes']) : null;
                     $avatarUrl = null;
                     $monsterId = null;
@@ -163,6 +194,10 @@ class CampaignCombatController extends Controller
                             'initiative_bonus' => $initBonus,
                             'is_boss' => $isBoss,
                             'actions' => $this->deepCloneArray($actions),
+                            'resistances' => $resistances,
+                            'immunities' => $immunities,
+                            'vulnerabilities' => $vulnerabilities,
+                            'condition_immunities' => $conditionImmunities,
                             'notes' => $notes,
                         ]);
                         $monsterId = $savedMonster->id;
@@ -191,6 +226,10 @@ class CampaignCombatController extends Controller
                         'hp_max' => $hpMax,
                         'ac' => $ac,
                         'actions' => $this->deepCloneArray($actions),
+                        'resistances' => $resistances,
+                        'immunities' => $immunities,
+                        'vulnerabilities' => $vulnerabilities,
+                        'condition_immunities' => $conditionImmunities,
                         'notes' => $notes,
                         'avatar_url' => $avatarUrl,
                         'is_hidden' => $isHidden,
@@ -261,6 +300,10 @@ class CampaignCombatController extends Controller
             'save_dc' => ['nullable', 'integer', 'min:1', 'max:50'],
             'save_half_on_success' => ['sometimes', 'boolean'],
             'ignore_cover' => ['sometimes', 'boolean'],
+            'is_magical' => ['sometimes', 'boolean'],
+            'is_silvered' => ['sometimes', 'boolean'],
+            'ignore_resistances' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'ignore_resistances.*' => ['string', 'max:40'],
             'formula' => ['nullable', 'string', 'max:240'],
             'is_crit' => ['sometimes', 'boolean'],
             'is_fumble' => ['sometimes', 'boolean'],
@@ -587,20 +630,27 @@ class CampaignCombatController extends Controller
                 $actionName = $pending['action_name'] ?? 'Action';
                 $label = $targetName ? "{$actionName} → {$targetName}" : $actionName;
                 $dmgType = ! empty($pending['damage_type']) ? " {$pending['damage_type']}" : '';
+                $traitTag = match ($pending['trait_applied'] ?? null) {
+                    'immune' => ' (IMMUNE)',
+                    'resist' => ' (RESISTED ×½)',
+                    'vulnerable' => ' (VULNERABLE ×2)',
+                    'resist_and_vuln' => ' (RESIST+VULN ×1)',
+                    default => ! empty($pending['ignored_resistance']) ? ' (RESIST IGNORED)' : '',
+                };
 
                 $formula = match ($outcome) {
-                    'crit' => "CRIT! Nat 20 → {$amount}{$dmgType}",
+                    'crit' => "CRIT! Nat 20 → {$amount}{$dmgType}{$traitTag}",
                     'fumble_miss' => 'MISS! Nat 1 (Auto-Miss)',
                     'miss' => isset($pending['attack_total']) ? "MISS! {$pending['attack_total']} vs AC" : 'MISS!',
-                    'hit' => isset($pending['attack_total']) ? "HIT! {$pending['attack_total']} vs AC → {$amount}{$dmgType}" : "HIT! → {$amount}{$dmgType}",
-                    'save_half' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (Half: {$amount}{$dmgType})",
+                    'hit' => isset($pending['attack_total']) ? "HIT! {$pending['attack_total']} vs AC → {$amount}{$dmgType}{$traitTag}" : "HIT! → {$amount}{$dmgType}{$traitTag}",
+                    'save_half' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (Half: {$amount}{$dmgType}{$traitTag})",
                     'save_zero' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (0 DMG)",
-                    'save_fail' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Failed ({$amount}{$dmgType})",
+                    'save_fail' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Failed ({$amount}{$dmgType}{$traitTag})",
                     'heal' => "HEAL → +{$amount} HP",
                     default => $pending['formula'] ?? (
                         isset($pending['attack_total'])
-                            ? "Hit {$pending['attack_total']} | Dmg {$amount}"
-                            : "Dmg {$amount}"
+                            ? "Hit {$pending['attack_total']} | Dmg {$amount}{$traitTag}"
+                            : "Dmg {$amount}{$traitTag}"
                     ),
                 };
 
@@ -717,6 +767,14 @@ class CampaignCombatController extends Controller
             'is_boss' => ['sometimes', 'boolean'],
             'is_hidden' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'resistances' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'resistances.*' => ['string', 'max:40'],
+            'immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'immunities.*' => ['string', 'max:40'],
+            'vulnerabilities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'vulnerabilities.*' => ['string', 'max:40'],
+            'condition_immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'condition_immunities.*' => ['string', 'max:40'],
         ], $this->monsterActionRules('actions')));
 
         $autoRoll = array_key_exists('auto_roll', $validated)
@@ -739,6 +797,10 @@ class CampaignCombatController extends Controller
                 $initBonus = (int) $monster->initiative_bonus;
                 $isBoss = (bool) $monster->is_boss;
                 $actions = is_array($monster->actions) ? $monster->actions : [];
+                $resistances = DamageTraitService::normalizeDamageTraits($monster->resistances ?? []);
+                $immunities = DamageTraitService::normalizeDamageTraits($monster->immunities ?? []);
+                $vulnerabilities = DamageTraitService::normalizeDamageTraits($monster->vulnerabilities ?? []);
+                $conditionImmunities = DamageTraitService::normalizeConditionImmunities($monster->condition_immunities ?? []);
                 $notes = $monster->notes;
                 $avatarUrl = $monster->image_url;
                 $monsterId = $monster->id;
@@ -751,6 +813,10 @@ class CampaignCombatController extends Controller
                 $actions = is_array($validated['actions'] ?? null)
                     ? $this->normalizeMonsterActions($validated['actions'])
                     : [];
+                $resistances = DamageTraitService::normalizeDamageTraits($validated['resistances'] ?? []);
+                $immunities = DamageTraitService::normalizeDamageTraits($validated['immunities'] ?? []);
+                $vulnerabilities = DamageTraitService::normalizeDamageTraits($validated['vulnerabilities'] ?? []);
+                $conditionImmunities = DamageTraitService::normalizeConditionImmunities($validated['condition_immunities'] ?? []);
                 $notes = isset($validated['notes']) ? trim((string) $validated['notes']) : null;
                 $avatarUrl = null;
                 $monsterId = null;
@@ -772,7 +838,11 @@ class CampaignCombatController extends Controller
                     'hp_current' => $hpMax,
                     'hp_max' => $hpMax,
                     'ac' => $ac,
-                    'actions' => $actions,
+                    'actions' => $this->deepCloneArray($actions),
+                    'resistances' => $resistances,
+                    'immunities' => $immunities,
+                    'vulnerabilities' => $vulnerabilities,
+                    'condition_immunities' => $conditionImmunities,
                     'notes' => $notes,
                     'avatar_url' => $avatarUrl,
                     'is_hidden' => $isHidden,
@@ -819,7 +889,33 @@ class CampaignCombatController extends Controller
             'is_boss' => ['sometimes', 'required', 'boolean'],
             'is_hidden' => ['sometimes', 'required', 'boolean'],
             'active_cover' => ['sometimes', 'required', Rule::in(['none', 'half', 'three-quarters', 'full'])],
+            'resistances' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'resistances.*' => ['string', 'max:40'],
+            'immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'immunities.*' => ['string', 'max:40'],
+            'vulnerabilities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'vulnerabilities.*' => ['string', 'max:40'],
+            'condition_immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'condition_immunities.*' => ['string', 'max:40'],
+            'conditions' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'conditions.*' => ['string', 'max:40'],
+            'force' => ['sometimes', 'boolean'],
         ], $this->monsterActionRules('actions')));
+
+        // Warn when applying a condition the combatant is immune to (unless force: true)
+        if (array_key_exists('conditions', $validated) && is_array($validated['conditions']) && empty($validated['force'])) {
+            $effConditionImm = array_key_exists('condition_immunities', $validated)
+                ? DamageTraitService::normalizeConditionImmunities($validated['condition_immunities'])
+                : ($combatant->condition_immunities ?? []);
+            $blockedConditions = DamageTraitService::findBlockedConditions($effConditionImm, $validated['conditions']);
+            if (! empty($blockedConditions)) {
+                return response()->json([
+                    'message' => 'This combatant is immune to one or more selected conditions: ' . implode(', ', $blockedConditions) . '.',
+                    'error_code' => 'CONDITION_IMMUNE',
+                    'blocked_conditions' => $blockedConditions,
+                ], 422);
+            }
+        }
 
         $activeId = $this->resolveActiveCombatant($combat)?->id;
 
@@ -834,6 +930,15 @@ class CampaignCombatController extends Controller
                 if (array_key_exists($field, $validated)) {
                     $updates[$field] = $validated[$field];
                 }
+            }
+
+            foreach (['resistances', 'immunities', 'vulnerabilities'] as $traitField) {
+                if (array_key_exists($traitField, $validated)) {
+                    $updates[$traitField] = DamageTraitService::normalizeDamageTraits($validated[$traitField] ?? []);
+                }
+            }
+            if (array_key_exists('condition_immunities', $validated)) {
+                $updates['condition_immunities'] = DamageTraitService::normalizeConditionImmunities($validated['condition_immunities'] ?? []);
             }
 
             if (array_key_exists('actions', $validated)) {
@@ -1081,6 +1186,14 @@ class CampaignCombatController extends Controller
                     'avatar_url' => $c->avatar_url,
                 ];
 
+                // Anti-metagaming: only DM or the owning player can inspect damage/condition trait arrays
+                if ($isDm || (! $c->is_monster && $isOwner)) {
+                    $payload['resistances'] = $c->resistances ?? [];
+                    $payload['immunities'] = $c->immunities ?? [];
+                    $payload['vulnerabilities'] = $c->vulnerabilities ?? [];
+                    $payload['condition_immunities'] = $c->condition_immunities ?? [];
+                }
+
                 if (! $isDm) {
                     if ($c->is_monster) {
                         if (! $showMonsterAc) {
@@ -1171,6 +1284,33 @@ class CampaignCombatController extends Controller
             ? max(0, (int) $validated['crit_damage_total'])
             : $normalDamage;
 
+        $damageType = isset($validated['damage_type']) ? strtolower(trim((string) $validated['damage_type'])) : null;
+        $isMagical = array_key_exists('is_magical', $validated)
+            ? (bool) $validated['is_magical']
+            : ($rollType === 'save');
+        $isSilvered = (bool) ($validated['is_silvered'] ?? false);
+        $ignoreResistances = is_array($validated['ignore_resistances'] ?? null)
+            ? array_values(array_map(fn ($t) => strtolower(trim((string) $t)), $validated['ignore_resistances']))
+            : [];
+
+        $traitEval = [
+            'multiplier' => 1.0,
+            'trait_applied' => null,
+            'ignored_resistance' => false,
+            'auto_trait_reason' => null,
+        ];
+        if ($target !== null && ! in_array($rollType, ['heal', 'utility'], true)) {
+            $traitEval = DamageTraitService::resolveDamageMultiplier([
+                'resistances' => $target->resistances ?? [],
+                'immunities' => $target->immunities ?? [],
+                'vulnerabilities' => $target->vulnerabilities ?? [],
+            ], $damageType, [
+                'is_magical' => $isMagical,
+                'is_silvered' => $isSilvered,
+                'ignore_resistances' => $ignoreResistances,
+            ]);
+        }
+
         if ($rollType === 'attack') {
             $naturalD20 = isset($validated['attack_natural_d20']) ? (int) $validated['attack_natural_d20'] : null;
             $attackTotal = array_key_exists('attack_total', $validated) && $validated['attack_total'] !== null
@@ -1186,7 +1326,7 @@ class CampaignCombatController extends Controller
                 if ($isCrit) {
                     $outcome = 'crit';
                     $baseDamage = $critDamage;
-                    $resolvedDamage = $critDamage;
+                    $resolvedDamage = (int) max(0, floor($baseDamage * $traitEval['multiplier']));
                 } elseif ($isFumble) {
                     $outcome = 'fumble_miss';
                     $baseDamage = 0;
@@ -1194,7 +1334,7 @@ class CampaignCombatController extends Controller
                 } elseif ($attackTotal !== null && $effectiveAc !== null && $attackTotal >= $effectiveAc) {
                     $outcome = 'hit';
                     $baseDamage = $normalDamage;
-                    $resolvedDamage = $normalDamage;
+                    $resolvedDamage = (int) max(0, floor($baseDamage * $traitEval['multiplier']));
                 } else {
                     $outcome = 'miss';
                     $baseDamage = $normalDamage;
@@ -1203,7 +1343,7 @@ class CampaignCombatController extends Controller
             } else {
                 $outcome = $isCrit ? 'crit' : ($isFumble ? 'fumble_miss' : 'pending');
                 $baseDamage = $isCrit ? $critDamage : $normalDamage;
-                $resolvedDamage = $isFumble ? 0 : $baseDamage;
+                $resolvedDamage = $isFumble ? 0 : (int) max(0, floor($baseDamage * $traitEval['multiplier']));
             }
 
             return [
@@ -1214,7 +1354,13 @@ class CampaignCombatController extends Controller
                 'crit_damage_total' => $critDamage,
                 'base_damage' => $baseDamage,
                 'resolved_damage' => $resolvedDamage,
-                'damage_multiplier' => 1,
+                'damage_multiplier' => $traitEval['multiplier'],
+                'trait_applied' => in_array($outcome, ['miss', 'fumble_miss'], true) ? null : $traitEval['trait_applied'],
+                'ignored_resistance' => in_array($outcome, ['miss', 'fumble_miss'], true) ? false : $traitEval['ignored_resistance'],
+                'auto_trait_reason' => in_array($outcome, ['miss', 'fumble_miss'], true) ? null : $traitEval['auto_trait_reason'],
+                'is_magical' => $isMagical,
+                'is_silvered' => $isSilvered,
+                'ignore_resistances' => $ignoreResistances,
                 'cover_applied' => $cover,
                 'cover_bonus' => $coverBonus,
                 'target_ac_snapshot' => $targetAc,
@@ -1237,8 +1383,14 @@ class CampaignCombatController extends Controller
                 'save_result' => 'pending',
                 'save_cover_bonus' => $saveAbility === 'DEX' ? $coverBonus : 0,
                 'base_damage' => $normalDamage,
-                'resolved_damage' => $normalDamage,
-                'damage_multiplier' => 1,
+                'resolved_damage' => (int) max(0, floor($normalDamage * $traitEval['multiplier'])),
+                'damage_multiplier' => $traitEval['multiplier'],
+                'trait_applied' => $traitEval['trait_applied'],
+                'ignored_resistance' => $traitEval['ignored_resistance'],
+                'auto_trait_reason' => $traitEval['auto_trait_reason'],
+                'is_magical' => $isMagical,
+                'is_silvered' => $isSilvered,
+                'ignore_resistances' => $ignoreResistances,
                 'cover_applied' => $cover,
                 'cover_bonus' => $coverBonus,
             ];
@@ -1250,8 +1402,14 @@ class CampaignCombatController extends Controller
                 'is_crit' => false,
                 'is_fumble' => false,
                 'base_damage' => $normalDamage,
-                'resolved_damage' => $normalDamage,
-                'damage_multiplier' => 1,
+                'resolved_damage' => (int) max(0, floor($normalDamage * $traitEval['multiplier'])),
+                'damage_multiplier' => $traitEval['multiplier'],
+                'trait_applied' => $traitEval['trait_applied'],
+                'ignored_resistance' => $traitEval['ignored_resistance'],
+                'auto_trait_reason' => $traitEval['auto_trait_reason'],
+                'is_magical' => $isMagical,
+                'is_silvered' => $isSilvered,
+                'ignore_resistances' => $ignoreResistances,
                 'cover_applied' => $cover,
                 'cover_bonus' => $coverBonus,
             ];

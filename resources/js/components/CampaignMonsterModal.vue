@@ -333,6 +333,20 @@
                             </div>
                         </div>
 
+                        <!-- Damage & Condition Traits -->
+                        <TraitPicker
+                            v-model:resistances="form.resistances"
+                            v-model:immunities="form.immunities"
+                            v-model:vulnerabilities="form.vulnerabilities"
+                            v-model:condition-immunities="form.condition_immunities"
+                            :default-open="
+                                form.resistances.length > 0 ||
+                                form.immunities.length > 0 ||
+                                form.vulnerabilities.length > 0 ||
+                                form.condition_immunities.length > 0
+                            "
+                        />
+
                         <!-- Notes -->
                         <div>
                             <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -385,6 +399,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import api from '../api';
 import AppIcon from './AppIcon.vue';
+import TraitPicker from './TraitPicker.vue';
 import { useI18n } from '../composables/useI18n';
 import { DAMAGE_TYPES } from '../utils/combatCalc';
 import { compressImageForUpload } from '../utils/imageCompress';
@@ -452,6 +467,10 @@ const form = reactive({
     initiative_bonus: 0,
     is_boss: false,
     actions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
+    condition_immunities: [],
     notes: '',
 });
 
@@ -483,6 +502,10 @@ const syncForm = () => {
         form.actions = Array.isArray(props.monster.actions)
             ? props.monster.actions.map((a) => mapAction(a))
             : [];
+        form.resistances = Array.isArray(props.monster.resistances) ? [...props.monster.resistances] : [];
+        form.immunities = Array.isArray(props.monster.immunities) ? [...props.monster.immunities] : [];
+        form.vulnerabilities = Array.isArray(props.monster.vulnerabilities) ? [...props.monster.vulnerabilities] : [];
+        form.condition_immunities = Array.isArray(props.monster.condition_immunities) ? [...props.monster.condition_immunities] : [];
         form.notes = props.monster.notes || '';
     } else {
         existingImageUrl.value = null;
@@ -501,6 +524,10 @@ const syncForm = () => {
                 damage_type: 'slashing',
             }),
         ];
+        form.resistances = [];
+        form.immunities = [];
+        form.vulnerabilities = [];
+        form.condition_immunities = [];
         form.notes = '';
     }
 };
@@ -543,6 +570,10 @@ const submit = async () => {
                 damage_type: a.damage_type || null,
                 description: a.description?.trim() || null,
             })),
+        resistances: form.resistances,
+        immunities: form.immunities,
+        vulnerabilities: form.vulnerabilities,
+        condition_immunities: form.condition_immunities,
         notes: form.notes || null,
     };
 

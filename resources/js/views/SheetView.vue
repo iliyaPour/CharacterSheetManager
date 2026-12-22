@@ -1081,6 +1081,7 @@
                     @adjust-equipment-qty="adjustEquipmentQty"
                     @toggle-equipment-equipped="toggleEquipmentEquipped"
                     @toggle-equipment-proficient="toggleEquipmentProficient"
+                    @toggle-equipment-silvered="toggleEquipmentSilvered"
                     @toggle-two-handed="toggleEquipmentTwoHanded"
                     @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
@@ -1286,6 +1287,46 @@
                         :alt="form.name || 'Character portrait'"
                         class="max-h-[80dvh] max-w-full rounded-2xl border border-amber-500/40 shadow-2xl object-contain"
                     />
+                </div>
+            </div>
+        </Teleport>
+
+        <!-- Multi-Element Spell Damage Picker Modal (e.g. Chromatic Orb) -->
+        <Teleport to="body">
+            <div
+                v-if="elementPicker.open"
+                class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+                @click.self="closeElementPicker"
+            >
+                <div class="fantasy-card w-full max-w-sm rounded-2xl border border-violet-400/45 bg-slate-950 p-5 space-y-4 text-start shadow-2xl">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-display text-base font-bold text-violet-200">
+                                {{ t('traits.multiElementTitle') }}
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                {{ t('traits.multiElementSubtitle', { name: elementPicker.spellName }) }}
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="closeElementPicker"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                        >
+                            <AppIcon name="x" icon-class="w-4 h-4" />
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-for="el in elementPicker.options"
+                            :key="el"
+                            type="button"
+                            @click="confirmElementChoice(el)"
+                            class="px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500 border border-violet-400/45 text-violet-200 hover:text-white text-xs font-bold transition cursor-pointer"
+                        >
+                            {{ localizeDamageType(el) }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </Teleport>
@@ -2651,6 +2692,7 @@ const rollSpellDamage = async (payload) => {
             attack_total: null,
             damage_total: total,
             damage_type: spell.damage_type || null,
+            is_magical: true,
             save_ability: spell.roll_type === 'save' ? String(spell.save_ability || '').toUpperCase() : null,
             save_dc: spell.roll_type === 'save' ? spellStats.value.spellSaveDc : null,
             save_half_on_success: spell.roll_type === 'save' ? inferSaveHalfOnSuccess(spell) : false,
@@ -2684,6 +2726,24 @@ const resolveItemActionType = (item) => {
 
 const castSpell = async (payload) => {
     const spell = payload?.spell || payload;
+    // Multi-element prompt (e.g. Chromatic Orb "Acid/Cold/Fire/Lightning/Poison/Thunder")
+    if (
+        !payload?._chosenElement &&
+        typeof spell?.damage_type === 'string' &&
+        spell.damage_type.includes('/')
+    ) {
+        const opts = spell.damage_type
+            .split('/')
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean);
+        if (opts.length > 1) {
+            elementPicker.open = true;
+            elementPicker.spellName = localizeItemName(spell);
+            elementPicker.options = opts;
+            elementPicker.pendingPayload = payload;
+            return;
+        }
+    }
     const baseLevel = Math.max(0, Number(spell?.level) || 0);
     const effectiveLevel =
         baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(payload?.castLevel ?? baseLevel) || baseLevel));
@@ -2773,6 +2833,7 @@ const castSpell = async (payload) => {
                 damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
                 crit_damage_total: dmgInfo.critTotal,
                 damage_type: spell.damage_type || null,
+                is_magical: true,
                 formula,
                 is_crit: attackEntry.isCrit,
                 is_fumble: attackEntry.isFumble,
@@ -2808,6 +2869,7 @@ const castSpell = async (payload) => {
                 attack_total: null,
                 damage_total: 0,
                 damage_type: spell.damage_type || null,
+                is_magical: true,
                 save_ability: String(spell.save_ability || '').toUpperCase(),
                 save_dc: spellStats.value.spellSaveDc,
                 save_half_on_success: inferSaveHalfOnSuccess(spell),
@@ -2938,6 +3000,8 @@ const rollWeapon = async (item) => {
                 damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
                 crit_damage_total: dmgInfo.critTotal,
                 damage_type: item.damage_type || null,
+                is_magical: isWeaponMagical(item),
+                is_silvered: isWeaponSilvered(item),
                 formula,
                 is_crit: entry.isCrit,
                 is_fumble: entry.isFumble,
@@ -3156,6 +3220,75 @@ const toggleEquipmentProficient = (uid) => {
     if (!target) return;
     target.proficient = target.proficient === false;
 };
+
+const toggleEquipmentSilvered = (uid) => {
+    const target = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!target) return;
+    target.silvered = !target.silvered;
+};
+
+const elementPicker = reactive({
+    open: false,
+    spellName: '',
+    options: [],
+    pendingPayload: null,
+});
+
+const closeElementPicker = () => {
+    elementPicker.open = false;
+    elementPicker.pendingPayload = null;
+};
+
+const confirmElementChoice = async (element) => {
+    const pending = elementPicker.pendingPayload;
+    closeElementPicker();
+    if (!pending) return;
+    const baseSpell = pending.spell || pending;
+    const nextSpell = { ...baseSpell, damage_type: element };
+    await castSpell({ ...(typeof pending === 'object' ? pending : {}), spell: nextSpell, _chosenElement: element });
+};
+
+const isWeaponMagical = (item) => {
+    if (!item) return false;
+    if ((Number(item.magic_bonus) || 0) > 0) return true;
+    if (Array.isArray(item.properties) && item.properties.some((p) => String(p).toLowerCase() === 'magic')) {
+        return true;
+    }
+    const lowerName = String(item.name || '').toLowerCase();
+    if (lowerName.includes('shillelagh')) return true;
+    const hasEnhancedWeapon = (form.data.infusions || []).some(
+        (inf) =>
+            inf?.active &&
+            String(inf?.id || '').toLowerCase() === 'enhanced-weapon' &&
+            String(inf?.target || '').toLowerCase().includes(lowerName)
+    );
+    if (hasEnhancedWeapon) return true;
+    const hasImprovedPact = (form.data.invocations || []).some(
+        (inv) => String(inv?.id || inv || '').toLowerCase() === 'improved-pact-weapon'
+    );
+    return hasImprovedPact && lowerName.includes('pact');
+};
+
+const isWeaponSilvered = (item) => {
+    if (!item) return false;
+    if (item.silvered) return true;
+    return Array.isArray(item.properties) && item.properties.some((p) => String(p).toLowerCase() === 'silvered');
+};
+
+const attackerIgnoreResistances = computed(() => {
+    const list = [];
+    for (const f of form.data.feats || []) {
+        const fid = String(f?.id || f || '').toLowerCase();
+        if (fid === 'poisoner') {
+            list.push('poison');
+        }
+        if (fid === 'elemental-adept') {
+            const el = String(f?.choice || f?.element || f?.selected_option || '').trim().toLowerCase();
+            if (el) list.push(el);
+        }
+    }
+    return [...new Set(list)];
+});
 
 const toggleEquipmentTwoHanded = (uid) => {
     const target = form.data.equipment_items.find((i) => i.uid === uid);
@@ -3454,7 +3587,13 @@ const submitCombatDraft = async (payload) => {
     if (!form.campaign_id) return;
     submittingTurn.value = true;
     try {
-        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/draft-action`, payload);
+        const enriched = {
+            ...payload,
+            ...(attackerIgnoreResistances.value.length > 0 && !payload.ignore_resistances
+                ? { ignore_resistances: attackerIgnoreResistances.value }
+                : {}),
+        };
+        const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/draft-action`, enriched);
         activeCombat.value = data.combat || null;
         combatantsList.value = data.combatants || [];
         activeCombatantId.value = data.active_combatant_id ?? null;

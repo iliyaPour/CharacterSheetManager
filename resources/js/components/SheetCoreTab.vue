@@ -565,6 +565,51 @@
                     <AppIcon name="alert" icon-class="w-3.5 h-3.5 text-rose-400 shrink-0" />
                     <span>{{ t('equipment.lowStrWarning', { min: equippedArmor.str_min }) }}</span>
                 </div>
+
+                <!-- Player Damage Traits Pill Strip -->
+                <div class="pt-2 border-t border-slate-800/70 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                            <AppIcon name="shield" icon-class="w-3 h-3 text-amber-400" />
+                            <span>{{ t('traits.playerTraitsTitle') }}</span>
+                        </span>
+                        <button
+                            v-if="canEdit && isBarbarian"
+                            type="button"
+                            @click="toggleRageBps"
+                            class="px-2 py-0.5 rounded-full border text-[10px] font-bold transition cursor-pointer"
+                            :class="
+                                hasRageBps
+                                    ? 'bg-rose-500/25 border-rose-400 text-rose-200'
+                                    : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-rose-400/50 hover:text-rose-200'
+                            "
+                        >
+                            {{ t('traits.rageBpsToggle') }}
+                        </button>
+                    </div>
+                    <div v-if="effectiveTraitPills.length > 0" class="flex flex-wrap gap-1">
+                        <span
+                            v-for="pill in effectiveTraitPills"
+                            :key="pill.key"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold"
+                            :class="pill.cls"
+                        >
+                            <span>{{ pill.label }}</span>
+                            <button
+                                v-if="canEdit && !pill.auto"
+                                type="button"
+                                @click="removeManualTrait(pill.kind, pill.token)"
+                                class="hover:text-white cursor-pointer"
+                                :aria-label="t('common.delete')"
+                            >
+                                ×
+                            </button>
+                        </span>
+                    </div>
+                    <p v-else class="text-[10px] text-slate-500 italic">
+                        {{ t('traits.emptyTraitsHint') }}
+                    </p>
+                </div>
             </div>
 
             <!-- Hit Points Card (Max, Current, Temp) -->
@@ -1365,6 +1410,7 @@
                         @adjust-qty="$emit('adjustEquipmentQty', $event)"
                         @toggle-equipped="$emit('toggleEquipmentEquipped', $event)"
                         @toggle-proficient="$emit('toggleEquipmentProficient', $event)"
+                        @toggle-silvered="$emit('toggleEquipmentSilvered', $event)"
                         @toggle-two-handed="$emit('toggleTwoHanded', $event)"
                         @use-consumable="$emit('useConsumable', $event)"
                         @remove="$emit('removeEquipmentItem', $event)"
@@ -1685,6 +1731,7 @@ defineEmits([
     'adjustEquipmentQty',
     'toggleEquipmentEquipped',
     'toggleEquipmentProficient',
+    'toggleEquipmentSilvered',
     'toggleTwoHanded',
     'useConsumable',
     'removeEquipmentItem',
@@ -1767,6 +1814,93 @@ const breathWeaponUsed = computed({
 const hasEldritchAdept = computed(() =>
     (props.data.feats || []).some((f) => f.id === 'eldritch-adept')
 );
+
+const RAGE_BPS_TOKENS = ['bludgeoning', 'piercing', 'slashing'];
+const isBarbarian = computed(() =>
+    (props.data.classes || []).some((c) => c.classId === 'barbarian')
+);
+const ensureDamageTraits = () => {
+    if (!props.data.damage_traits || typeof props.data.damage_traits !== 'object') {
+        props.data.damage_traits = {
+            resistances: [],
+            immunities: [],
+            vulnerabilities: [],
+            condition_immunities: [],
+        };
+    }
+    for (const k of ['resistances', 'immunities', 'vulnerabilities', 'condition_immunities']) {
+        if (!Array.isArray(props.data.damage_traits[k])) {
+            props.data.damage_traits[k] = [];
+        }
+    }
+    return props.data.damage_traits;
+};
+
+const hasRageBps = computed(() => {
+    const res = props.data.damage_traits?.resistances || [];
+    return RAGE_BPS_TOKENS.every((tk) => res.includes(tk));
+});
+
+const toggleRageBps = () => {
+    const dt = ensureDamageTraits();
+    if (hasRageBps.value) {
+        dt.resistances = dt.resistances.filter((tk) => !RAGE_BPS_TOKENS.includes(tk));
+    } else {
+        for (const tk of RAGE_BPS_TOKENS) {
+            if (!dt.resistances.includes(tk)) dt.resistances.push(tk);
+        }
+    }
+};
+
+const removeManualTrait = (kind, token) => {
+    const dt = ensureDamageTraits();
+    dt[kind] = dt[kind].filter((tk) => tk !== token);
+};
+
+const effectiveTraitPills = computed(() => {
+    const pills = [];
+    const seen = new Set();
+    const pushPill = (kind, token, auto) => {
+        const key = `${kind}:${token}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const typeLabel =
+            token === 'all' ? 'ALL' : localizeDamageType(token.replace(/_(nonmagical|nonsilvered)$/, ''));
+        const suffix = auto ? ` (${t('traits.playerTraitsAutoTag')})` : '';
+        const cls =
+            kind === 'immunities'
+                ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                : kind === 'vulnerabilities'
+                  ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                  : 'bg-amber-500/15 border-amber-400/40 text-amber-200';
+        const prefix = kind === 'immunities' ? '×0 ' : kind === 'vulnerabilities' ? '×2 ' : '×½ ';
+        pills.push({ key, kind, token, auto, cls, label: `${prefix}${typeLabel}${suffix}` });
+    };
+
+    const raceText = `${props.race || ''} ${props.data.subrace || ''}`.toLowerCase();
+    if (raceText.includes('tiefling')) pushPill('resistances', 'fire', true);
+    if (raceText.includes('dwarf') || raceText.includes('stout')) pushPill('resistances', 'poison', true);
+    if (raceText.includes('dragonborn') && props.data.draconic_ancestry) {
+        const dragonMap = {
+            black: 'acid', blue: 'lightning', brass: 'fire', bronze: 'lightning',
+            copper: 'acid', gold: 'fire', green: 'poison', red: 'fire', silver: 'cold', white: 'cold',
+        };
+        const el = dragonMap[String(props.data.draconic_ancestry).toLowerCase()];
+        if (el) pushPill('resistances', el, true);
+    }
+    if ((props.data.feats || []).some((f) => String(f?.id || f || '').toLowerCase() === 'infernal-constitution')) {
+        pushPill('resistances', 'cold', true);
+        pushPill('resistances', 'poison', true);
+    }
+    if ((props.data.conditions || []).some((c) => String(c).toLowerCase() === 'petrified')) {
+        pushPill('resistances', 'all', true);
+        pushPill('immunities', 'poison', true);
+    }
+    for (const tk of props.data.damage_traits?.immunities || []) pushPill('immunities', tk, false);
+    for (const tk of props.data.damage_traits?.resistances || []) pushPill('resistances', tk, false);
+    for (const tk of props.data.damage_traits?.vulnerabilities || []) pushPill('vulnerabilities', tk, false);
+    return pills;
+});
 
 const knownSpellNames = computed(() =>
     (props.data.spellbook?.prepared_spells || []).map((s) => s.name).filter(Boolean)

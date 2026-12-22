@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignCombat;
 use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
+use App\Services\DamageTraitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -170,11 +171,23 @@ class CampaignMonsterController extends Controller
             'actions.*.save_dc' => ['nullable', 'integer', 'min:1', 'max:35'],
             'actions.*.save_half_on_success' => ['nullable', 'boolean'],
             'actions.*.description' => ['nullable', 'string', 'max:1000'],
+            'resistances' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'resistances.*' => ['string', 'max:40'],
+            'immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'immunities.*' => ['string', 'max:40'],
+            'vulnerabilities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'vulnerabilities.*' => ['string', 'max:40'],
+            'condition_immunities' => ['sometimes', 'nullable', 'array', 'max:25'],
+            'condition_immunities.*' => ['string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:3000'],
         ]);
 
         $validated['initiative_bonus'] = (int) ($validated['initiative_bonus'] ?? 0);
         $validated['is_boss'] = (bool) ($validated['is_boss'] ?? false);
+        $validated['resistances'] = DamageTraitService::normalizeDamageTraits($validated['resistances'] ?? []);
+        $validated['immunities'] = DamageTraitService::normalizeDamageTraits($validated['immunities'] ?? []);
+        $validated['vulnerabilities'] = DamageTraitService::normalizeDamageTraits($validated['vulnerabilities'] ?? []);
+        $validated['condition_immunities'] = DamageTraitService::normalizeConditionImmunities($validated['condition_immunities'] ?? []);
         $validated['actions'] = array_values(array_map(function ($action) {
             $saveAbility = isset($action['save_ability']) && trim((string) $action['save_ability']) !== ''
                 ? strtoupper(trim((string) $action['save_ability']))

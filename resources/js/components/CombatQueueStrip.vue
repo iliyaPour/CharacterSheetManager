@@ -319,6 +319,42 @@
                         {{ outcomeBadgeInfo(combat.pending_action.outcome).label }}
                     </span>
 
+                    <!-- Auto Trait Result Badge (Resist / Immune / Vulnerable / Ignored) -->
+                    <span
+                        v-if="combat.pending_action.trait_applied === 'immune'"
+                        dir="ltr"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-500/20 border border-cyan-400/55 text-cyan-200"
+                    >
+                        {{ t('traits.autoImmuneBadge') }}
+                    </span>
+                    <span
+                        v-else-if="combat.pending_action.trait_applied === 'resist'"
+                        dir="ltr"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 border border-amber-400/55 text-amber-200"
+                    >
+                        {{ t('traits.autoResistBadge') }}
+                    </span>
+                    <span
+                        v-else-if="combat.pending_action.trait_applied === 'vulnerable'"
+                        dir="ltr"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-500/20 border border-rose-400/55 text-rose-200"
+                    >
+                        {{ t('traits.autoVulnBadge') }}
+                    </span>
+                    <span
+                        v-else-if="combat.pending_action.trait_applied === 'resist_and_vuln'"
+                        dir="ltr"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-800 border border-slate-500 text-slate-200"
+                    >
+                        {{ t('traits.autoCancelBadge') }}
+                    </span>
+                    <span
+                        v-if="combat.pending_action.ignored_resistance"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-violet-500/20 border border-violet-400/55 text-violet-200"
+                    >
+                        {{ t('traits.resistIgnoredBadge') }}
+                    </span>
+
                     <!-- Save DC Badge -->
                     <span
                         v-if="combat.pending_action.roll_type === 'save' && combat.pending_action.save_dc"
@@ -863,6 +899,20 @@
                             </div>
                         </div>
 
+                        <!-- Damage & Condition Traits (Live Edit) -->
+                        <TraitPicker
+                            v-model:resistances="editForm.resistances"
+                            v-model:immunities="editForm.immunities"
+                            v-model:vulnerabilities="editForm.vulnerabilities"
+                            v-model:condition-immunities="editForm.condition_immunities"
+                            :default-open="
+                                editForm.resistances.length > 0 ||
+                                editForm.immunities.length > 0 ||
+                                editForm.vulnerabilities.length > 0 ||
+                                editForm.condition_immunities.length > 0
+                            "
+                        />
+
                         <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
                             <button
                                 type="button"
@@ -1072,6 +1122,7 @@ import { ref, reactive, computed, watch, inject, onMounted, onBeforeUnmount } fr
 import api from '../api';
 import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
+import TraitPicker from './TraitPicker.vue';
 import { useI18n } from '../composables/useI18n';
 import { randomDie, rollDiceExpression } from '../utils/rollHelpers';
 import { DAMAGE_TYPES, inferActionRollType } from '../utils/combatCalc';
@@ -1204,6 +1255,10 @@ const editForm = reactive({
     is_hidden: false,
     notes: '',
     actions: [],
+    resistances: [],
+    immunities: [],
+    vulnerabilities: [],
+    condition_immunities: [],
 });
 
 const addEnemyOpen = ref(false);
@@ -1289,6 +1344,10 @@ const openEditCombatant = (unit) => {
     editForm.is_boss = Boolean(unit.is_boss);
     editForm.is_hidden = Boolean(unit.is_hidden);
     editForm.notes = unit.notes || '';
+    editForm.resistances = Array.isArray(unit.resistances) ? [...unit.resistances] : [];
+    editForm.immunities = Array.isArray(unit.immunities) ? [...unit.immunities] : [];
+    editForm.vulnerabilities = Array.isArray(unit.vulnerabilities) ? [...unit.vulnerabilities] : [];
+    editForm.condition_immunities = Array.isArray(unit.condition_immunities) ? [...unit.condition_immunities] : [];
     editForm.actions = Array.isArray(unit.actions)
         ? unit.actions.map((a) => ({
               name: a.name || '',
@@ -1351,6 +1410,10 @@ const saveEditCombatant = async () => {
                 is_hidden: Boolean(editForm.is_hidden),
                 notes: editForm.notes ? editForm.notes.trim() : null,
                 actions: cleanActions,
+                resistances: editForm.resistances,
+                immunities: editForm.immunities,
+                vulnerabilities: editForm.vulnerabilities,
+                condition_immunities: editForm.condition_immunities,
             }
         );
         applyPayload(data);

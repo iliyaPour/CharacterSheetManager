@@ -28,6 +28,13 @@
                     </span>
 
                     <span
+                        v-if="item.silvered || (item.properties || []).includes('silvered')"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/15 border border-slate-300/40 text-slate-200"
+                    >
+                        {{ t('traits.silveredLabel') }}
+                    </span>
+
+                    <span
                         v-if="!compact"
                         class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300"
                     >
@@ -267,6 +274,22 @@
                         <span>{{ t('equipment.proficientToggle') }}</span>
                     </label>
 
+                    <!-- Silvered Toggle -->
+                    <label
+                        v-if="calc.isWeaponLike"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 select-none"
+                        :class="canEdit ? 'cursor-pointer hover:border-slate-500' : 'opacity-75 cursor-default'"
+                    >
+                        <input
+                            type="checkbox"
+                            :checked="!!item.silvered"
+                            :disabled="!canEdit"
+                            @change="$emit('toggleSilvered', item.uid)"
+                            class="w-3.5 h-3.5 rounded accent-slate-300"
+                        />
+                        <span>{{ t('traits.silveredLabel') }}</span>
+                    </label>
+
                     <!-- Style / Damage Bonus Input -->
                     <div
                         v-if="calc.isWeaponLike && canEdit"
@@ -348,6 +371,7 @@ defineEmits([
     'adjustQty',
     'toggleEquipped',
     'toggleProficient',
+    'toggleSilvered',
     'toggleTwoHanded',
     'useConsumable',
     'remove',

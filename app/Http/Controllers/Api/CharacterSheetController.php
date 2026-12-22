@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignCombat;
 use App\Models\CampaignCombatant;
 use App\Models\CharacterSheet;
+use App\Services\DamageTraitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -141,6 +142,7 @@ class CharacterSheetController extends Controller
                 $ac = (int) data_get($sheetData, 'ac', 10);
                 $rawCover = (string) data_get($sheetData, 'active_cover', 'none');
                 $cover = in_array($rawCover, ['none', 'half', 'three-quarters', 'full'], true) ? $rawCover : 'none';
+                $traits = DamageTraitService::extractSheetTraits($sheet);
 
                 CampaignCombatant::where('combat_id', $activeCombat->id)
                     ->where('character_sheet_id', $sheet->id)
@@ -149,6 +151,10 @@ class CharacterSheetController extends Controller
                         'hp_current' => $hpCurrent,
                         'ac' => $ac,
                         'active_cover' => $cover,
+                        'resistances' => $traits['resistances'],
+                        'immunities' => $traits['immunities'],
+                        'vulnerabilities' => $traits['vulnerabilities'],
+                        'condition_immunities' => $traits['condition_immunities'],
                     ]);
             }
         }
