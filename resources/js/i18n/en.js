@@ -919,6 +919,8 @@ export default {
         concentratingLabel: 'Concentrating',
         activeConcentrationTitle: 'Active Concentration',
         dropConcentrationBtn: 'Drop Concentration',
+        detailsToggle: 'Details',
+        hideDetailsToggle: 'Hide details',
         concentrationReplacedToast: 'Concentration shifted to {name}.',
         noLeveledAccessHint: 'This class unlocks Level 1 spells at Character Level 2.',
         noMatches: 'No spells match your filter. Try enabling Show All Classes (361) or resetting filters.',

@@ -121,8 +121,14 @@
                                     <div class="flex flex-wrap items-start justify-between gap-2">
                                         <div class="min-w-0">
                                             <h4 class="text-sm font-bold text-white leading-snug">
-                                                {{ entry.feat.name }}
+                                                <span dir="ltr" class="inline-block">{{ entry.feat.name }}</span>
                                             </h4>
+                                            <p
+                                                v-if="isRtl && entry.feat.name_fa"
+                                                class="text-[11px] text-slate-400 mt-0.5"
+                                            >
+                                                {{ entry.feat.name_fa }}
+                                            </p>
                                         </div>
 
                                         <div class="flex items-center gap-1.5 shrink-0">
@@ -316,6 +322,7 @@ const filteredFeats = computed(() => {
         if (!q) return true;
         return (
             feat.name.toLowerCase().includes(q) ||
+            (feat.name_fa && feat.name_fa.toLowerCase().includes(q)) ||
             feat.summary.toLowerCase().includes(q) ||
             (feat.summary_fa && feat.summary_fa.toLowerCase().includes(q)) ||
             String(feat.yadollah_page).includes(q)

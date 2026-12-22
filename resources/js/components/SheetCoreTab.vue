@@ -1526,7 +1526,15 @@
                                 @click="toggleFeatExpand(feat.uid)"
                                 class="flex flex-wrap items-center gap-1.5 min-w-0 text-start cursor-pointer"
                             >
-                                <strong class="text-xs font-bold text-white">{{ feat.name }}</strong>
+                                <strong class="text-xs font-bold text-white">
+                                    <span dir="ltr" class="inline-block">{{ feat.name }}</span>
+                                    <span
+                                        v-if="isRtl && featNameFa(feat)"
+                                        class="text-[11px] font-normal text-slate-400 ms-1.5"
+                                    >
+                                        · {{ featNameFa(feat) }}
+                                    </span>
+                                </strong>
                                 <span
                                     v-if="feat.source"
                                     class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300"
@@ -1653,6 +1661,7 @@ import EquipmentItemCard from './EquipmentItemCard.vue';
 import ArtificerInfusionsPanel from './ArtificerInfusionsPanel.vue';
 import WarlockInvocationsPanel from './WarlockInvocationsPanel.vue';
 import { useI18n } from '../composables/useI18n';
+import { YADOLLAH_FEATS } from '../data/yadollahFeats';
 import { parseDiceExpression } from '../utils/combatCalc';
 import { buildClassResources } from '../utils/classUtils';
 import { CURRENCY_RATES, calculateArmorClass } from '../data/yadollahEquipment';
@@ -1814,6 +1823,16 @@ const breathWeaponUsed = computed({
 const hasEldritchAdept = computed(() =>
     (props.data.feats || []).some((f) => f.id === 'eldritch-adept')
 );
+
+const featNameFa = (feat) => {
+    if (feat?.name_fa) return feat.name_fa;
+    const match = YADOLLAH_FEATS.find(
+        (yf) =>
+            (feat?.id && yf.id === feat.id) ||
+            (feat?.name && yf.name.toLowerCase() === String(feat.name).toLowerCase())
+    );
+    return match?.name_fa || '';
+};
 
 const RAGE_BPS_TOKENS = ['bludgeoning', 'piercing', 'slashing'];
 const isBarbarian = computed(() =>

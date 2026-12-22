@@ -1,5 +1,6 @@
 import { getAbilityMod, formatSignedMod, parseDiceExpression } from './combatCalc.js';
 import { calculateSpellSlots, findClassByIdOrName } from '../data/yadollahClasses.js';
+import { findSpellByIdOrName } from '../data/yadollahSpells.js';
 
 export const SPELL_SCHOOLS = [
     'abjuration',
@@ -194,11 +195,31 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
     }
 
     const prepared = Array.isArray(incoming.prepared_spells)
-        ? incoming.prepared_spells.map((sp, idx) => ({
-              ...sp,
-              uid: sp.uid || `sp-loaded-${idx}-${Date.now()}`,
-              level: Math.max(0, Math.min(9, Number(sp.level) || 0)),
-          }))
+        ? incoming.prepared_spells.map((sp, idx) => {
+              const canon = findSpellByIdOrName(sp?.id || sp?.name);
+              const merged = canon
+                  ? {
+                        ...canon,
+                        ...sp,
+                        name_fa: canon.name_fa || sp.name_fa || null,
+                        description_fa: canon.description_fa || sp.description_fa || null,
+                        damage_dice: canon.damage_dice ?? sp.damage_dice ?? null,
+                        damage_type: canon.damage_type ?? sp.damage_type ?? null,
+                        fixed_heal: canon.fixed_heal ?? sp.fixed_heal,
+                        upcast_fixed_heal: canon.upcast_fixed_heal ?? sp.upcast_fixed_heal ?? sp.fixed_heal_upcast,
+                        dart_count: canon.dart_count ?? sp.dart_count ?? sp.base_darts,
+                        upcast_darts: canon.upcast_darts ?? sp.upcast_darts,
+                        max_hp_bonus: canon.max_hp_bonus ?? sp.max_hp_bonus,
+                        goodberry_count: canon.goodberry_count ?? sp.goodberry_count,
+                        yadollah_page: canon.yadollah_page ?? sp.yadollah_page,
+                    }
+                  : sp;
+              return {
+                  ...merged,
+                  uid: sp.uid || `sp-loaded-${idx}-${Date.now()}`,
+                  level: Math.max(0, Math.min(9, Number(merged.level) || 0)),
+              };
+          })
         : [];
 
     return {
@@ -304,15 +325,18 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
     const usesSpellMod = Boolean(spell?.add_casting_mod || spell?.add_spell_mod);
     const modAdd = usesSpellMod ? (Number(spellStats?.castingMod) || 0) : 0;
 
-    const isFixedHealFull = Boolean(spell?.fixed_heal_full);
-    const hasFixedHealNumeric = Number(spell?.fixed_heal) > 0;
+    const isFixedHealFull = Boolean(spell?.fixed_heal_full) || spell?.fixed_heal === 'full';
+    const hasFixedHealNumeric = typeof spell?.fixed_heal === 'number' && spell.fixed_heal > 0;
+    const upcastFixedHeal = Number(spell?.upcast_fixed_heal ?? spell?.fixed_heal_upcast) || 0;
     const fixedHealAmount = hasFixedHealNumeric
-        ? Number(spell.fixed_heal) + (Number(spell.fixed_heal_upcast) || 0) * levelsAbove
+        ? Number(spell.fixed_heal) + upcastFixedHeal * levelsAbove
         : null;
-    const isFixedHealPool = Boolean(spell?.fixed_heal_pool);
+    const isFixedHealPool =
+        Boolean(spell?.fixed_heal_pool) ||
+        (hasFixedHealNumeric && Number(spell.fixed_heal) >= 700);
     const isFixedHeal = isFixedHealFull || fixedHealAmount !== null;
 
-    const baseDarts = Number(spell?.base_darts) || 0;
+    const baseDarts = Number(spell?.dart_count ?? spell?.base_darts) || 0;
     const dartCount = baseDarts > 0
         ? baseDarts + (Number(spell?.upcast_darts) || 0) * levelsAbove
         : 1;

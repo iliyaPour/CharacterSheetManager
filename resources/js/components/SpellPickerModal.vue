@@ -151,8 +151,12 @@
                                         class="fantasy-input px-2.5 py-1.5 rounded-xl text-xs"
                                     >
                                         <option value="all">{{ t('spells.allSchools') }}</option>
-                                        <option v-for="sch in YADOLLAH_SCHOOLS" :key="sch" :value="sch.toLowerCase()">
-                                            {{ schoolLabel(sch) }}
+                                        <option
+                                            v-for="sch in YADOLLAH_SCHOOLS"
+                                            :key="sch.id"
+                                            :value="sch.id.toLowerCase()"
+                                        >
+                                            {{ isRtl ? sch.name_fa : sch.name }}
                                         </option>
                                     </select>
 
@@ -251,14 +255,13 @@
                                             <div class="flex items-start justify-between gap-2">
                                                 <div class="min-w-0">
                                                     <h4 class="font-display font-bold text-sm text-white break-words">
-                                                        {{ localizeItemName(spell) }}
+                                                        <span dir="ltr" class="inline-block">{{ spell.name }}</span>
                                                     </h4>
                                                     <p
-                                                        v-if="spell.name_fa && localizeItemName(spell) !== spell.name"
-                                                        dir="ltr"
-                                                        class="text-[11px] font-mono text-slate-500 inline-block"
+                                                        v-if="isRtl && spell.name_fa"
+                                                        class="text-[11px] text-slate-400 mt-0.5"
                                                     >
-                                                        {{ spell.name }}
+                                                        {{ spell.name_fa }}
                                                     </p>
                                                 </div>
 
@@ -361,6 +364,20 @@
                                                     </span>
                                                 </template>
                                             </div>
+
+                                            <!-- Bilingual Description Preview -->
+                                            <p
+                                                v-if="isRtl && spell.description_fa"
+                                                class="text-[11px] text-slate-300/90 leading-relaxed line-clamp-3"
+                                            >
+                                                {{ spell.description_fa }}
+                                            </p>
+                                            <p
+                                                v-else-if="spell.description"
+                                                class="text-[11px] text-slate-400 leading-relaxed line-clamp-2"
+                                            >
+                                                {{ spell.description }}
+                                            </p>
                                         </div>
 
                                         <button
@@ -798,9 +815,17 @@ const filteredSpells = computed(() => {
 
         if (!q) return true;
 
+        const schoolMeta = YADOLLAH_SCHOOLS.find(
+            (s) => s.id.toLowerCase() === String(spell.school || '').toLowerCase()
+        );
+
         return (
             spell.name.toLowerCase().includes(q) ||
+            (spell.name_fa && spell.name_fa.toLowerCase().includes(q)) ||
+            (spell.description_fa && spell.description_fa.toLowerCase().includes(q)) ||
+            (spell.description && spell.description.toLowerCase().includes(q)) ||
             String(spell.school || '').toLowerCase().includes(q) ||
+            (schoolMeta?.name_fa && schoolMeta.name_fa.toLowerCase().includes(q)) ||
             (spell.casting_time_fa && spell.casting_time_fa.toLowerCase().includes(q)) ||
             (spell.yadollah_page && String(spell.yadollah_page).includes(q)) ||
             (Array.isArray(spell.subclasses) &&

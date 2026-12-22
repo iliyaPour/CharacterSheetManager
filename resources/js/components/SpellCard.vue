@@ -16,7 +16,13 @@
             <div class="space-y-2 min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <h4 class="font-display font-bold text-sm sm:text-base text-white break-words min-w-0">
-                        {{ localizeItemName(spell) }}
+                        <span dir="ltr" class="inline-block">{{ spell.name }}</span>
+                        <span
+                            v-if="isRtl && spell.name_fa"
+                            class="text-xs font-normal text-slate-400 ms-1.5"
+                        >
+                            · {{ spell.name_fa }}
+                        </span>
                     </h4>
 
                     <span
@@ -145,11 +151,11 @@
                     </span>
 
                     <span
-                        v-if="spell.fixed_heal_upcast"
+                        v-if="spell.upcast_fixed_heal || spell.fixed_heal_upcast"
                         dir="ltr"
                         class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 inline-block"
                     >
-                        +{{ spell.fixed_heal_upcast }} HP/lvl
+                        +{{ spell.upcast_fixed_heal || spell.fixed_heal_upcast }} HP/lvl
                     </span>
                     <span
                         v-else-if="spell.upcast_darts"
@@ -186,9 +192,27 @@
                     </template>
                 </div>
 
-                <p v-if="localizeItemDesc(spell)" class="text-xs text-slate-400 leading-relaxed">
-                    {{ localizeItemDesc(spell) }}
-                </p>
+                <!-- Collapsible Details / توضیحات Toggle -->
+                <div v-if="spellDescription" class="pt-0.5">
+                    <button
+                        type="button"
+                        @click="detailsOpen = !detailsOpen"
+                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300/90 hover:text-amber-200 transition cursor-pointer"
+                    >
+                        <AppIcon
+                            name="chevron-down"
+                            icon-class="w-3.5 h-3.5 transition-transform"
+                            :class="detailsOpen ? 'rotate-180' : ''"
+                        />
+                        <span>{{ detailsOpen ? t('spells.hideDetailsToggle') : t('spells.detailsToggle') }}</span>
+                    </button>
+                    <p
+                        v-if="detailsOpen"
+                        class="mt-1.5 text-xs text-slate-300 leading-relaxed rounded-xl bg-slate-900/70 border border-slate-800/80 px-3 py-2"
+                    >
+                        {{ spellDescription }}
+                    </p>
+                </div>
             </div>
 
             <!-- Right: Upcast Slot Selector, Cast, Roll Damage/Heal & Remove -->
@@ -263,7 +287,7 @@ import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateSpellEffects } from '../utils/spellCalc';
 
-const { isRtl, t, localizeItemName, localizeItemDesc, localizeDamageType } = useI18n();
+const { isRtl, t, localizeItemDesc, localizeDamageType } = useI18n();
 
 const props = defineProps({
     spell: {
@@ -300,6 +324,14 @@ defineEmits(['cast', 'remove']);
 
 const baseLevel = computed(() => Math.max(0, Number(props.spell?.level) || 0));
 const selectedCastLevel = ref(baseLevel.value);
+const detailsOpen = ref(false);
+
+const spellDescription = computed(() => {
+    if (isRtl.value && props.spell?.description_fa) {
+        return props.spell.description_fa;
+    }
+    return localizeItemDesc(props.spell);
+});
 
 watch(baseLevel, (nextBase) => {
     selectedCastLevel.value = nextBase;

@@ -1,4 +1,4 @@
-// Complete D&D 5e Feats (76), Artificer Infusions (16 + Replicate Tables) & Warlock Eldritch Invocations (46)
+// Complete D&D 5e Feats (76, with name_fa), Artificer Infusions (16 + Replicate Tables) & Warlock Eldritch Invocations (46) — v1.5.0
 // Extracted directly from Yadollah's Guide to D&D:
 //   - Chapter 3: Artificer Infusions (pp. 82-87) & Warlock Eldritch Invocations (pp. 237-241)
 //   - Chapter 6: All 76 Official Feats (pp. 305-322)
@@ -25,6 +25,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "actor",
     "name": "Actor",
+    "name_fa": "بازیگر",
     "source": "PHB",
     "yadollah_page": 305,
     "category": "utility",
@@ -40,6 +41,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "alert",
     "name": "Alert",
+    "name_fa": "گوش‌به‌زنگ",
     "source": "PHB",
     "yadollah_page": 305,
     "category": "combat",
@@ -53,6 +55,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "artificer-initiate",
     "name": "Artificer Initiate",
+    "name_fa": "نوآموز آرتیفیسر",
     "source": "TCE",
     "yadollah_page": 305,
     "category": "magic",
@@ -66,6 +69,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "athlete",
     "name": "Athlete",
+    "name_fa": "ورزشکار",
     "source": "PHB",
     "yadollah_page": 306,
     "category": "utility",
@@ -82,6 +86,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "bountiful-luck",
     "name": "Bountiful Luck",
+    "name_fa": "خوش‌شانسی پرثمر",
     "source": "XGE",
     "yadollah_page": 306,
     "category": "racial",
@@ -99,6 +104,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "charger",
     "name": "Charger",
+    "name_fa": "یورش‌بر",
     "source": "PHB",
     "yadollah_page": 306,
     "category": "combat",
@@ -112,6 +118,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "chef",
     "name": "Chef",
+    "name_fa": "آشپز",
     "source": "TCE",
     "yadollah_page": 306,
     "category": "utility",
@@ -128,6 +135,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "crossbow-expert",
     "name": "Crossbow Expert",
+    "name_fa": "متخصص کمان پولادی",
     "source": "PHB",
     "yadollah_page": 307,
     "category": "combat",
@@ -141,6 +149,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "crusher",
     "name": "Crusher",
+    "name_fa": "درهم‌کوبنده",
     "source": "TCE",
     "yadollah_page": 307,
     "category": "combat",
@@ -157,6 +166,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "defensive-duelist",
     "name": "Defensive Duelist",
+    "name_fa": "دوئلیست دفاعی",
     "source": "PHB",
     "yadollah_page": 307,
     "category": "combat",
@@ -174,6 +184,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "dragon-fear",
     "name": "Dragon Fear",
+    "name_fa": "هراس اژدها",
     "source": "XGE",
     "yadollah_page": 307,
     "category": "racial",
@@ -195,6 +206,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "dragon-hide",
     "name": "Dragon Hide",
+    "name_fa": "پوست اژدها",
     "source": "XGE",
     "yadollah_page": 307,
     "category": "racial",
@@ -216,6 +228,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "drow-high-magic",
     "name": "Drow High Magic",
+    "name_fa": "جادوی والای درو",
     "source": "XGE",
     "yadollah_page": 308,
     "category": "racial",
@@ -236,6 +249,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "dual-wielder",
     "name": "Dual Wielder",
+    "name_fa": "دوسلاحه",
     "source": "PHB",
     "yadollah_page": 308,
     "category": "combat",
@@ -249,6 +263,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "dungeon-delver",
     "name": "Dungeon Delver",
+    "name_fa": "سیاه‌چال‌کاو",
     "source": "PHB",
     "yadollah_page": 308,
     "category": "utility",
@@ -262,6 +277,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "durable",
     "name": "Durable",
+    "name_fa": "بادوام",
     "source": "PHB",
     "yadollah_page": 308,
     "category": "utility",
@@ -277,6 +293,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "dwarven-fortitude",
     "name": "Dwarven Fortitude",
+    "name_fa": "پایداری دوارفی",
     "source": "XGE",
     "yadollah_page": 308,
     "category": "racial",
@@ -296,6 +313,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "eldritch-adept",
     "name": "Eldritch Adept",
+    "name_fa": "استاد الدریچ",
     "source": "TCE",
     "yadollah_page": 309,
     "category": "magic",
@@ -311,6 +329,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "elemental-adept",
     "name": "Elemental Adept",
+    "name_fa": "استاد عناصر",
     "source": "PHB",
     "yadollah_page": 309,
     "category": "magic",
@@ -326,6 +345,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "elven-accuracy",
     "name": "Elven Accuracy",
+    "name_fa": "دقت الفی",
     "source": "XGE",
     "yadollah_page": 309,
     "category": "racial",
@@ -349,6 +369,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "fade-away",
     "name": "Fade Away",
+    "name_fa": "محوشدن",
     "source": "XGE",
     "yadollah_page": 309,
     "category": "racial",
@@ -369,6 +390,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "fey-teleportation",
     "name": "Fey Teleportation",
+    "name_fa": "تلپورت پریان",
     "source": "XGE",
     "yadollah_page": 310,
     "category": "racial",
@@ -392,6 +414,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "fey-touched",
     "name": "Fey Touched",
+    "name_fa": "برگزیده پریان",
     "source": "TCE",
     "yadollah_page": 310,
     "category": "magic",
@@ -409,6 +432,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "fighting-initiate",
     "name": "Fighting Initiate",
+    "name_fa": "نوآموز مبارزه",
     "source": "TCE",
     "yadollah_page": 310,
     "category": "combat",
@@ -424,6 +448,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "flames-of-phlegethos",
     "name": "Flames of Phlegethos",
+    "name_fa": "شعله‌های فلگتوس",
     "source": "XGE",
     "yadollah_page": 310,
     "category": "racial",
@@ -444,6 +469,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "gift-of-the-chromatic-dragon",
     "name": "Gift of the Chromatic Dragon",
+    "name_fa": "هدیه اژدهای رنگی",
     "source": "FTD",
     "yadollah_page": 311,
     "category": "combat",
@@ -457,6 +483,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "gift-of-the-gem-dragon",
     "name": "Gift of the Gem Dragon",
+    "name_fa": "هدیه اژدهای جواهری",
     "source": "FTD",
     "yadollah_page": 311,
     "category": "magic",
@@ -474,6 +501,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "gift-of-the-metallic-dragon",
     "name": "Gift of the Metallic Dragon",
+    "name_fa": "هدیه اژدهای فلزی",
     "source": "FTD",
     "yadollah_page": 311,
     "category": "magic",
@@ -487,6 +515,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "grappler",
     "name": "Grappler",
+    "name_fa": "گلاویزگیر",
     "source": "PHB",
     "yadollah_page": 311,
     "category": "combat",
@@ -504,6 +533,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "great-weapon-master",
     "name": "Great Weapon Master",
+    "name_fa": "استاد سلاح سنگین",
     "source": "PHB",
     "yadollah_page": 312,
     "category": "combat",
@@ -517,6 +547,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "gunner",
     "name": "Gunner",
+    "name_fa": "تفنگدار",
     "source": "TCE",
     "yadollah_page": 312,
     "category": "combat",
@@ -532,6 +563,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "healer",
     "name": "Healer",
+    "name_fa": "درمانگر",
     "source": "PHB",
     "yadollah_page": 312,
     "category": "utility",
@@ -545,6 +577,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "heavily-armored",
     "name": "Heavily Armored",
+    "name_fa": "زره‌پوش سنگین",
     "source": "PHB",
     "yadollah_page": 312,
     "category": "armor",
@@ -562,6 +595,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "heavy-armor-master",
     "name": "Heavy Armor Master",
+    "name_fa": "استاد زره سنگین",
     "source": "PHB",
     "yadollah_page": 312,
     "category": "armor",
@@ -579,6 +613,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "infernal-constitution",
     "name": "Infernal Constitution",
+    "name_fa": "استقامت جهنمی",
     "source": "XGE",
     "yadollah_page": 313,
     "category": "racial",
@@ -598,6 +633,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "inspiring-leader",
     "name": "Inspiring Leader",
+    "name_fa": "رهبر الهام‌بخش",
     "source": "PHB",
     "yadollah_page": 313,
     "category": "utility",
@@ -615,6 +651,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "keen-mind",
     "name": "Keen Mind",
+    "name_fa": "ذهن تیز",
     "source": "PHB",
     "yadollah_page": 313,
     "category": "utility",
@@ -630,6 +667,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "lightly-armored",
     "name": "Lightly Armored",
+    "name_fa": "زره‌پوش سبک",
     "source": "PHB",
     "yadollah_page": 313,
     "category": "armor",
@@ -646,6 +684,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "linguist",
     "name": "Linguist",
+    "name_fa": "زبان‌شناس",
     "source": "PHB",
     "yadollah_page": 313,
     "category": "utility",
@@ -661,6 +700,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "lucky",
     "name": "Lucky",
+    "name_fa": "خوش‌شانس",
     "source": "PHB",
     "yadollah_page": 314,
     "category": "utility",
@@ -674,6 +714,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "mage-slayer",
     "name": "Mage Slayer",
+    "name_fa": "جادوگرکش",
     "source": "PHB",
     "yadollah_page": 314,
     "category": "combat",
@@ -687,6 +728,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "magic-initiate",
     "name": "Magic Initiate",
+    "name_fa": "نوآموز جادو",
     "source": "PHB",
     "yadollah_page": 314,
     "category": "magic",
@@ -700,6 +742,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "martial-adept",
     "name": "Martial Adept",
+    "name_fa": "استاد رزمی",
     "source": "PHB",
     "yadollah_page": 314,
     "category": "combat",
@@ -713,6 +756,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "medium-armor-master",
     "name": "Medium Armor Master",
+    "name_fa": "استاد زره متوسط",
     "source": "PHB",
     "yadollah_page": 315,
     "category": "armor",
@@ -728,6 +772,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "metamagic-adept",
     "name": "Metamagic Adept",
+    "name_fa": "استاد فراجادو",
     "source": "TCE",
     "yadollah_page": 315,
     "category": "magic",
@@ -743,6 +788,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "mobile",
     "name": "Mobile",
+    "name_fa": "چابک",
     "source": "PHB",
     "yadollah_page": 315,
     "category": "combat",
@@ -756,6 +802,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "moderately-armored",
     "name": "Moderately Armored",
+    "name_fa": "زره‌پوش متوسط",
     "source": "PHB",
     "yadollah_page": 315,
     "category": "armor",
@@ -774,6 +821,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "mounted-combatant",
     "name": "Mounted Combatant",
+    "name_fa": "سوارکار رزمی",
     "source": "PHB",
     "yadollah_page": 315,
     "category": "combat",
@@ -787,6 +835,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "observant",
     "name": "Observant",
+    "name_fa": "تیزبین",
     "source": "PHB",
     "yadollah_page": 316,
     "category": "utility",
@@ -803,6 +852,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "orcish-fury",
     "name": "Orcish Fury",
+    "name_fa": "خشم اورکی",
     "source": "XGE",
     "yadollah_page": 316,
     "category": "racial",
@@ -823,6 +873,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "piercer",
     "name": "Piercer",
+    "name_fa": "سوراخ‌کننده",
     "source": "TCE",
     "yadollah_page": 316,
     "category": "combat",
@@ -839,6 +890,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "poisoner",
     "name": "Poisoner",
+    "name_fa": "سم‌ساز",
     "source": "TCE",
     "yadollah_page": 316,
     "category": "combat",
@@ -852,6 +904,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "polearm-master",
     "name": "Polearm Master",
+    "name_fa": "استاد سلاح نیزه‌ای",
     "source": "PHB",
     "yadollah_page": 317,
     "category": "combat",
@@ -865,6 +918,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "prodigy",
     "name": "Prodigy",
+    "name_fa": "نابغه",
     "source": "XGE",
     "yadollah_page": 317,
     "category": "racial",
@@ -884,6 +938,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "resilient",
     "name": "Resilient",
+    "name_fa": "مقاوم",
     "source": "PHB",
     "yadollah_page": 317,
     "category": "utility",
@@ -904,6 +959,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "ritual-caster",
     "name": "Ritual Caster",
+    "name_fa": "مراسم‌خوان",
     "source": "PHB",
     "yadollah_page": 317,
     "category": "magic",
@@ -922,6 +978,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "savage-attacker",
     "name": "Savage Attacker",
+    "name_fa": "مهاجم وحشی",
     "source": "PHB",
     "yadollah_page": 318,
     "category": "combat",
@@ -935,6 +992,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "second-chance",
     "name": "Second Chance",
+    "name_fa": "فرصت دوم",
     "source": "XGE",
     "yadollah_page": 318,
     "category": "racial",
@@ -956,6 +1014,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "sentinel",
     "name": "Sentinel",
+    "name_fa": "نگهبان",
     "source": "PHB",
     "yadollah_page": 318,
     "category": "combat",
@@ -969,6 +1028,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "shadow-touched",
     "name": "Shadow Touched",
+    "name_fa": "برگزیده سایه",
     "source": "TCE",
     "yadollah_page": 318,
     "category": "magic",
@@ -986,6 +1046,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "sharpshooter",
     "name": "Sharpshooter",
+    "name_fa": "تک‌تیرانداز",
     "source": "PHB",
     "yadollah_page": 318,
     "category": "combat",
@@ -999,6 +1060,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "shield-master",
     "name": "Shield Master",
+    "name_fa": "استاد سپر",
     "source": "PHB",
     "yadollah_page": 319,
     "category": "combat",
@@ -1012,6 +1074,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "skill-expert",
     "name": "Skill Expert",
+    "name_fa": "متخصص مهارت",
     "source": "TCE",
     "yadollah_page": 319,
     "category": "utility",
@@ -1032,6 +1095,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "skilled",
     "name": "Skilled",
+    "name_fa": "ماهر",
     "source": "PHB",
     "yadollah_page": 319,
     "category": "utility",
@@ -1045,6 +1109,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "skulker",
     "name": "Skulker",
+    "name_fa": "کمینی",
     "source": "PHB",
     "yadollah_page": 319,
     "category": "utility",
@@ -1062,6 +1127,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "slasher",
     "name": "Slasher",
+    "name_fa": "برنده",
     "source": "TCE",
     "yadollah_page": 319,
     "category": "combat",
@@ -1078,6 +1144,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "spell-sniper",
     "name": "Spell Sniper",
+    "name_fa": "تک‌تیرانداز جادویی",
     "source": "PHB",
     "yadollah_page": 320,
     "category": "magic",
@@ -1093,6 +1160,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "squat-nimbleness",
     "name": "Squat Nimbleness",
+    "name_fa": "چابکی کوتاه‌قامت",
     "source": "XGE",
     "yadollah_page": 320,
     "category": "racial",
@@ -1115,6 +1183,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "svirfneblin-magic",
     "name": "Svirfneblin Magic",
+    "name_fa": "جادوی نوم اعماق",
     "source": "MTF",
     "yadollah_page": 320,
     "category": "racial",
@@ -1132,6 +1201,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "tavern-brawler",
     "name": "Tavern Brawler",
+    "name_fa": "دعواگر میخانه",
     "source": "PHB",
     "yadollah_page": 320,
     "category": "combat",
@@ -1148,6 +1218,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "telekinetic",
     "name": "Telekinetic",
+    "name_fa": "تله‌کینتیک",
     "source": "TCE",
     "yadollah_page": 321,
     "category": "magic",
@@ -1165,6 +1236,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "telepathic",
     "name": "Telepathic",
+    "name_fa": "تله‌پات",
     "source": "TCE",
     "yadollah_page": 321,
     "category": "magic",
@@ -1182,6 +1254,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "tough",
     "name": "Tough",
+    "name_fa": "سرسخت",
     "source": "PHB",
     "yadollah_page": 321,
     "category": "combat",
@@ -1195,6 +1268,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "war-caster",
     "name": "War Caster",
+    "name_fa": "جادوگر نبرد",
     "source": "PHB",
     "yadollah_page": 321,
     "category": "magic",
@@ -1210,6 +1284,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "weapon-master",
     "name": "Weapon Master",
+    "name_fa": "استاد سلاح",
     "source": "PHB",
     "yadollah_page": 321,
     "category": "combat",
@@ -1226,6 +1301,7 @@ export const YADOLLAH_FEATS = [
   {
     "id": "wood-elf-magic",
     "name": "Wood Elf Magic",
+    "name_fa": "جادوی الف جنگلی",
     "source": "XGE",
     "yadollah_page": 322,
     "category": "racial",

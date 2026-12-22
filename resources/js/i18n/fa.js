@@ -919,6 +919,8 @@ export default {
         concentratingLabel: 'در حال تمرکز',
         activeConcentrationTitle: 'تمرکز فعال (Concentration)',
         dropConcentrationBtn: 'پایان تمرکز',
+        detailsToggle: 'توضیحات',
+        hideDetailsToggle: 'بستن توضیحات',
         concentrationReplacedToast: 'تمرکز روی «{name}» تغییر یافت.',
         noLeveledAccessHint: 'این کلس از سطح ۲ به اسپل‌های سطح ۱ دسترسی پیدا می‌کند.',
         noMatches: 'اسپلی مطابق فیلتر پیدا نشد. گزینه «نمایش همه کلس‌ها (۳۶۱)» یا پاک کردن فیلترها را امتحان کنید.',
