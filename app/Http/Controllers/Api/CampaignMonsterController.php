@@ -162,9 +162,13 @@ class CampaignMonsterController extends Controller
             'actions.*.name' => ['required', 'string', 'max:150'],
             'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
             'actions.*.type' => ['required', Rule::in(self::ACTION_TYPES)],
-            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:30'],
-            'actions.*.damage_dice' => ['nullable', 'string', 'max:50', 'regex:/^\d+d\d+(\s*[+-]\s*\d+)?$/i'],
+            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
+            'actions.*.roll_type' => ['nullable', Rule::in(['attack', 'save', 'damage', 'heal', 'utility'])],
+            'actions.*.damage_dice' => ['nullable', 'string', 'max:60', 'regex:/^\s*(\d+\s*d\s*\d+|\d+)(\s*[+-]\s*\d+)?\s*$/i'],
             'actions.*.damage_type' => ['nullable', Rule::in(self::DAMAGE_TYPES)],
+            'actions.*.save_ability' => ['nullable', Rule::in(['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'str', 'dex', 'con', 'int', 'wis', 'cha'])],
+            'actions.*.save_dc' => ['nullable', 'integer', 'min:1', 'max:35'],
+            'actions.*.save_half_on_success' => ['nullable', 'boolean'],
             'actions.*.description' => ['nullable', 'string', 'max:1000'],
             'notes' => ['nullable', 'string', 'max:3000'],
         ]);
@@ -172,19 +176,38 @@ class CampaignMonsterController extends Controller
         $validated['initiative_bonus'] = (int) ($validated['initiative_bonus'] ?? 0);
         $validated['is_boss'] = (bool) ($validated['is_boss'] ?? false);
         $validated['actions'] = array_values(array_map(function ($action) {
+            $saveAbility = isset($action['save_ability']) && trim((string) $action['save_ability']) !== ''
+                ? strtoupper(trim((string) $action['save_ability']))
+                : null;
+            $saveDc = array_key_exists('save_dc', $action) && $action['save_dc'] !== null && $action['save_dc'] !== ''
+                ? (int) $action['save_dc']
+                : null;
+            $damageType = ! empty($action['damage_type']) ? $action['damage_type'] : null;
+            $hasHit = array_key_exists('hit_bonus', $action) && $action['hit_bonus'] !== null && $action['hit_bonus'] !== '';
+            $damageDice = isset($action['damage_dice']) && trim((string) $action['damage_dice']) !== ''
+                ? trim((string) $action['damage_dice'])
+                : null;
+
+            $rollType = $action['roll_type'] ?? null;
+            if (! in_array($rollType, ['attack', 'save', 'damage', 'heal', 'utility'], true)) {
+                $rollType = $saveDc !== null
+                    ? 'save'
+                    : ($damageType === 'healing' ? 'heal' : ($hasHit ? 'attack' : ($damageDice ? 'damage' : 'utility')));
+            }
+
             return [
                 'name' => trim((string) ($action['name'] ?? '')),
                 'name_fa' => isset($action['name_fa']) && trim((string) $action['name_fa']) !== ''
                     ? trim((string) $action['name_fa'])
                     : null,
                 'type' => $action['type'] ?? 'action',
-                'hit_bonus' => array_key_exists('hit_bonus', $action) && $action['hit_bonus'] !== null && $action['hit_bonus'] !== ''
-                    ? (int) $action['hit_bonus']
-                    : null,
-                'damage_dice' => isset($action['damage_dice']) && trim((string) $action['damage_dice']) !== ''
-                    ? trim((string) $action['damage_dice'])
-                    : null,
-                'damage_type' => ! empty($action['damage_type']) ? $action['damage_type'] : null,
+                'roll_type' => $rollType,
+                'hit_bonus' => $hasHit ? (int) $action['hit_bonus'] : null,
+                'damage_dice' => $damageDice,
+                'damage_type' => $rollType === 'heal' ? 'healing' : $damageType,
+                'save_ability' => $rollType === 'save' ? $saveAbility : null,
+                'save_dc' => $rollType === 'save' ? $saveDc : null,
+                'save_half_on_success' => $rollType === 'save' ? (bool) ($action['save_half_on_success'] ?? false) : false,
                 'description' => isset($action['description']) && trim((string) $action['description']) !== ''
                     ? trim((string) $action['description'])
                     : null,

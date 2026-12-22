@@ -36,6 +36,75 @@ export const getAbilityMod = (score) => Math.floor(((Number(score) || 10) - 10) 
 
 export const formatSignedMod = (mod) => (mod >= 0 ? `+${mod}` : `${mod}`);
 
+export const QUICK_DICE_CHIPS = ['1d4', '1d6', '1d8', '1d10', '1d12', '2d6'];
+
+export const SAVE_ABILITIES = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
+
+export const ACTION_DICE_REGEX = /^\s*(\d+\s*d\s*\d+|\d+)(\s*[+-]\s*\d+)?\s*$/i;
+
+export const isValidDamageDice = (expr) => {
+    const trimmed = String(expr ?? '').trim();
+    if (!trimmed) return true;
+    return ACTION_DICE_REGEX.test(trimmed);
+};
+
+export const inferActionRollType = (action = {}) => {
+    const explicit = action?.roll_type;
+    if (['attack', 'save', 'damage', 'heal', 'utility'].includes(explicit)) {
+        return explicit;
+    }
+    if (action?.save_dc !== null && action?.save_dc !== undefined && action?.save_dc !== '') {
+        return 'save';
+    }
+    if (String(action?.damage_type || '').toLowerCase() === 'healing') {
+        return 'heal';
+    }
+    if (action?.hit_bonus !== null && action?.hit_bonus !== undefined && action?.hit_bonus !== '') {
+        return 'attack';
+    }
+    if (String(action?.damage_dice || '').trim() !== '') {
+        return 'damage';
+    }
+    return 'utility';
+};
+
+export const normalizeMonsterAction = (raw = {}) => {
+    const type = ['action', 'bonus', 'reaction'].includes(raw.type || raw.action_type)
+        ? raw.type || raw.action_type
+        : 'action';
+    const rollType = inferActionRollType(raw);
+    const hitRaw = raw.hit_bonus !== undefined ? raw.hit_bonus : raw.attack_bonus;
+    const hasHit = hitRaw !== null && hitRaw !== undefined && hitRaw !== '';
+    const damageDice = String(raw.damage_dice || '').trim() || null;
+    const damageType =
+        rollType === 'heal'
+            ? 'healing'
+            : String(raw.damage_type || '').trim().toLowerCase() || null;
+    const saveAbility = String(raw.save_ability || 'DEX').trim().toUpperCase() || 'DEX';
+    const saveDcRaw = raw.save_dc;
+    const saveDc =
+        saveDcRaw !== null && saveDcRaw !== undefined && saveDcRaw !== ''
+            ? Math.max(1, Math.min(35, Number(saveDcRaw) || 12))
+            : 12;
+
+    return {
+        name: String(raw.name || '').trim(),
+        name_fa: String(raw.name_fa || '').trim() || null,
+        type,
+        roll_type: rollType,
+        hit_bonus: rollType === 'attack' ? (hasHit ? Number(hitRaw) : 0) : null,
+        damage_dice: rollType === 'utility' ? null : damageDice,
+        damage_type: rollType === 'utility' ? null : damageType,
+        save_ability: rollType === 'save' ? saveAbility : null,
+        save_dc: rollType === 'save' ? saveDc : null,
+        save_half_on_success: rollType === 'save' ? Boolean(raw.save_half_on_success) : false,
+        description: String(raw.description || '').trim() || null,
+    };
+};
+
+export const deepCloneActions = (actions = []) =>
+    Array.isArray(actions) ? actions.map((a) => normalizeMonsterAction(a)) : [];
+
 export const parseDiceExpression = (expr) => {
     if (!expr || typeof expr !== 'string') return null;
     const match = expr.trim().match(/^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i);

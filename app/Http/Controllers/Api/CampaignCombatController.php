@@ -57,12 +57,13 @@ class CampaignCombatController extends Controller
             return response()->json(['message' => 'A combat encounter is already active in this campaign.'], 422);
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'auto_roll' => ['sometimes', 'boolean'],
             'monsters' => ['nullable', 'array', 'max:30'],
             'monsters.*.monster_id' => ['nullable', 'integer'],
             'monsters.*.count' => ['nullable', 'integer', 'min:1', 'max:20'],
             'monsters.*.is_hidden' => ['sometimes', 'boolean'],
+            'monsters.*.save_to_bestiary' => ['sometimes', 'boolean'],
             'monsters.*.name' => ['nullable', 'string', 'max:255'],
             'monsters.*.hp_max' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'monsters.*.ac' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -70,24 +71,17 @@ class CampaignCombatController extends Controller
             'monsters.*.is_boss' => ['sometimes', 'boolean'],
             'monsters.*.initiative' => ['nullable', 'integer', 'min:-20', 'max:50'],
             'monsters.*.notes' => ['nullable', 'string', 'max:2000'],
-            'monsters.*.actions' => ['nullable', 'array', 'max:20'],
-            'monsters.*.actions.*.name' => ['required_with:monsters.*.actions', 'string', 'max:150'],
-            'monsters.*.actions.*.name_fa' => ['nullable', 'string', 'max:150'],
-            'monsters.*.actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
-            'monsters.*.actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
-            'monsters.*.actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
-            'monsters.*.actions.*.damage_type' => ['nullable', 'string', 'max:60'],
-            'monsters.*.actions.*.description' => ['nullable', 'string', 'max:1000'],
             'player_initiatives' => ['nullable', 'array'],
-        ]);
+        ], $this->monsterActionRules('monsters.*.actions')));
 
         $autoRoll = array_key_exists('auto_roll', $validated)
             ? (bool) $validated['auto_roll']
             : (($combatSettings['initiative_mode'] ?? 'manual') === 'auto');
 
         $playerInitiatives = $validated['player_initiatives'] ?? [];
+        $createdMonsters = [];
 
-        $combat = DB::transaction(function () use ($campaign, $validated, $autoRoll, $playerInitiatives) {
+        $combat = DB::transaction(function () use ($campaign, $validated, $autoRoll, $playerInitiatives, &$createdMonsters) {
             $combat = $campaign->combats()->create([
                 'status' => 'active',
                 'round' => 1,
@@ -133,6 +127,7 @@ class CampaignCombatController extends Controller
             foreach ($validated['monsters'] ?? [] as $entry) {
                 $count = max(1, min(20, (int) ($entry['count'] ?? 1)));
                 $isHidden = (bool) ($entry['is_hidden'] ?? false);
+                $hasActionOverride = array_key_exists('actions', $entry) && is_array($entry['actions']);
 
                 if (! empty($entry['monster_id'])) {
                     $monster = CampaignMonster::where('campaign_id', $campaign->id)
@@ -143,7 +138,9 @@ class CampaignCombatController extends Controller
                     $ac = (int) $monster->ac;
                     $initBonus = (int) $monster->initiative_bonus;
                     $isBoss = (bool) $monster->is_boss;
-                    $actions = is_array($monster->actions) ? $monster->actions : [];
+                    $actions = $hasActionOverride
+                        ? $this->normalizeMonsterActions($entry['actions'])
+                        : (is_array($monster->actions) ? $this->normalizeMonsterActions($monster->actions) : []);
                     $notes = $monster->notes;
                     $avatarUrl = $monster->image_url;
                     $monsterId = $monster->id;
@@ -153,10 +150,24 @@ class CampaignCombatController extends Controller
                     $ac = (int) ($entry['ac'] ?? 10);
                     $initBonus = (int) ($entry['initiative_bonus'] ?? 0);
                     $isBoss = (bool) ($entry['is_boss'] ?? false);
-                    $actions = is_array($entry['actions'] ?? null) ? array_values($entry['actions']) : [];
+                    $actions = $hasActionOverride ? $this->normalizeMonsterActions($entry['actions']) : [];
                     $notes = isset($entry['notes']) ? trim((string) $entry['notes']) : null;
                     $avatarUrl = null;
                     $monsterId = null;
+
+                    if (! empty($entry['save_to_bestiary'])) {
+                        $savedMonster = $campaign->monsters()->create([
+                            'name' => $baseName,
+                            'hp_max' => $hpMax,
+                            'ac' => $ac,
+                            'initiative_bonus' => $initBonus,
+                            'is_boss' => $isBoss,
+                            'actions' => $this->deepCloneArray($actions),
+                            'notes' => $notes,
+                        ]);
+                        $monsterId = $savedMonster->id;
+                        $createdMonsters[] = $savedMonster;
+                    }
                 } else {
                     continue;
                 }
@@ -179,7 +190,7 @@ class CampaignCombatController extends Controller
                         'hp_current' => $hpMax,
                         'hp_max' => $hpMax,
                         'ac' => $ac,
-                        'actions' => $actions,
+                        'actions' => $this->deepCloneArray($actions),
                         'notes' => $notes,
                         'avatar_url' => $avatarUrl,
                         'is_hidden' => $isHidden,
@@ -190,7 +201,10 @@ class CampaignCombatController extends Controller
             return $combat->fresh();
         });
 
-        return response()->json($this->buildPayload($campaign, $combat, $user), 201);
+        $payload = $this->buildPayload($campaign, $combat, $user);
+        $payload['created_monsters'] = $createdMonsters;
+
+        return response()->json($payload, 201);
     }
 
     public function nextTurn(Request $request, Campaign $campaign)
@@ -691,7 +705,7 @@ class CampaignCombatController extends Controller
             return response()->json(['message' => 'No active combat encounter found.'], 404);
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'monster_id' => ['nullable', 'integer'],
             'count' => ['nullable', 'integer', 'min:1', 'max:20'],
             'auto_roll' => ['sometimes', 'boolean'],
@@ -703,15 +717,7 @@ class CampaignCombatController extends Controller
             'is_boss' => ['sometimes', 'boolean'],
             'is_hidden' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'actions' => ['nullable', 'array', 'max:20'],
-            'actions.*.name' => ['required_with:actions', 'string', 'max:150'],
-            'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
-            'actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
-            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
-            'actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
-            'actions.*.damage_type' => ['nullable', 'string', 'max:60'],
-            'actions.*.description' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], $this->monsterActionRules('actions')));
 
         $autoRoll = array_key_exists('auto_roll', $validated)
             ? (bool) $validated['auto_roll']
@@ -742,7 +748,9 @@ class CampaignCombatController extends Controller
                 $ac = (int) ($validated['ac'] ?? 10);
                 $initBonus = (int) ($validated['initiative_bonus'] ?? 0);
                 $isBoss = (bool) ($validated['is_boss'] ?? false);
-                $actions = is_array($validated['actions'] ?? null) ? array_values($validated['actions']) : [];
+                $actions = is_array($validated['actions'] ?? null)
+                    ? $this->normalizeMonsterActions($validated['actions'])
+                    : [];
                 $notes = isset($validated['notes']) ? trim((string) $validated['notes']) : null;
                 $avatarUrl = null;
                 $monsterId = null;
@@ -800,7 +808,7 @@ class CampaignCombatController extends Controller
             return response()->json(['message' => 'Only the DM can edit combatants in combat.'], 403);
         }
 
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'ac' => ['sometimes', 'required', 'integer', 'min:1', 'max:50'],
@@ -811,15 +819,7 @@ class CampaignCombatController extends Controller
             'is_boss' => ['sometimes', 'required', 'boolean'],
             'is_hidden' => ['sometimes', 'required', 'boolean'],
             'active_cover' => ['sometimes', 'required', Rule::in(['none', 'half', 'three-quarters', 'full'])],
-            'actions' => ['sometimes', 'nullable', 'array', 'max:20'],
-            'actions.*.name' => ['required_with:actions', 'string', 'max:150'],
-            'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
-            'actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
-            'actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
-            'actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
-            'actions.*.damage_type' => ['nullable', 'string', 'max:60'],
-            'actions.*.description' => ['nullable', 'string', 'max:1000'],
-        ]);
+        ], $this->monsterActionRules('actions')));
 
         $activeId = $this->resolveActiveCombatant($combat)?->id;
 
@@ -838,7 +838,7 @@ class CampaignCombatController extends Controller
 
             if (array_key_exists('actions', $validated)) {
                 $updates['actions'] = is_array($validated['actions'])
-                    ? array_values($validated['actions'])
+                    ? $this->normalizeMonsterActions($validated['actions'])
                     : [];
             }
 
@@ -1280,6 +1280,95 @@ class CampaignCombatController extends Controller
             'cover_applied' => $cover,
             'cover_bonus' => 0,
         ];
+    }
+
+    private function monsterActionRules(string $prefix): array
+    {
+        return [
+            $prefix => ['sometimes', 'nullable', 'array', 'max:20'],
+            "{$prefix}.*.name" => ['required', 'string', 'max:150'],
+            "{$prefix}.*.name_fa" => ['nullable', 'string', 'max:150'],
+            "{$prefix}.*.type" => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
+            "{$prefix}.*.action_type" => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
+            "{$prefix}.*.roll_type" => ['nullable', Rule::in(['attack', 'save', 'damage', 'heal', 'utility'])],
+            "{$prefix}.*.hit_bonus" => ['nullable', 'integer', 'min:-20', 'max:40'],
+            "{$prefix}.*.attack_bonus" => ['nullable', 'integer', 'min:-20', 'max:40'],
+            "{$prefix}.*.damage_dice" => ['nullable', 'string', 'max:60', 'regex:/^\s*(\d+\s*d\s*\d+|\d+)(\s*[+-]\s*\d+)?\s*$/i'],
+            "{$prefix}.*.damage_type" => ['nullable', 'string', 'max:60'],
+            "{$prefix}.*.save_ability" => ['nullable', Rule::in(['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA', 'str', 'dex', 'con', 'int', 'wis', 'cha'])],
+            "{$prefix}.*.save_dc" => ['nullable', 'integer', 'min:1', 'max:35'],
+            "{$prefix}.*.save_half_on_success" => ['nullable', 'boolean'],
+            "{$prefix}.*.description" => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    private function normalizeMonsterActions(array $actions): array
+    {
+        return array_values(array_map(function ($raw) {
+            $action = is_array($raw) ? $raw : [];
+            $economyType = $action['type'] ?? $action['action_type'] ?? 'action';
+            if (! in_array($economyType, ['action', 'bonus', 'reaction'], true)) {
+                $economyType = 'action';
+            }
+
+            $hitRaw = array_key_exists('hit_bonus', $action) ? $action['hit_bonus'] : ($action['attack_bonus'] ?? null);
+            $hasHit = $hitRaw !== null && $hitRaw !== '';
+            $damageDice = isset($action['damage_dice']) && trim((string) $action['damage_dice']) !== ''
+                ? trim((string) $action['damage_dice'])
+                : null;
+            $damageType = isset($action['damage_type']) && trim((string) $action['damage_type']) !== ''
+                ? strtolower(trim((string) $action['damage_type']))
+                : null;
+            $saveAbility = isset($action['save_ability']) && trim((string) $action['save_ability']) !== ''
+                ? strtoupper(trim((string) $action['save_ability']))
+                : null;
+            $saveDc = isset($action['save_dc']) && $action['save_dc'] !== '' && $action['save_dc'] !== null
+                ? (int) $action['save_dc']
+                : null;
+            $saveHalf = (bool) ($action['save_half_on_success'] ?? false);
+
+            $rollType = $action['roll_type'] ?? null;
+            if (! in_array($rollType, ['attack', 'save', 'damage', 'heal', 'utility'], true)) {
+                if ($saveDc !== null) {
+                    $rollType = 'save';
+                } elseif ($damageType === 'healing') {
+                    $rollType = 'heal';
+                } elseif ($hasHit) {
+                    $rollType = 'attack';
+                } elseif ($damageDice !== null) {
+                    $rollType = 'damage';
+                } else {
+                    $rollType = 'utility';
+                }
+            }
+
+            if ($rollType === 'heal') {
+                $damageType = 'healing';
+            }
+
+            return [
+                'name' => trim((string) ($action['name'] ?? '')),
+                'name_fa' => isset($action['name_fa']) && trim((string) $action['name_fa']) !== ''
+                    ? trim((string) $action['name_fa'])
+                    : null,
+                'type' => $economyType,
+                'roll_type' => $rollType,
+                'hit_bonus' => $rollType === 'attack' ? ($hasHit ? (int) $hitRaw : 0) : null,
+                'damage_dice' => $rollType === 'utility' ? null : $damageDice,
+                'damage_type' => $rollType === 'utility' ? null : $damageType,
+                'save_ability' => $rollType === 'save' ? ($saveAbility ?: 'DEX') : null,
+                'save_dc' => $rollType === 'save' ? ($saveDc ?: 12) : null,
+                'save_half_on_success' => $rollType === 'save' ? $saveHalf : false,
+                'description' => isset($action['description']) && trim((string) $action['description']) !== ''
+                    ? trim((string) $action['description'])
+                    : null,
+            ];
+        }, $actions));
+    }
+
+    private function deepCloneArray(array $value): array
+    {
+        return json_decode(json_encode($value), true) ?: [];
     }
 
     private function resolveHealthStatus(int $current, int $max): string

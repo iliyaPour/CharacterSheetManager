@@ -79,83 +79,121 @@
                                 <div
                                     v-for="row in selections"
                                     :key="row.monster.id"
-                                    class="rounded-xl bg-slate-950/80 border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
+                                    class="rounded-xl bg-slate-950/80 border p-3 space-y-2.5 transition"
                                     :class="
                                         row.count > 0
                                             ? 'border-amber-500/45 bg-amber-500/5'
                                             : 'border-slate-800/90'
                                     "
                                 >
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
-                                            <img
-                                                v-if="row.monster.image_url"
-                                                :src="row.monster.image_url"
-                                                :alt="row.monster.name"
-                                                class="w-full h-full object-cover"
-                                            />
-                                            <AppIcon v-else name="skull" icon-class="w-5 h-5 text-rose-400/75" />
-                                        </div>
-                                        <div class="min-w-0 space-y-1">
-                                            <div class="flex flex-wrap items-center gap-2">
-                                                <span class="font-display text-sm font-bold text-white truncate">
-                                                    {{ localizeItemName(row.monster) }}
-                                                </span>
-                                                <span
-                                                    v-if="row.monster.is_boss"
-                                                    class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200"
-                                                >
-                                                    <AppIcon name="crown" icon-class="w-2.5 h-2.5 text-amber-300" />
-                                                    <span>{{ t('bestiary.bossBadge') }}</span>
-                                                </span>
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                                                <img
+                                                    v-if="row.monster.image_url"
+                                                    :src="row.monster.image_url"
+                                                    :alt="row.monster.name"
+                                                    class="w-full h-full object-cover"
+                                                />
+                                                <AppIcon v-else name="skull" icon-class="w-5 h-5 text-rose-400/75" />
                                             </div>
-                                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums" dir="ltr">
-                                                <span class="text-rose-300">{{ t('bestiary.hpShort') }} {{ row.monster.hp_max }}</span>
-                                                <span class="text-slate-600">•</span>
-                                                <span class="text-sky-300">{{ t('bestiary.acShort') }} {{ row.monster.ac }}</span>
-                                                <span class="text-slate-600">•</span>
-                                                <span class="text-amber-300">
-                                                    {{ t('bestiary.initShort') }} {{ row.monster.initiative_bonus >= 0 ? `+${row.monster.initiative_bonus}` : row.monster.initiative_bonus }}
+                                            <div class="min-w-0 space-y-1">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="font-display text-sm font-bold text-white truncate">
+                                                        {{ localizeItemName(row.monster) }}
+                                                    </span>
+                                                    <span
+                                                        v-if="row.monster.is_boss"
+                                                        class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/45 text-rose-200"
+                                                    >
+                                                        <AppIcon name="crown" icon-class="w-2.5 h-2.5 text-amber-300" />
+                                                        <span>{{ t('bestiary.bossBadge') }}</span>
+                                                    </span>
+                                                    <span
+                                                        class="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                                                        :class="
+                                                            row.actions.length > 0
+                                                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                                                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                                        "
+                                                    >
+                                                        {{ formatActionCount(row.actions.length) }}
+                                                    </span>
+                                                </div>
+                                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums" dir="ltr">
+                                                    <span class="text-rose-300">{{ t('bestiary.hpShort') }} {{ row.monster.hp_max }}</span>
+                                                    <span class="text-slate-600">•</span>
+                                                    <span class="text-sky-300">{{ t('bestiary.acShort') }} {{ row.monster.ac }}</span>
+                                                    <span class="text-slate-600">•</span>
+                                                    <span class="text-amber-300">
+                                                        {{ t('bestiary.initShort') }} {{ row.monster.initiative_bonus >= 0 ? `+${row.monster.initiative_bonus}` : row.monster.initiative_bonus }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+                                            <button
+                                                v-if="row.count > 0"
+                                                type="button"
+                                                @click="toggleBestiaryActionsEditor(row)"
+                                                class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
+                                                :class="
+                                                    row.editingActions
+                                                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                                        : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-amber-400/50 hover:text-amber-200'
+                                                "
+                                            >
+                                                <AppIcon name="sword" icon-class="w-3 h-3" />
+                                                <span>{{ row.editingActions ? t('combat.hideActionsBtn') : t('combat.editActionsBtn') }}</span>
+                                            </button>
+
+                                            <button
+                                                v-if="row.count > 0"
+                                                type="button"
+                                                @click="row.is_hidden = !row.is_hidden"
+                                                class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
+                                                :class="
+                                                    row.is_hidden
+                                                        ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                                                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                                                "
+                                            >
+                                                <AppIcon :name="row.is_hidden ? 'eye-off' : 'eye'" icon-class="w-3.5 h-3.5" />
+                                                <span>{{ t('combat.hiddenToggle') }}</span>
+                                            </button>
+
+                                            <div class="inline-flex items-center rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
+                                                <button
+                                                    type="button"
+                                                    @click="row.count = Math.max(0, row.count - 1)"
+                                                    class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-300 hover:bg-slate-800 transition cursor-pointer"
+                                                >
+                                                    <AppIcon name="minus" icon-class="w-3.5 h-3.5" />
+                                                </button>
+                                                <span dir="ltr" class="w-8 text-center font-mono text-sm font-bold tabular-nums text-white inline-block">
+                                                    {{ row.count }}
                                                 </span>
+                                                <button
+                                                    type="button"
+                                                    @click="row.count = Math.min(20, row.count + 1)"
+                                                    class="min-w-[36px] min-h-[36px] flex items-center justify-center text-amber-300 hover:bg-slate-800 transition cursor-pointer"
+                                                >
+                                                    <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                                        <button
-                                            v-if="row.count > 0"
-                                            type="button"
-                                            @click="row.is_hidden = !row.is_hidden"
-                                            class="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
-                                            :class="
-                                                row.is_hidden
-                                                    ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
-                                                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                                            "
-                                        >
-                                            <AppIcon :name="row.is_hidden ? 'eye-off' : 'eye'" icon-class="w-3.5 h-3.5" />
-                                            <span>{{ t('combat.hiddenToggle') }}</span>
-                                        </button>
-
-                                        <div class="inline-flex items-center rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
-                                            <button
-                                                type="button"
-                                                @click="row.count = Math.max(0, row.count - 1)"
-                                                class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-300 hover:bg-slate-800 transition cursor-pointer"
-                                            >
-                                                <AppIcon name="minus" icon-class="w-3.5 h-3.5" />
-                                            </button>
-                                            <span dir="ltr" class="w-8 text-center font-mono text-sm font-bold tabular-nums text-white inline-block">
-                                                {{ row.count }}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                @click="row.count = Math.min(20, row.count + 1)"
-                                                class="min-w-[36px] min-h-[36px] flex items-center justify-center text-amber-300 hover:bg-slate-800 transition cursor-pointer"
-                                            >
-                                                <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
-                                            </button>
-                                        </div>
+                                    <!-- Encounter-Only Action Override Editor -->
+                                    <div
+                                        v-if="row.count > 0 && row.editingActions"
+                                        class="pt-2.5 border-t border-slate-800/80"
+                                    >
+                                        <MonsterActionBuilder
+                                            :model-value="row.actions"
+                                            @update:model-value="updateBestiaryRowActions(row, $event)"
+                                        />
                                     </div>
                                 </div>
                             </div>
@@ -222,89 +260,109 @@
                                 </div>
                             </div>
 
-                            <!-- Optional Default Attack Row -->
-                            <div class="rounded-xl bg-slate-900/60 border border-slate-800/80 p-2.5 space-y-1.5">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                    {{ t('combat.defaultAttackOptionalTitle') }}
-                                </p>
-                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
-                                    <div class="col-span-2 sm:col-span-4 space-y-0.5">
-                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocNameLabel') }}</label>
-                                        <input
-                                            v-model.trim="inlineDraft.attack_name"
-                                            type="text"
-                                            dir="auto"
-                                            :placeholder="t('combat.defaultAttackNamePlaceholder')"
-                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-lg text-xs"
-                                        />
-                                    </div>
-                                    <div class="col-span-1 sm:col-span-2 space-y-0.5">
-                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocAtkBonusLabel') }}</label>
-                                        <input
-                                            v-model.number="inlineDraft.attack_hit_bonus"
-                                            type="number"
-                                            dir="ltr"
-                                            min="-20"
-                                            max="40"
-                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center tabular-nums"
-                                        />
-                                    </div>
-                                    <div class="col-span-1 sm:col-span-3 space-y-0.5">
-                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocDamageLabel') }}</label>
-                                        <input
-                                            v-model.trim="inlineDraft.attack_damage_dice"
-                                            type="text"
-                                            dir="ltr"
-                                            :placeholder="t('combat.adHocDamagePlaceholder')"
-                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center"
-                                        />
-                                    </div>
-                                    <div class="col-span-2 sm:col-span-3 space-y-0.5">
-                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocTypeLabel') }}</label>
-                                        <select
-                                            v-model="inlineDraft.attack_damage_type"
-                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs"
-                                        >
-                                            <option value="">{{ t('combat.adHocTypeNone') }}</option>
-                                            <option
-                                                v-for="dtype in MONSTER_DAMAGE_TYPES"
-                                                :key="dtype"
-                                                :value="dtype"
-                                            >
-                                                {{ localizeDamageType(dtype) }}
-                                            </option>
-                                        </select>
-                                    </div>
-                                </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-rose-200 font-semibold select-none">
+                                    <input
+                                        v-model="inlineDraft.is_boss"
+                                        type="checkbox"
+                                        class="w-4 h-4 accent-rose-500"
+                                    />
+                                    <span>{{ t('combat.dmBossToggle') }}</span>
+                                </label>
+                                <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-amber-200 font-semibold select-none">
+                                    <input
+                                        v-model="inlineDraft.save_to_bestiary"
+                                        type="checkbox"
+                                        class="w-4 h-4 accent-amber-500"
+                                    />
+                                    <span>{{ t('combat.saveToBestiaryLabel') }}</span>
+                                </label>
                             </div>
 
-                            <div v-if="inlineEnemies.length > 0" class="flex flex-wrap gap-2 pt-1">
-                                <span
+                            <!-- Multi-Action & Dice Builder -->
+                            <div class="rounded-xl bg-slate-900/60 border border-slate-800/80 p-3">
+                                <MonsterActionBuilder v-model="inlineDraft.actions" />
+                            </div>
+
+                            <!-- Staged Quick-Add Enemies -->
+                            <div v-if="inlineEnemies.length > 0" class="space-y-2 pt-1">
+                                <div
                                     v-for="(foe, idx) in inlineEnemies"
                                     :key="foe._uid"
-                                    class="inline-flex items-center gap-2 text-xs ps-2.5 pe-1.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-200"
+                                    class="rounded-xl bg-slate-900/90 border border-slate-700/90 p-2.5 space-y-2"
                                 >
-                                    <span class="font-semibold">{{ foe.name }}</span>
-                                    <span dir="ltr" class="font-mono text-[10px] text-slate-400">
-                                        HP {{ foe.hp_max }} • AC {{ foe.ac }}
-                                    </span>
-                                    <span
-                                        v-if="foe.actions && foe.actions.length > 0"
-                                        dir="ltr"
-                                        class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300"
-                                    >
-                                        {{ foe.actions[0].name }}
-                                        {{ foe.actions[0].hit_bonus >= 0 ? `+${foe.actions[0].hit_bonus}` : foe.actions[0].hit_bonus }}
-                                        <template v-if="foe.actions[0].damage_dice"> · {{ foe.actions[0].damage_dice }}</template>
-                                    </span>
-                                    <button
-                                        type="button"
-                                        @click="inlineEnemies.splice(idx, 1)"
-                                        class="p-0.5 rounded-full text-slate-400 hover:text-rose-400 cursor-pointer"
-                                    >
-                                        <AppIcon name="x" icon-class="w-3 h-3" />
-                                    </button>
-                                </span>
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                            <span class="font-semibold text-xs text-white">{{ foe.name }}</span>
+                                            <span
+                                                v-if="foe.is_boss"
+                                                class="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-200"
+                                            >
+                                                <AppIcon name="crown" icon-class="w-2.5 h-2.5 text-amber-300" />
+                                                <span>{{ t('bestiary.bossBadge') }}</span>
+                                            </span>
+                                            <span dir="ltr" class="font-mono text-[10px] text-slate-400">
+                                                HP {{ foe.hp_max }} • AC {{ foe.ac }}
+                                            </span>
+                                            <span
+                                                class="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                                                :class="
+                                                    foe.actions.length > 0
+                                                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                                                        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                                                "
+                                            >
+                                                {{ formatActionCount(foe.actions.length) }}
+                                            </span>
+                                            <span
+                                                v-if="foe.save_to_bestiary"
+                                                class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-200"
+                                            >
+                                                {{ t('combat.savedToBestiaryBadge') }}
+                                            </span>
+                                        </div>
+
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                                type="button"
+                                                @click="foe.editingActions = !foe.editingActions"
+                                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
+                                                :class="
+                                                    foe.editingActions
+                                                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                                        : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-amber-400/50 hover:text-amber-200'
+                                                "
+                                            >
+                                                <AppIcon name="sword" icon-class="w-3 h-3" />
+                                                <span>{{ foe.editingActions ? t('combat.hideActionsBtn') : t('combat.editActionsBtn') }}</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="foe.is_hidden = !foe.is_hidden"
+                                                class="p-1.5 rounded-lg border transition cursor-pointer"
+                                                :class="
+                                                    foe.is_hidden
+                                                        ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                                                        : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-slate-200'
+                                                "
+                                                :title="t('combat.hiddenToggle')"
+                                            >
+                                                <AppIcon :name="foe.is_hidden ? 'eye-off' : 'eye'" icon-class="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="inlineEnemies.splice(idx, 1)"
+                                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                            >
+                                                <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div v-if="foe.editingActions" class="pt-2 border-t border-slate-800">
+                                        <MonsterActionBuilder v-model="foe.actions" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -377,12 +435,16 @@
 import { ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import api from '../api';
 import AppIcon from './AppIcon.vue';
+import MonsterActionBuilder from './MonsterActionBuilder.vue';
 import { useI18n } from '../composables/useI18n';
-import { DAMAGE_TYPES } from '../utils/combatCalc';
+import {
+    deepCloneActions,
+    inferActionRollType,
+    isValidDamageDice,
+    normalizeMonsterAction,
+} from '../utils/combatCalc';
 
-const MONSTER_DAMAGE_TYPES = DAMAGE_TYPES.filter((d) => d !== 'healing');
-
-const { t, localizeItemName, localizeDamageType, translateApiMessage } = useI18n();
+const { t, localizeItemName, translateApiMessage } = useI18n();
 
 const props = defineProps({
     open: {
@@ -421,11 +483,37 @@ const inlineDraft = reactive({
     hp_max: 15,
     ac: 12,
     initiative_bonus: 1,
-    attack_name: '',
-    attack_hit_bonus: 0,
-    attack_damage_dice: '',
-    attack_damage_type: '',
+    is_boss: false,
+    save_to_bestiary: false,
+    actions: [],
 });
+
+const formatActionCount = (count) => {
+    if (!count || count <= 0) return t('combat.noActionsPill');
+    if (count === 1) return t('combat.singleActionPill');
+    return t('combat.actionsCountPill', { count });
+};
+
+const validateActionList = (actions = []) => {
+    for (const act of actions) {
+        if (!String(act?.name || '').trim()) {
+            return t('combat.missingActionNameError');
+        }
+        if (inferActionRollType(act) !== 'utility' && !isValidDamageDice(act?.damage_dice)) {
+            return t('combat.invalidDiceError');
+        }
+    }
+    return '';
+};
+
+const toggleBestiaryActionsEditor = (row) => {
+    row.editingActions = !row.editingActions;
+};
+
+const updateBestiaryRowActions = (row, nextActions) => {
+    row.actions = nextActions;
+    row.actionsOverridden = true;
+};
 
 const resetModal = () => {
     error.value = '';
@@ -434,16 +522,21 @@ const resetModal = () => {
         monster,
         count: 0,
         is_hidden: false,
+        editingActions: false,
+        actionsOverridden: false,
+        actions: deepCloneActions(monster.actions || []).map((a, idx) => ({
+            ...a,
+            _uid: `bst-${monster.id}-${idx}-${Date.now()}`,
+        })),
     }));
     inlineEnemies.value = [];
     inlineDraft.name = '';
     inlineDraft.hp_max = 15;
     inlineDraft.ac = 12;
     inlineDraft.initiative_bonus = 1;
-    inlineDraft.attack_name = '';
-    inlineDraft.attack_hit_bonus = 0;
-    inlineDraft.attack_damage_dice = '';
-    inlineDraft.attack_damage_type = '';
+    inlineDraft.is_boss = false;
+    inlineDraft.save_to_bestiary = false;
+    inlineDraft.actions = [];
 };
 
 watch(
@@ -455,38 +548,58 @@ watch(
 
 const addInlineEnemy = () => {
     if (!inlineDraft.name) return;
-    const hasAttack = Boolean(inlineDraft.attack_name || inlineDraft.attack_damage_dice);
-    const actions = hasAttack
-        ? [
-              {
-                  name: inlineDraft.attack_name || t('combat.adHocNamePlaceholder'),
-                  type: 'action',
-                  hit_bonus: Number(inlineDraft.attack_hit_bonus) || 0,
-                  damage_dice: inlineDraft.attack_damage_dice || null,
-                  damage_type: inlineDraft.attack_damage_type || null,
-              },
-          ]
-        : [];
+    const validationErr = validateActionList(inlineDraft.actions);
+    if (validationErr) {
+        error.value = validationErr;
+        return;
+    }
+    error.value = '';
+
     inlineEnemies.value.push({
         _uid: `inline-${inlineUid++}`,
         name: inlineDraft.name,
         hp_max: Math.max(1, Number(inlineDraft.hp_max) || 10),
         ac: Math.max(1, Number(inlineDraft.ac) || 10),
         initiative_bonus: Number(inlineDraft.initiative_bonus) || 0,
-        is_boss: false,
+        is_boss: Boolean(inlineDraft.is_boss),
         is_hidden: false,
-        actions,
+        save_to_bestiary: Boolean(inlineDraft.save_to_bestiary),
+        editingActions: false,
+        actions: deepCloneActions(inlineDraft.actions).map((a, idx) => ({
+            ...a,
+            _uid: `inl-${inlineUid}-${idx}`,
+        })),
     });
     inlineDraft.name = '';
-    inlineDraft.attack_name = '';
-    inlineDraft.attack_hit_bonus = 0;
-    inlineDraft.attack_damage_dice = '';
-    inlineDraft.attack_damage_type = '';
+    inlineDraft.is_boss = false;
+    inlineDraft.save_to_bestiary = false;
+    inlineDraft.actions = [];
 };
 
 const submitStart = async () => {
-    starting.value = true;
     error.value = '';
+
+    // Validate all staged bestiary & inline action lists before submitting
+    for (const row of selections.value) {
+        if (row.count > 0 && row.actionsOverridden) {
+            const errMsg = validateActionList(row.actions);
+            if (errMsg) {
+                error.value = errMsg;
+                row.editingActions = true;
+                return;
+            }
+        }
+    }
+    for (const foe of inlineEnemies.value) {
+        const errMsg = validateActionList(foe.actions);
+        if (errMsg) {
+            error.value = errMsg;
+            foe.editingActions = true;
+            return;
+        }
+    }
+
+    starting.value = true;
 
     const monstersPayload = [
         ...selections.value
@@ -495,6 +608,9 @@ const submitStart = async () => {
                 monster_id: row.monster.id,
                 count: row.count,
                 is_hidden: row.is_hidden,
+                ...(row.actionsOverridden
+                    ? { actions: row.actions.map((a) => normalizeMonsterAction(a)) }
+                    : {}),
             })),
         ...inlineEnemies.value.map((foe) => ({
             name: foe.name,
@@ -503,7 +619,8 @@ const submitStart = async () => {
             initiative_bonus: foe.initiative_bonus,
             is_boss: foe.is_boss,
             is_hidden: foe.is_hidden,
-            ...(foe.actions && foe.actions.length > 0 ? { actions: foe.actions } : {}),
+            save_to_bestiary: Boolean(foe.save_to_bestiary),
+            actions: foe.actions.map((a) => normalizeMonsterAction(a)),
         })),
     ];
 

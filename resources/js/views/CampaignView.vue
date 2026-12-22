@@ -892,10 +892,16 @@ const onCombatStateChange = ({ active }) => {
     combatActive.value = Boolean(active);
 };
 
-const onCombatStarted = () => {
+const onCombatStarted = (data) => {
     startCombatOpen.value = false;
     combatActive.value = true;
     combatRefreshNonce.value += 1;
+    if (Array.isArray(data?.created_monsters) && data.created_monsters.length > 0 && campaign.value) {
+        if (!Array.isArray(campaign.value.monsters)) {
+            campaign.value.monsters = [];
+        }
+        campaign.value.monsters = [...data.created_monsters, ...campaign.value.monsters];
+    }
     toast?.success(t('combat.startedToast'));
 };
 

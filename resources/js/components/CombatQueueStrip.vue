@@ -592,26 +592,84 @@
                     type="button"
                     :disabled="applyingDamage || !selectedTargetId"
                     @click="executeMonsterAttack(activeCombatant, act)"
-                    class="inline-flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-950/90 hover:bg-rose-500/20 border border-rose-500/35 hover:border-rose-400/70 text-xs transition cursor-pointer disabled:opacity-45"
+                    class="inline-flex items-center gap-2 min-h-[40px] px-3 py-1.5 rounded-xl text-xs transition cursor-pointer disabled:opacity-45 border"
+                    :class="
+                        inferActionRollType(act) === 'heal'
+                            ? 'bg-slate-950/90 hover:bg-emerald-500/20 border-emerald-500/35 hover:border-emerald-400/70'
+                            : inferActionRollType(act) === 'save'
+                              ? 'bg-slate-950/90 hover:bg-violet-500/20 border-violet-500/35 hover:border-violet-400/70'
+                              : 'bg-slate-950/90 hover:bg-rose-500/20 border-rose-500/35 hover:border-rose-400/70'
+                    "
                 >
-                    <AppIcon name="sword" icon-class="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <AppIcon
+                        :name="
+                            inferActionRollType(act) === 'heal'
+                                ? 'heart'
+                                : inferActionRollType(act) === 'save'
+                                  ? 'sparkles'
+                                  : inferActionRollType(act) === 'utility'
+                                    ? 'scroll'
+                                    : 'sword'
+                        "
+                        :icon-class="
+                            inferActionRollType(act) === 'heal'
+                                ? 'w-3.5 h-3.5 text-emerald-400 shrink-0'
+                                : inferActionRollType(act) === 'save'
+                                  ? 'w-3.5 h-3.5 text-violet-400 shrink-0'
+                                  : 'w-3.5 h-3.5 text-rose-400 shrink-0'
+                        "
+                    />
                     <span class="font-bold text-white">{{ localizeItemName(act) }}</span>
                     <span
-                        v-if="act.hit_bonus !== null && act.hit_bonus !== undefined"
+                        v-if="act.type === 'bonus' || act.type === 'reaction'"
+                        dir="ltr"
+                        class="text-[9px] font-extrabold uppercase px-1 py-0.5 rounded bg-slate-800 text-amber-300"
+                    >
+                        {{ act.type === 'bonus' ? 'BA' : 'R' }}
+                    </span>
+                    <span
+                        v-if="inferActionRollType(act) === 'attack' && act.hit_bonus !== null && act.hit_bonus !== undefined"
                         dir="ltr"
                         class="font-mono text-[11px] font-bold text-amber-300 inline-block"
                     >
                         {{ act.hit_bonus >= 0 ? `+${act.hit_bonus}` : act.hit_bonus }}
                     </span>
                     <span
+                        v-else-if="inferActionRollType(act) === 'save' && act.save_dc"
+                        dir="ltr"
+                        class="font-mono text-[11px] font-bold text-violet-300 inline-block"
+                    >
+                        {{ (act.save_ability || 'DEX').toUpperCase() }} DC {{ act.save_dc }}
+                    </span>
+                    <span
                         v-if="act.damage_dice"
                         dir="ltr"
-                        class="font-mono text-[11px] text-rose-300 inline-block"
+                        class="font-mono text-[11px] inline-block"
+                        :class="inferActionRollType(act) === 'heal' ? 'text-emerald-300' : 'text-rose-300'"
                     >
                         {{ act.damage_dice }}
                     </span>
-                    <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-500 text-slate-950">
-                        {{ t('combat.rollApplyBtn') }}
+                    <span
+                        class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded text-slate-950"
+                        :class="
+                            inferActionRollType(act) === 'heal'
+                                ? 'bg-emerald-400'
+                                : inferActionRollType(act) === 'save'
+                                  ? 'bg-violet-400'
+                                  : 'bg-rose-500'
+                        "
+                    >
+                        {{
+                            inferActionRollType(act) === 'heal'
+                                ? t('combat.actionRollHealBtn')
+                                : inferActionRollType(act) === 'save'
+                                  ? t('combat.actionRollSaveBtn')
+                                  : inferActionRollType(act) === 'damage'
+                                    ? t('combat.actionRollDmgBtn')
+                                    : inferActionRollType(act) === 'utility'
+                                      ? t('combat.actionRollUtilBtn')
+                                      : t('combat.rollApplyBtn')
+                        }}
                     </span>
                 </button>
                 <button
@@ -1016,7 +1074,7 @@ import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
 import { useI18n } from '../composables/useI18n';
 import { randomDie, rollDiceExpression } from '../utils/rollHelpers';
-import { DAMAGE_TYPES } from '../utils/combatCalc';
+import { DAMAGE_TYPES, inferActionRollType } from '../utils/combatCalc';
 
 const MONSTER_DAMAGE_TYPES = DAMAGE_TYPES.filter((d) => d !== 'healing');
 
@@ -1775,7 +1833,8 @@ const executeMonsterAttack = async (attacker, action) => {
 
     const attackName = localizeItemName(action) || action.name;
     const attackerName = displayName(attacker);
-    const hasHitBonus = action.hit_bonus !== null && action.hit_bonus !== undefined && action.hit_bonus !== '';
+    const rollType = inferActionRollType(action);
+    const isAttackRoll = rollType === 'attack';
     const resMode = combatSettings.value?.resolution_mode || 'semi_auto';
 
     let natural = null;
@@ -1783,7 +1842,7 @@ const executeMonsterAttack = async (attacker, action) => {
     let hitTotal = null;
     let bonus = 0;
 
-    if (hasHitBonus) {
+    if (isAttackRoll) {
         bonus = Number(action.hit_bonus) || 0;
         const use2 = monsterRollMode.value !== 'normal';
         rolls = use2 ? [randomDie(20), randomDie(20)] : [randomDie(20)];
@@ -1795,8 +1854,12 @@ const executeMonsterAttack = async (attacker, action) => {
         hitTotal = natural + bonus;
     }
 
-    const normalDmg = action.damage_dice ? rollDamageOrFlat(action.damage_dice) : null;
-    const critExtra = normalDmg && !normalDmg.isFlat ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
+    const normalDmg =
+        rollType !== 'utility' && action.damage_dice ? rollDamageOrFlat(action.damage_dice) : null;
+    const critExtra =
+        isAttackRoll && normalDmg && !normalDmg.isFlat
+            ? rollDiceExpression(action.damage_dice, { isCrit: false })
+            : null;
     // Double damage dice only (never flat modifier or flat integer) on crit
     const critTotal = normalDmg && critExtra
         ? Math.max(0, normalDmg.total + critExtra.rolls.reduce((s, v) => s + v, 0))
@@ -1806,24 +1869,30 @@ const executeMonsterAttack = async (attacker, action) => {
         const actionType = ['action', 'bonus', 'reaction'].includes(action.type) ? action.type : 'action';
         applyingDamage.value = true;
         try {
-            const { data } = await api.post(`/campaigns/${props.campaignId}/combat/draft-action`, {
+            const payload = {
                 actor_name: attackerName,
                 target_id: target.id,
                 action_name: attackName,
                 action_type: actionType,
-                roll_type: hasHitBonus ? 'attack' : 'damage',
+                roll_type: rollType,
                 advantage_state: monsterRollMode.value,
                 attack_natural_d20: natural,
-                attack_bonus: hasHitBonus ? bonus : null,
+                attack_bonus: isAttackRoll ? bonus : null,
                 attack_total: hitTotal,
                 damage_total: normalDmg ? normalDmg.total : 0,
                 crit_damage_total: critTotal,
-                damage_dice: action.damage_dice || null,
-                damage_type: action.damage_type || null,
-                formula: hasHitBonus
+                damage_dice: rollType !== 'utility' ? action.damage_dice || null : null,
+                damage_type: rollType === 'heal' ? 'healing' : action.damage_type || null,
+                formula: isAttackRoll
                     ? `1d20 [${rolls.join(', ')}]${bonus >= 0 ? ` + ${bonus}` : ` - ${Math.abs(bonus)}`}${normalDmg ? ` | ${normalDmg.formula}` : ''}`
-                    : (normalDmg?.formula || ''),
-            });
+                    : (normalDmg?.formula || action.description || ''),
+            };
+            if (rollType === 'save') {
+                payload.save_ability = (action.save_ability || 'DEX').toUpperCase();
+                payload.save_dc = Number(action.save_dc) || 12;
+                payload.save_half_on_success = Boolean(action.save_half_on_success);
+            }
+            const { data } = await api.post(`/campaigns/${props.campaignId}/combat/draft-action`, payload);
             applyPayload(data);
             toast?.info(t('combat.monsterDraftModeHint'));
         } catch (err) {
