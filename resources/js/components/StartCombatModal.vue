@@ -222,6 +222,62 @@
                                 </div>
                             </div>
 
+                            <!-- Optional Default Attack Row -->
+                            <div class="rounded-xl bg-slate-900/60 border border-slate-800/80 p-2.5 space-y-1.5">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    {{ t('combat.defaultAttackOptionalTitle') }}
+                                </p>
+                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+                                    <div class="col-span-2 sm:col-span-4 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocNameLabel') }}</label>
+                                        <input
+                                            v-model.trim="inlineDraft.attack_name"
+                                            type="text"
+                                            dir="auto"
+                                            :placeholder="t('combat.defaultAttackNamePlaceholder')"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                                        />
+                                    </div>
+                                    <div class="col-span-1 sm:col-span-2 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocAtkBonusLabel') }}</label>
+                                        <input
+                                            v-model.number="inlineDraft.attack_hit_bonus"
+                                            type="number"
+                                            dir="ltr"
+                                            min="-20"
+                                            max="40"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center tabular-nums"
+                                        />
+                                    </div>
+                                    <div class="col-span-1 sm:col-span-3 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocDamageLabel') }}</label>
+                                        <input
+                                            v-model.trim="inlineDraft.attack_damage_dice"
+                                            type="text"
+                                            dir="ltr"
+                                            :placeholder="t('combat.adHocDamagePlaceholder')"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center"
+                                        />
+                                    </div>
+                                    <div class="col-span-2 sm:col-span-3 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-500">{{ t('combat.adHocTypeLabel') }}</label>
+                                        <select
+                                            v-model="inlineDraft.attack_damage_type"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs"
+                                        >
+                                            <option value="">{{ t('combat.adHocTypeNone') }}</option>
+                                            <option
+                                                v-for="dtype in MONSTER_DAMAGE_TYPES"
+                                                :key="dtype"
+                                                :value="dtype"
+                                            >
+                                                {{ localizeDamageType(dtype) }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div v-if="inlineEnemies.length > 0" class="flex flex-wrap gap-2 pt-1">
                                 <span
                                     v-for="(foe, idx) in inlineEnemies"
@@ -231,6 +287,15 @@
                                     <span class="font-semibold">{{ foe.name }}</span>
                                     <span dir="ltr" class="font-mono text-[10px] text-slate-400">
                                         HP {{ foe.hp_max }} • AC {{ foe.ac }}
+                                    </span>
+                                    <span
+                                        v-if="foe.actions && foe.actions.length > 0"
+                                        dir="ltr"
+                                        class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300"
+                                    >
+                                        {{ foe.actions[0].name }}
+                                        {{ foe.actions[0].hit_bonus >= 0 ? `+${foe.actions[0].hit_bonus}` : foe.actions[0].hit_bonus }}
+                                        <template v-if="foe.actions[0].damage_dice"> · {{ foe.actions[0].damage_dice }}</template>
                                     </span>
                                     <button
                                         type="button"
@@ -313,8 +378,11 @@ import { ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import api from '../api';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
+import { DAMAGE_TYPES } from '../utils/combatCalc';
 
-const { t, localizeItemName, translateApiMessage } = useI18n();
+const MONSTER_DAMAGE_TYPES = DAMAGE_TYPES.filter((d) => d !== 'healing');
+
+const { t, localizeItemName, localizeDamageType, translateApiMessage } = useI18n();
 
 const props = defineProps({
     open: {
@@ -353,6 +421,10 @@ const inlineDraft = reactive({
     hp_max: 15,
     ac: 12,
     initiative_bonus: 1,
+    attack_name: '',
+    attack_hit_bonus: 0,
+    attack_damage_dice: '',
+    attack_damage_type: '',
 });
 
 const resetModal = () => {
@@ -368,6 +440,10 @@ const resetModal = () => {
     inlineDraft.hp_max = 15;
     inlineDraft.ac = 12;
     inlineDraft.initiative_bonus = 1;
+    inlineDraft.attack_name = '';
+    inlineDraft.attack_hit_bonus = 0;
+    inlineDraft.attack_damage_dice = '';
+    inlineDraft.attack_damage_type = '';
 };
 
 watch(
@@ -379,6 +455,18 @@ watch(
 
 const addInlineEnemy = () => {
     if (!inlineDraft.name) return;
+    const hasAttack = Boolean(inlineDraft.attack_name || inlineDraft.attack_damage_dice);
+    const actions = hasAttack
+        ? [
+              {
+                  name: inlineDraft.attack_name || t('combat.adHocNamePlaceholder'),
+                  type: 'action',
+                  hit_bonus: Number(inlineDraft.attack_hit_bonus) || 0,
+                  damage_dice: inlineDraft.attack_damage_dice || null,
+                  damage_type: inlineDraft.attack_damage_type || null,
+              },
+          ]
+        : [];
     inlineEnemies.value.push({
         _uid: `inline-${inlineUid++}`,
         name: inlineDraft.name,
@@ -387,8 +475,13 @@ const addInlineEnemy = () => {
         initiative_bonus: Number(inlineDraft.initiative_bonus) || 0,
         is_boss: false,
         is_hidden: false,
+        actions,
     });
     inlineDraft.name = '';
+    inlineDraft.attack_name = '';
+    inlineDraft.attack_hit_bonus = 0;
+    inlineDraft.attack_damage_dice = '';
+    inlineDraft.attack_damage_type = '';
 };
 
 const submitStart = async () => {
@@ -410,6 +503,7 @@ const submitStart = async () => {
             initiative_bonus: foe.initiative_bonus,
             is_boss: foe.is_boss,
             is_hidden: foe.is_hidden,
+            ...(foe.actions && foe.actions.length > 0 ? { actions: foe.actions } : {}),
         })),
     ];
 

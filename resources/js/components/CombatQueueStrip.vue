@@ -554,25 +554,38 @@
                         class="fantasy-input px-3 py-1.5 rounded-xl text-xs min-w-[170px]"
                     >
                         <option :value="null" disabled>{{ t('combat.noTargetOption') }}</option>
-                        <option
-                            v-for="hero in heroTargets"
-                            :key="hero.id"
-                            :value="hero.id"
+                        <optgroup
+                            v-if="heroTargets.length > 0"
+                            :label="t('combat.dmTargetGroupHeroes')"
                         >
-                            {{ hero.name }} (HP {{ hero.hp_current }}/{{ hero.hp_max }} • AC {{ hero.ac }})
-                        </option>
+                            <option
+                                v-for="hero in heroTargets"
+                                :key="hero.id"
+                                :value="hero.id"
+                            >
+                                {{ hero.name }} (HP {{ hero.hp_current }}/{{ hero.hp_max }} • AC {{ hero.ac }})
+                            </option>
+                        </optgroup>
+                        <optgroup
+                            v-if="otherMonsterTargets.length > 0"
+                            :label="t('combat.dmTargetGroupMonsters')"
+                        >
+                            <option
+                                v-for="foe in otherMonsterTargets"
+                                :key="foe.id"
+                                :value="foe.id"
+                            >
+                                {{ displayName(foe) }} (HP {{ foe.hp_current }}/{{ foe.hp_max }} • AC {{ foe.ac }})
+                            </option>
+                        </optgroup>
                     </select>
                 </div>
             </div>
 
             <div
-                v-if="!activeCombatant.actions || activeCombatant.actions.length === 0"
-                class="text-xs text-slate-400 italic"
+                v-if="activeCombatant.actions && activeCombatant.actions.length > 0"
+                class="flex flex-wrap items-center gap-2"
             >
-                {{ t('combat.noAttackActions') }}
-            </div>
-
-            <div v-else class="flex flex-wrap gap-2">
                 <button
                     v-for="(act, idx) in activeCombatant.actions"
                     :key="idx"
@@ -601,7 +614,102 @@
                         {{ t('combat.rollApplyBtn') }}
                     </span>
                 </button>
+                <button
+                    type="button"
+                    @click="adHocOpen = !adHocOpen"
+                    class="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                    :class="
+                        adHocOpen
+                            ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                            : 'bg-slate-950/75 hover:bg-slate-900 border-slate-700 hover:border-amber-400/50 text-amber-300'
+                    "
+                >
+                    <AppIcon :name="adHocOpen ? 'x' : 'plus'" icon-class="w-3.5 h-3.5" />
+                    <span>{{ adHocOpen ? t('combat.adHocHideBtn') : t('combat.adHocToggleBtn') }}</span>
+                </button>
             </div>
+
+            <!-- Inline Quick / Ad-Hoc Attack Form -->
+            <form
+                v-if="!activeCombatant.actions || activeCombatant.actions.length === 0 || adHocOpen"
+                @submit.prevent="rollAdHocAttack(activeCombatant)"
+                class="rounded-xl bg-slate-950/75 border border-amber-500/25 p-2.5 sm:p-3 space-y-2"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-amber-200 flex items-center gap-1.5">
+                        <AppIcon name="d20" icon-class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>{{ t('combat.adHocTitle') }}</span>
+                    </span>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                        <input
+                            v-model="adHocForm.save_to_monster"
+                            type="checkbox"
+                            class="w-3.5 h-3.5 accent-amber-500"
+                        />
+                        <span>{{ t('combat.adHocSaveToMonster') }}</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
+                    <div class="col-span-2 sm:col-span-4 space-y-0.5">
+                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocNameLabel') }}</label>
+                        <input
+                            v-model.trim="adHocForm.name"
+                            type="text"
+                            dir="auto"
+                            :placeholder="t('combat.adHocNamePlaceholder')"
+                            class="fantasy-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                        />
+                    </div>
+                    <div class="col-span-1 sm:col-span-2 space-y-0.5">
+                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocAtkBonusLabel') }}</label>
+                        <input
+                            v-model.number="adHocForm.hit_bonus"
+                            type="number"
+                            dir="ltr"
+                            min="-20"
+                            max="40"
+                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center tabular-nums"
+                        />
+                    </div>
+                    <div class="col-span-1 sm:col-span-2 space-y-0.5">
+                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocDamageLabel') }}</label>
+                        <input
+                            v-model.trim="adHocForm.damage_dice"
+                            type="text"
+                            dir="ltr"
+                            :placeholder="t('combat.adHocDamagePlaceholder')"
+                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center"
+                        />
+                    </div>
+                    <div class="col-span-1 sm:col-span-2 space-y-0.5">
+                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocTypeLabel') }}</label>
+                        <select
+                            v-model="adHocForm.damage_type"
+                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs"
+                        >
+                            <option value="">{{ t('combat.adHocTypeNone') }}</option>
+                            <option
+                                v-for="dtype in MONSTER_DAMAGE_TYPES"
+                                :key="dtype"
+                                :value="dtype"
+                            >
+                                {{ localizeDamageType(dtype) }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <button
+                            type="submit"
+                            :disabled="applyingDamage || !selectedTargetId"
+                            class="w-full min-h-[34px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45"
+                        >
+                            <AppIcon name="d20" icon-class="w-3.5 h-3.5" />
+                            <span>{{ t('combat.adHocRollBtn') }}</span>
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
 
         <!-- DM Edit Combatant Modal -->
@@ -806,6 +914,60 @@
                                 <input v-model="addEnemyForm.is_boss" type="checkbox" class="w-4 h-4 accent-rose-500" />
                                 <span>{{ t('combat.dmBossToggle') }}</span>
                             </label>
+                            <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-2.5 space-y-2">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    {{ t('combat.defaultAttackOptionalTitle') }}
+                                </p>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div class="col-span-2 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocNameLabel') }}</label>
+                                        <input
+                                            v-model.trim="addEnemyForm.attack_name"
+                                            type="text"
+                                            dir="auto"
+                                            :placeholder="t('combat.defaultAttackNamePlaceholder')"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                                        />
+                                    </div>
+                                    <div class="space-y-0.5">
+                                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocAtkBonusLabel') }}</label>
+                                        <input
+                                            v-model.number="addEnemyForm.attack_hit_bonus"
+                                            type="number"
+                                            dir="ltr"
+                                            min="-20"
+                                            max="40"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center"
+                                        />
+                                    </div>
+                                    <div class="space-y-0.5">
+                                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocDamageLabel') }}</label>
+                                        <input
+                                            v-model.trim="addEnemyForm.attack_damage_dice"
+                                            type="text"
+                                            dir="ltr"
+                                            :placeholder="t('combat.adHocDamagePlaceholder')"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center"
+                                        />
+                                    </div>
+                                    <div class="col-span-2 space-y-0.5">
+                                        <label class="block text-[10px] text-slate-400">{{ t('combat.adHocTypeLabel') }}</label>
+                                        <select
+                                            v-model="addEnemyForm.attack_damage_type"
+                                            class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs"
+                                        >
+                                            <option value="">{{ t('combat.adHocTypeNone') }}</option>
+                                            <option
+                                                v-for="dtype in MONSTER_DAMAGE_TYPES"
+                                                :key="dtype"
+                                                :value="dtype"
+                                            >
+                                                {{ localizeDamageType(dtype) }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                         </template>
 
                         <div class="grid grid-cols-2 gap-2.5">
@@ -854,11 +1016,14 @@ import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
 import { useI18n } from '../composables/useI18n';
 import { randomDie, rollDiceExpression } from '../utils/rollHelpers';
+import { DAMAGE_TYPES } from '../utils/combatCalc';
+
+const MONSTER_DAMAGE_TYPES = DAMAGE_TYPES.filter((d) => d !== 'healing');
 
 const toast = inject('toast', null);
 const askConfirm = inject('confirm', null);
 const currentUser = inject('currentUser', ref(null));
-const { t, localizeItemName, translateApiMessage } = useI18n();
+const { t, localizeItemName, localizeDamageType, translateApiMessage } = useI18n();
 
 const ECONOMY_SLOTS = [
     {
@@ -996,6 +1161,19 @@ const addEnemyForm = reactive({
     count: 1,
     is_boss: false,
     is_hidden: false,
+    attack_name: '',
+    attack_hit_bonus: 0,
+    attack_damage_dice: '',
+    attack_damage_type: '',
+});
+
+const adHocOpen = ref(false);
+const adHocForm = reactive({
+    name: '',
+    hit_bonus: 0,
+    damage_dice: '',
+    damage_type: '',
+    save_to_monster: false,
 });
 
 const getHpStep = (unitId) => {
@@ -1166,6 +1344,10 @@ const openAddEnemyModal = () => {
     addEnemyForm.count = 1;
     addEnemyForm.is_boss = false;
     addEnemyForm.is_hidden = false;
+    addEnemyForm.attack_name = '';
+    addEnemyForm.attack_hit_bonus = 0;
+    addEnemyForm.attack_damage_dice = '';
+    addEnemyForm.attack_damage_type = '';
     addEnemyOpen.value = true;
 };
 
@@ -1188,6 +1370,17 @@ const submitAddEnemy = async () => {
             payload.ac = Math.max(1, Number(addEnemyForm.ac) || 10);
             payload.initiative_bonus = Number(addEnemyForm.initiative_bonus) || 0;
             payload.is_boss = Boolean(addEnemyForm.is_boss);
+            if (addEnemyForm.attack_name || addEnemyForm.attack_damage_dice) {
+                payload.actions = [
+                    {
+                        name: addEnemyForm.attack_name || t('combat.adHocNamePlaceholder'),
+                        type: 'action',
+                        hit_bonus: Number(addEnemyForm.attack_hit_bonus) || 0,
+                        damage_dice: addEnemyForm.attack_damage_dice || null,
+                        damage_type: addEnemyForm.attack_damage_type || null,
+                    },
+                ];
+            }
         }
 
         const { data } = await api.post(
@@ -1215,17 +1408,31 @@ const heroTargets = computed(() =>
     combatants.value.filter((c) => !c.is_monster)
 );
 
+const otherMonsterTargets = computed(() =>
+    combatants.value.filter((c) => c.is_monster && c.id !== activeCombatantId.value)
+);
+
+const allMonsterAttackTargets = computed(() => [
+    ...heroTargets.value,
+    ...otherMonsterTargets.value,
+]);
+
+watch(activeCombatantId, () => {
+    adHocOpen.value = false;
+});
+
 watch(
-    heroTargets,
+    allMonsterAttackTargets,
     (targets) => {
         if (targets.length === 0) {
             selectedTargetId.value = null;
             return;
         }
-        const stillExists = targets.some((h) => h.id === selectedTargetId.value);
+        const stillExists = targets.some((tItem) => tItem.id === selectedTargetId.value);
         if (!stillExists) {
-            const standing = targets.find((h) => (h.hp_current ?? 1) > 0) || targets[0];
-            selectedTargetId.value = standing.id;
+            const standingHero = heroTargets.value.find((h) => (h.hp_current ?? 1) > 0);
+            const standingAny = targets.find((tItem) => (tItem.hp_current ?? 1) > 0);
+            selectedTargetId.value = (standingHero || standingAny || targets[0]).id;
         }
     },
     { immediate: true }
@@ -1503,9 +1710,67 @@ const endCombat = async () => {
     }
 };
 
+const rollDamageOrFlat = (expr) => {
+    const trimmed = String(expr || '').trim();
+    if (!trimmed) return null;
+    if (/^\d+$/.test(trimmed)) {
+        const flat = Math.max(0, parseInt(trimmed, 10));
+        return {
+            total: flat,
+            rolls: [],
+            sides: 0,
+            bonus: flat,
+            formula: String(flat),
+            isFlat: true,
+        };
+    }
+    const rolled = rollDiceExpression(trimmed, { isCrit: false });
+    return rolled ? { ...rolled, isFlat: false } : null;
+};
+
+const rollAdHocAttack = async (attacker) => {
+    if (!props.isDm || applyingDamage.value || !selectedTargetId.value || !attacker) return;
+
+    const actionName = String(adHocForm.name || '').trim() || t('combat.adHocNamePlaceholder');
+    const hitBonus = Number.isFinite(Number(adHocForm.hit_bonus)) ? Number(adHocForm.hit_bonus) : 0;
+    const damageDice = String(adHocForm.damage_dice || '').trim() || null;
+    const damageType = adHocForm.damage_type || null;
+
+    const newAction = {
+        name: actionName,
+        type: 'action',
+        hit_bonus: hitBonus,
+        damage_dice: damageDice,
+        damage_type: damageType,
+    };
+
+    if (adHocForm.save_to_monster) {
+        applyingDamage.value = true;
+        try {
+            const existingActions = Array.isArray(attacker.actions) ? attacker.actions : [];
+            const { data } = await api.patch(
+                `/campaigns/${props.campaignId}/combat/combatants/${attacker.id}`,
+                { actions: [...existingActions, newAction] }
+            );
+            applyPayload(data);
+            adHocForm.save_to_monster = false;
+            adHocOpen.value = false;
+            toast?.success(t('combat.adHocSavedToast', { name: displayName(attacker) }));
+        } catch (err) {
+            toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+            applyingDamage.value = false;
+            return;
+        } finally {
+            applyingDamage.value = false;
+        }
+    }
+
+    await executeMonsterAttack(attacker, newAction);
+};
+
 const executeMonsterAttack = async (attacker, action) => {
     if (!props.isDm || applyingDamage.value || !selectedTargetId.value) return;
-    const target = heroTargets.value.find((h) => h.id === selectedTargetId.value);
+    const target = allMonsterAttackTargets.value.find((h) => h.id === selectedTargetId.value);
     if (!target) return;
 
     const attackName = localizeItemName(action) || action.name;
@@ -1530,9 +1795,9 @@ const executeMonsterAttack = async (attacker, action) => {
         hitTotal = natural + bonus;
     }
 
-    const normalDmg = action.damage_dice ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
-    const critExtra = action.damage_dice ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
-    // Double damage dice only (never flat modifier) on crit
+    const normalDmg = action.damage_dice ? rollDamageOrFlat(action.damage_dice) : null;
+    const critExtra = normalDmg && !normalDmg.isFlat ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
+    // Double damage dice only (never flat modifier or flat integer) on crit
     const critTotal = normalDmg && critExtra
         ? Math.max(0, normalDmg.total + critExtra.rolls.reduce((s, v) => s + v, 0))
         : (normalDmg ? normalDmg.total : 0);

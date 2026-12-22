@@ -70,6 +70,14 @@ class CampaignCombatController extends Controller
             'monsters.*.is_boss' => ['sometimes', 'boolean'],
             'monsters.*.initiative' => ['nullable', 'integer', 'min:-20', 'max:50'],
             'monsters.*.notes' => ['nullable', 'string', 'max:2000'],
+            'monsters.*.actions' => ['nullable', 'array', 'max:20'],
+            'monsters.*.actions.*.name' => ['required_with:monsters.*.actions', 'string', 'max:150'],
+            'monsters.*.actions.*.name_fa' => ['nullable', 'string', 'max:150'],
+            'monsters.*.actions.*.type' => ['nullable', Rule::in(['action', 'reaction', 'bonus'])],
+            'monsters.*.actions.*.hit_bonus' => ['nullable', 'integer', 'min:-20', 'max:40'],
+            'monsters.*.actions.*.damage_dice' => ['nullable', 'string', 'max:60'],
+            'monsters.*.actions.*.damage_type' => ['nullable', 'string', 'max:60'],
+            'monsters.*.actions.*.description' => ['nullable', 'string', 'max:1000'],
             'player_initiatives' => ['nullable', 'array'],
         ]);
 
@@ -145,7 +153,7 @@ class CampaignCombatController extends Controller
                     $ac = (int) ($entry['ac'] ?? 10);
                     $initBonus = (int) ($entry['initiative_bonus'] ?? 0);
                     $isBoss = (bool) ($entry['is_boss'] ?? false);
-                    $actions = [];
+                    $actions = is_array($entry['actions'] ?? null) ? array_values($entry['actions']) : [];
                     $notes = isset($entry['notes']) ? trim((string) $entry['notes']) : null;
                     $avatarUrl = null;
                     $monsterId = null;
