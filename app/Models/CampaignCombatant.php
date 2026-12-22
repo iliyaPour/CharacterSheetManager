@@ -25,6 +25,7 @@ class CampaignCombatant extends Model
         'bonus_used',
         'reaction_used',
         'movement_used',
+        'active_cover',
     ];
 
     protected $attributes = [
@@ -39,6 +40,7 @@ class CampaignCombatant extends Model
         'bonus_used' => false,
         'reaction_used' => false,
         'movement_used' => false,
+        'active_cover' => 'none',
     ];
 
     protected $casts = [

@@ -139,6 +139,8 @@ class CharacterSheetController extends Controller
                 $hpMax = max(1, (int) data_get($sheetData, 'hp.max', 10));
                 $hpCurrent = max(0, min($hpMax, (int) data_get($sheetData, 'hp.current', $hpMax)));
                 $ac = (int) data_get($sheetData, 'ac', 10);
+                $rawCover = (string) data_get($sheetData, 'active_cover', 'none');
+                $cover = in_array($rawCover, ['none', 'half', 'three-quarters', 'full'], true) ? $rawCover : 'none';
 
                 CampaignCombatant::where('combat_id', $activeCombat->id)
                     ->where('character_sheet_id', $sheet->id)
@@ -146,6 +148,7 @@ class CharacterSheetController extends Controller
                         'hp_max' => $hpMax,
                         'hp_current' => $hpCurrent,
                         'ac' => $ac,
+                        'active_cover' => $cover,
                     ]);
             }
         }

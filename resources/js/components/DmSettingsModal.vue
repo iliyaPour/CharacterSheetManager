@@ -927,6 +927,73 @@
                                     </div>
                                 </div>
 
+                                <!-- Combat Resolution Mode -->
+                                <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                        {{ t('combatSettings.resolutionModeLabel') }}
+                                    </label>
+                                    <div class="grid sm:grid-cols-2 gap-2">
+                                        <button
+                                            v-for="opt in resolutionModeOptions"
+                                            :key="opt.key"
+                                            type="button"
+                                            @click="combatForm.resolution_mode = opt.key"
+                                            class="min-h-[44px] p-2.5 rounded-xl border text-start transition cursor-pointer space-y-0.5"
+                                            :class="
+                                                combatForm.resolution_mode === opt.key
+                                                    ? 'bg-amber-500/15 border-amber-400/65 text-amber-200'
+                                                    : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-700'
+                                            "
+                                        >
+                                            <span class="block text-xs font-bold">{{ opt.label }}</span>
+                                            <span class="block text-[10px] text-slate-400 leading-snug">{{ opt.hint }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Show Monster AC Toggle -->
+                                <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-4">
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-100">
+                                            {{ t('combatSettings.showMonsterAcLabel') }}
+                                        </p>
+                                        <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                                            {{
+                                                combatForm.show_monster_ac
+                                                    ? t('combatSettings.showMonsterAcOnHint')
+                                                    : t('combatSettings.showMonsterAcOffHint')
+                                            }}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        :aria-checked="combatForm.show_monster_ac"
+                                        @click="combatForm.show_monster_ac = !combatForm.show_monster_ac"
+                                        class="inline-flex items-center justify-center min-w-[52px] min-h-[44px] shrink-0 cursor-pointer"
+                                        :aria-label="t('combatSettings.showMonsterAcLabel')"
+                                    >
+                                        <span
+                                            class="relative inline-flex h-7 w-12 items-center rounded-full border transition-colors duration-200"
+                                            :class="
+                                                combatForm.show_monster_ac
+                                                    ? 'bg-sky-500/85 border-sky-400'
+                                                    : 'bg-slate-800 border-slate-700'
+                                            "
+                                        >
+                                            <span
+                                                class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform duration-200"
+                                                :class="
+                                                    combatForm.show_monster_ac
+                                                        ? 'ltr:translate-x-6 rtl:-translate-x-6'
+                                                        : 'ltr:translate-x-1 rtl:-translate-x-1'
+                                                "
+                                            ></span>
+                                        </span>
+                                    </button>
+                                </div>
+
                                 <div class="pt-3 border-t border-slate-800/80 flex justify-end">
                                     <button
                                         type="submit"
@@ -1195,6 +1262,8 @@ const combatForm = reactive({
     monster_hp_visibility: 'status',
     player_hp_visibility: 'exact',
     initiative_mode: 'manual',
+    resolution_mode: 'semi_auto',
+    show_monster_ac: false,
 });
 
 const syncDetailsForm = () => {
@@ -1211,6 +1280,8 @@ const syncDetailsForm = () => {
     combatForm.monster_hp_visibility = cs.monster_hp_visibility || 'status';
     combatForm.player_hp_visibility = cs.player_hp_visibility || 'exact';
     combatForm.initiative_mode = cs.initiative_mode || 'manual';
+    combatForm.resolution_mode = cs.resolution_mode || 'semi_auto';
+    combatForm.show_monster_ac = Boolean(cs.show_monster_ac);
 };
 
 watch(
@@ -1331,12 +1402,27 @@ const initiativeModeOptions = computed(() => [
     },
 ]);
 
+const resolutionModeOptions = computed(() => [
+    {
+        key: 'semi_auto',
+        label: t('combatSettings.resSemiAuto'),
+        hint: t('combatSettings.resSemiAutoHint'),
+    },
+    {
+        key: 'manual',
+        label: t('combatSettings.resManual'),
+        hint: t('combatSettings.resManualHint'),
+    },
+]);
+
 const submitCombatSettings = () => {
     emit('save-combat-settings', {
         enabled: Boolean(combatForm.enabled),
         monster_hp_visibility: combatForm.monster_hp_visibility || 'status',
         player_hp_visibility: combatForm.player_hp_visibility || 'exact',
         initiative_mode: combatForm.initiative_mode || 'manual',
+        resolution_mode: combatForm.resolution_mode || 'semi_auto',
+        show_monster_ac: Boolean(combatForm.show_monster_ac),
     });
 };
 

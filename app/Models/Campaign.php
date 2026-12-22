@@ -12,6 +12,8 @@ class Campaign extends Model
         'monster_hp_visibility' => 'status',
         'player_hp_visibility' => 'exact',
         'initiative_mode' => 'manual',
+        'resolution_mode' => 'semi_auto',
+        'show_monster_ac' => false,
     ];
 
     protected $fillable = [
@@ -37,7 +39,7 @@ class Campaign extends Model
         'lock_sheet_stats' => false,
         'min_level' => 1,
         'max_level' => 20,
-        'combat_settings' => '{"enabled":true,"monster_hp_visibility":"status","player_hp_visibility":"exact","initiative_mode":"manual"}',
+        'combat_settings' => '{"enabled":true,"monster_hp_visibility":"status","player_hp_visibility":"exact","initiative_mode":"manual","resolution_mode":"semi_auto","show_monster_ac":false}',
         'total_play_minutes' => 0,
     ];
 

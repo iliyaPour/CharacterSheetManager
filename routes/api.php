@@ -63,6 +63,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/campaigns/{campaign}/combat/start', [CampaignCombatController::class, 'start']);
     Route::post('/campaigns/{campaign}/combat/next-turn', [CampaignCombatController::class, 'nextTurn']);
     Route::post('/campaigns/{campaign}/combat/draft-action', [CampaignCombatController::class, 'draftAction']);
+    Route::post('/campaigns/{campaign}/combat/resolve-save', [CampaignCombatController::class, 'resolveSave']);
+    Route::patch('/campaigns/{campaign}/combat/pending-modifier', [CampaignCombatController::class, 'updatePendingModifier']);
     Route::post('/campaigns/{campaign}/combat/allow-reroll', [CampaignCombatController::class, 'allowReroll']);
     Route::post('/campaigns/{campaign}/combat/end-turn', [CampaignCombatController::class, 'endTurn']);
     Route::post('/campaigns/{campaign}/combat/skip-turn', [CampaignCombatController::class, 'skipTurn']);

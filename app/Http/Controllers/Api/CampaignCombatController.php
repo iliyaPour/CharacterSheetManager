@@ -97,6 +97,8 @@ class CampaignCombatController extends Controller
                 $hpCurrent = max(0, (int) data_get($data, 'hp.current', 10));
                 $hpMax = max(1, (int) data_get($data, 'hp.max', 10));
                 $ac = (int) data_get($data, 'ac', 10);
+                $rawCover = (string) data_get($data, 'active_cover', 'none');
+                $activeCover = in_array($rawCover, ['none', 'half', 'three-quarters', 'full'], true) ? $rawCover : 'none';
 
                 $initiative = $autoRoll
                     ? (random_int(1, 20) + $dexMod)
@@ -115,6 +117,7 @@ class CampaignCombatController extends Controller
                     'actions' => null,
                     'avatar_url' => $sheet->avatar_url,
                     'is_hidden' => false,
+                    'active_cover' => $activeCover,
                 ]);
             }
 
@@ -224,10 +227,19 @@ class CampaignCombatController extends Controller
             'target_name' => ['nullable', 'string', 'max:120'],
             'action_name' => ['required_without:status', 'string', 'max:150'],
             'roll_type' => ['required_without:status', Rule::in(['attack', 'save', 'heal', 'utility', 'damage'])],
+            'attack_natural_d20' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'attack_bonus' => ['nullable', 'integer', 'min:-50', 'max:100'],
             'attack_total' => ['nullable', 'integer', 'min:-50', 'max:999'],
             'damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'crit_damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'damage_dice' => ['nullable', 'string', 'max:60'],
             'damage_type' => ['nullable', 'string', 'max:60'],
-            'formula' => ['nullable', 'string', 'max:180'],
+            'advantage_state' => ['sometimes', 'nullable', Rule::in(['normal', 'advantage', 'disadvantage'])],
+            'save_ability' => ['nullable', 'string', 'max:10'],
+            'save_dc' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'save_half_on_success' => ['sometimes', 'boolean'],
+            'ignore_cover' => ['sometimes', 'boolean'],
+            'formula' => ['nullable', 'string', 'max:240'],
             'is_crit' => ['sometimes', 'boolean'],
             'is_fumble' => ['sometimes', 'boolean'],
             'action_type' => ['sometimes', 'nullable', Rule::in(['action', 'bonus', 'reaction'])],
@@ -274,6 +286,7 @@ class CampaignCombatController extends Controller
         }
 
         $targetId = $validated['target_id'] ?? null;
+        $targetCombatant = null;
         $targetName = isset($validated['target_name']) && trim((string) $validated['target_name']) !== ''
             ? trim((string) $validated['target_name'])
             : null;
@@ -287,26 +300,35 @@ class CampaignCombatController extends Controller
             }
         }
 
+        $isDm = $campaign->dm_id === $user->id;
+        $resolution = $this->resolveDraftAction($campaign, $targetCombatant, $validated, $isDm);
+        if (isset($resolution['blocked_message'])) {
+            return response()->json([
+                'message' => $resolution['blocked_message'],
+                'error_code' => 'FULL_COVER_BLOCKED',
+            ], 422);
+        }
+
         $actorName = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
 
-        $combat->pending_action = [
+        $combat->pending_action = array_merge([
             'actor_name' => $actorName,
             'target_id' => $targetId,
             'target_name' => $targetName,
             'action_name' => trim((string) $validated['action_name']),
             'roll_type' => $validated['roll_type'],
+            'action_type' => $validated['action_type'] ?? 'action',
+            'advantage_state' => $validated['advantage_state'] ?? 'normal',
+            'attack_natural_d20' => isset($validated['attack_natural_d20']) ? (int) $validated['attack_natural_d20'] : null,
+            'attack_bonus' => isset($validated['attack_bonus']) ? (int) $validated['attack_bonus'] : null,
             'attack_total' => array_key_exists('attack_total', $validated) && $validated['attack_total'] !== null
                 ? (int) $validated['attack_total']
                 : null,
-            'damage_total' => array_key_exists('damage_total', $validated) && $validated['damage_total'] !== null
-                ? max(0, (int) $validated['damage_total'])
-                : 0,
+            'damage_total' => (int) ($resolution['resolved_damage'] ?? 0),
             'damage_type' => ! empty($validated['damage_type']) ? trim((string) $validated['damage_type']) : null,
             'formula' => ! empty($validated['formula']) ? trim((string) $validated['formula']) : null,
-            'is_crit' => (bool) ($validated['is_crit'] ?? false),
-            'is_fumble' => (bool) ($validated['is_fumble'] ?? false),
             'status' => 'draft',
-        ];
+        ], $resolution);
 
         $combat->save();
 
@@ -320,6 +342,132 @@ class CampaignCombatController extends Controller
             };
             $activeCombatant->update([$economyColumn => true]);
         }
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function resolveSave(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat || ! is_array($combat->pending_action)) {
+            return response()->json(['message' => 'No pending save action found.'], 404);
+        }
+
+        $pending = $combat->pending_action;
+        if (($pending['roll_type'] ?? '') !== 'save') {
+            return response()->json(['message' => 'The pending action is not a saving throw.'], 422);
+        }
+
+        $target = ! empty($pending['target_id'])
+            ? $combat->combatants()->with('characterSheet:id,user_id')->find($pending['target_id'])
+            : null;
+
+        $isDm = $campaign->dm_id === $user->id;
+        $isTargetOwner = $target && $target->characterSheet && (int) $target->characterSheet->user_id === (int) $user->id;
+        if (! $isDm && ! $isTargetOwner) {
+            return response()->json(['message' => 'Only the DM or targeted player can resolve this saving throw.'], 403);
+        }
+
+        $validated = $request->validate([
+            'save_outcome' => ['nullable', Rule::in(['fail', 'half', 'zero'])],
+            'save_natural_d20' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'save_total' => ['nullable', 'integer', 'min:-50', 'max:100'],
+        ]);
+
+        $saveDc = (int) ($pending['save_dc'] ?? 10);
+        $halfOnSuccess = (bool) ($pending['save_half_on_success'] ?? false);
+        $baseDamage = max(0, (int) ($pending['base_damage'] ?? $pending['damage_total'] ?? 0));
+        $multiplier = (float) ($pending['damage_multiplier'] ?? 1);
+
+        if (! empty($validated['save_outcome'])) {
+            $saveOutcome = $validated['save_outcome'];
+        } elseif (array_key_exists('save_total', $validated) && $validated['save_total'] !== null) {
+            $saved = (int) $validated['save_total'] >= $saveDc;
+            $saveOutcome = $saved ? ($halfOnSuccess ? 'half' : 'zero') : 'fail';
+        } else {
+            return response()->json(['message' => 'Provide save_outcome or save_total.'], 422);
+        }
+
+        $afterSave = match ($saveOutcome) {
+            'half' => (int) floor($baseDamage / 2),
+            'zero' => 0,
+            default => $baseDamage,
+        };
+        $resolvedDamage = (int) max(0, floor($afterSave * $multiplier));
+
+        $pending['save_result'] = $saveOutcome;
+        $pending['save_natural_d20'] = isset($validated['save_natural_d20']) ? (int) $validated['save_natural_d20'] : null;
+        $pending['save_total'] = isset($validated['save_total']) ? (int) $validated['save_total'] : null;
+        $pending['outcome'] = $saveOutcome === 'fail' ? 'save_fail' : ($saveOutcome === 'half' ? 'save_half' : 'save_zero');
+        $pending['resolved_damage'] = $resolvedDamage;
+        $pending['damage_total'] = $resolvedDamage;
+
+        $combat->pending_action = $pending;
+        $combat->save();
+
+        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+    }
+
+    public function updatePendingModifier(Request $request, Campaign $campaign)
+    {
+        $user = $request->user();
+
+        if ($campaign->dm_id !== $user->id) {
+            return response()->json(['message' => 'Only the DM can modify pending damage multipliers or override hits.'], 403);
+        }
+
+        $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
+        if (! $combat || ! is_array($combat->pending_action)) {
+            return response()->json(['message' => 'No pending action found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'damage_multiplier' => ['sometimes', 'required', 'numeric', Rule::in([0, 0.5, 1, 2])],
+            'override_outcome' => ['sometimes', 'nullable', Rule::in(['hit', 'miss', 'crit'])],
+        ]);
+
+        $pending = $combat->pending_action;
+
+        if (array_key_exists('damage_multiplier', $validated)) {
+            $pending['damage_multiplier'] = (float) $validated['damage_multiplier'];
+        }
+
+        if (! empty($validated['override_outcome'])) {
+            $override = $validated['override_outcome'];
+            $pending['outcome'] = $override;
+            $pending['is_crit'] = $override === 'crit';
+            $pending['is_fumble'] = false;
+
+            if ($override === 'crit' && isset($pending['crit_damage_total'])) {
+                $pending['base_damage'] = max(0, (int) $pending['crit_damage_total']);
+            } elseif ($override === 'hit' && isset($pending['normal_damage_total'])) {
+                $pending['base_damage'] = max(0, (int) $pending['normal_damage_total']);
+            }
+        }
+
+        $outcome = (string) ($pending['outcome'] ?? '');
+        $multiplier = (float) ($pending['damage_multiplier'] ?? 1);
+        $base = max(0, (int) ($pending['base_damage'] ?? 0));
+
+        if (in_array($outcome, ['miss', 'fumble_miss', 'save_zero'], true)) {
+            $resolved = 0;
+        } elseif ($outcome === 'save_half') {
+            $resolved = (int) max(0, floor(floor($base / 2) * $multiplier));
+        } else {
+            $resolved = (int) max(0, floor($base * $multiplier));
+        }
+
+        $pending['resolved_damage'] = $resolved;
+        $pending['damage_total'] = $resolved;
+
+        $combat->pending_action = $pending;
+        $combat->save();
 
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
     }
@@ -366,11 +514,18 @@ class CampaignCombatController extends Controller
             return response()->json(['message' => 'It is not your active combat turn.'], 403);
         }
 
-        DB::transaction(function () use ($campaign, $combat, $user, $activeCombatant) {
+        $concentrationCheck = null;
+
+        DB::transaction(function () use ($campaign, $combat, $user, $activeCombatant, &$concentrationCheck) {
             $pending = is_array($combat->pending_action) ? $combat->pending_action : null;
 
             if ($pending) {
-                $amount = max(0, (int) ($pending['damage_total'] ?? 0));
+                $outcome = (string) ($pending['outcome'] ?? '');
+                $isMiss = in_array($outcome, ['miss', 'fumble_miss', 'save_zero'], true);
+                $rawAmount = array_key_exists('resolved_damage', $pending)
+                    ? max(0, (int) $pending['resolved_damage'])
+                    : max(0, (int) ($pending['damage_total'] ?? 0));
+                $amount = $isMiss ? 0 : $rawAmount;
                 $isHeal = ($pending['roll_type'] ?? '') === 'heal';
                 $targetName = $pending['target_name'] ?? null;
 
@@ -379,14 +534,29 @@ class CampaignCombatController extends Controller
                     $target = $combat->combatants()->with('characterSheet')->find($pending['target_id']);
                     if ($target) {
                         $targetName = $target->name;
-                        $nextHp = $isHeal
-                            ? min($target->hp_max, $target->hp_current + $amount)
-                            : max(0, $target->hp_current - $amount);
+                        if (! $isMiss) {
+                            $nextHp = $isHeal
+                                ? min($target->hp_max, $target->hp_current + $amount)
+                                : max(0, $target->hp_current - $amount);
 
-                        $target->update(['hp_current' => $nextHp]);
+                            $target->update(['hp_current' => $nextHp]);
 
-                        if ($target->characterSheet) {
-                            $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
+                            if ($target->characterSheet) {
+                                $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
+
+                                // Flag Concentration Save check if concentrating player took > 0 damage
+                                if (! $isHeal && $amount > 0) {
+                                    $sheetData = is_array($target->characterSheet->data) ? $target->characterSheet->data : [];
+                                    if (! empty($sheetData['concentration_spell'])) {
+                                        $concentrationCheck = [
+                                            'target_combatant_id' => $target->id,
+                                            'character_sheet_id' => $target->character_sheet_id,
+                                            'damage_taken' => $amount,
+                                            'dc' => max(10, (int) floor($amount / 2)),
+                                        ];
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -394,12 +564,25 @@ class CampaignCombatController extends Controller
                 $actorName = $pending['actor_name'] ?? ($activeCombatant?->name ?? $user->name);
                 $actionName = $pending['action_name'] ?? 'Action';
                 $label = $targetName ? "{$actionName} → {$targetName}" : $actionName;
-                $formula = $pending['formula'] ?? (
-                    isset($pending['attack_total'])
-                        ? "Hit {$pending['attack_total']} | Dmg {$amount}"
-                        : "Dmg {$amount}"
-                );
-                $total = $amount > 0 ? $amount : (int) ($pending['attack_total'] ?? 0);
+                $dmgType = ! empty($pending['damage_type']) ? " {$pending['damage_type']}" : '';
+
+                $formula = match ($outcome) {
+                    'crit' => "CRIT! Nat 20 → {$amount}{$dmgType}",
+                    'fumble_miss' => 'MISS! Nat 1 (Auto-Miss)',
+                    'miss' => isset($pending['attack_total']) ? "MISS! {$pending['attack_total']} vs AC" : 'MISS!',
+                    'hit' => isset($pending['attack_total']) ? "HIT! {$pending['attack_total']} vs AC → {$amount}{$dmgType}" : "HIT! → {$amount}{$dmgType}",
+                    'save_half' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (Half: {$amount}{$dmgType})",
+                    'save_zero' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (0 DMG)",
+                    'save_fail' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Failed ({$amount}{$dmgType})",
+                    'heal' => "HEAL → +{$amount} HP",
+                    default => $pending['formula'] ?? (
+                        isset($pending['attack_total'])
+                            ? "Hit {$pending['attack_total']} | Dmg {$amount}"
+                            : "Dmg {$amount}"
+                    ),
+                };
+
+                $total = $isMiss ? 0 : ($amount > 0 ? $amount : (int) ($pending['attack_total'] ?? 0));
 
                 $this->recordCampaignRoll(
                     $campaign,
@@ -416,7 +599,12 @@ class CampaignCombatController extends Controller
             $this->advanceCombatCursor($combat);
         });
 
-        return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
+        $payload = $this->buildPayload($campaign, $combat->fresh(), $user);
+        if ($concentrationCheck !== null) {
+            $payload['concentration_check'] = $concentrationCheck;
+        }
+
+        return response()->json($payload);
     }
 
     public function skipTurn(Request $request, Campaign $campaign)
@@ -587,16 +775,22 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
-            return response()->json(['message' => 'Only the DM can edit combatants in combat.'], 403);
-        }
-
         $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
         if (! $combat) {
             return response()->json(['message' => 'No active combat encounter found.'], 404);
         }
 
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
+
+        $combatant->loadMissing('characterSheet');
+        $isDm = $campaign->dm_id === $user->id;
+        $isOwner = $combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id;
+        $requestKeys = array_keys($request->all());
+        $isCoverOnlyRequest = count($requestKeys) === 1 && $requestKeys[0] === 'active_cover';
+
+        if (! $isDm && ! ($isOwner && $isCoverOnlyRequest)) {
+            return response()->json(['message' => 'Only the DM can edit combatants in combat.'], 403);
+        }
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
@@ -608,6 +802,7 @@ class CampaignCombatController extends Controller
             'initiative' => ['sometimes', 'required', 'integer', 'min:-20', 'max:50'],
             'is_boss' => ['sometimes', 'required', 'boolean'],
             'is_hidden' => ['sometimes', 'required', 'boolean'],
+            'active_cover' => ['sometimes', 'required', Rule::in(['none', 'half', 'three-quarters', 'full'])],
             'actions' => ['sometimes', 'nullable', 'array', 'max:20'],
             'actions.*.name' => ['required_with:actions', 'string', 'max:150'],
             'actions.*.name_fa' => ['nullable', 'string', 'max:150'],
@@ -621,14 +816,13 @@ class CampaignCombatController extends Controller
         $activeId = $this->resolveActiveCombatant($combat)?->id;
 
         DB::transaction(function () use ($combat, $combatant, $validated, $activeId) {
-            $combatant->loadMissing('characterSheet');
             $nextMax = array_key_exists('hp_max', $validated)
                 ? max(1, (int) $validated['hp_max'])
                 : max(1, (int) $combatant->hp_max);
 
             $updates = [];
 
-            foreach (['name', 'notes', 'ac', 'initiative', 'is_boss', 'is_hidden'] as $field) {
+            foreach (['name', 'notes', 'ac', 'initiative', 'is_boss', 'is_hidden', 'active_cover'] as $field) {
                 if (array_key_exists($field, $validated)) {
                     $updates[$field] = $validated[$field];
                 }
@@ -666,13 +860,21 @@ class CampaignCombatController extends Controller
                 $combatant->update($updates);
             }
 
-            if ($hpChanged && $combatant->characterSheet) {
-                $this->syncSheetHp(
-                    $combatant->characterSheet,
-                    $nextCurrent,
-                    $nextMax,
-                    array_key_exists('hp_max', $validated) ? $nextMax : null
-                );
+            if ($combatant->characterSheet) {
+                if ($hpChanged) {
+                    $this->syncSheetHp(
+                        $combatant->characterSheet,
+                        $nextCurrent,
+                        $nextMax,
+                        array_key_exists('hp_max', $validated) ? $nextMax : null
+                    );
+                }
+                if (array_key_exists('active_cover', $validated)) {
+                    $sheetData = is_array($combatant->characterSheet->data) ? $combatant->characterSheet->data : [];
+                    $sheetData['active_cover'] = $validated['active_cover'];
+                    $combatant->characterSheet->data = $sheetData;
+                    $combatant->characterSheet->save();
+                }
             }
 
             if (array_key_exists('initiative', $validated) && $activeId !== null) {
@@ -778,6 +980,23 @@ class CampaignCombatController extends Controller
         }
 
         DB::transaction(function () use ($combat) {
+            // Reset active_cover on all linked character sheets when combat ends
+            $sheetCombatants = $combat->combatants()
+                ->whereNotNull('character_sheet_id')
+                ->with('characterSheet')
+                ->get();
+            foreach ($sheetCombatants as $sc) {
+                if ($sc->characterSheet) {
+                    $sheetData = is_array($sc->characterSheet->data) ? $sc->characterSheet->data : [];
+                    if (($sheetData['active_cover'] ?? 'none') !== 'none') {
+                        $sheetData['active_cover'] = 'none';
+                        $sc->characterSheet->data = $sheetData;
+                        $sc->characterSheet->save();
+                    }
+                }
+            }
+
+            $combat->combatants()->update(['active_cover' => 'none']);
             $combat->combatants()->delete();
             $combat->update([
                 'status' => 'ended',
@@ -819,11 +1038,12 @@ class CampaignCombatController extends Controller
 
         $hpVisibility = $combatSettings['monster_hp_visibility'] ?? 'status';
         $playerHpVisibility = $combatSettings['player_hp_visibility'] ?? 'exact';
+        $showMonsterAc = (bool) ($combatSettings['show_monster_ac'] ?? false);
 
         $visibleList = $allSorted
             ->filter(fn (CampaignCombatant $c) => $isDm || ! $c->is_hidden)
             ->values()
-            ->map(function (CampaignCombatant $c) use ($isDm, $user, $campaign, $hpVisibility, $playerHpVisibility) {
+            ->map(function (CampaignCombatant $c) use ($isDm, $user, $campaign, $hpVisibility, $playerHpVisibility, $showMonsterAc) {
                 $healthStatus = $this->resolveHealthStatus($c->hp_current, $c->hp_max);
                 $isOwner = $c->characterSheet && $c->characterSheet->user_id === $user->id;
 
@@ -843,6 +1063,7 @@ class CampaignCombatController extends Controller
                     'bonus_used' => (bool) $c->bonus_used,
                     'reaction_used' => (bool) $c->reaction_used,
                     'movement_used' => (bool) $c->movement_used,
+                    'active_cover' => $c->active_cover ?? 'none',
                     'health_status' => $healthStatus,
                     'hp_current' => $c->hp_current,
                     'hp_max' => $c->hp_max,
@@ -854,7 +1075,9 @@ class CampaignCombatController extends Controller
 
                 if (! $isDm) {
                     if ($c->is_monster) {
-                        $payload['ac'] = null;
+                        if (! $showMonsterAc) {
+                            $payload['ac'] = null;
+                        }
                         if ($hpVisibility === 'hidden') {
                             $payload['hp_current'] = null;
                             $payload['hp_max'] = null;
@@ -883,12 +1106,171 @@ class CampaignCombatController extends Controller
             })
             ->all();
 
+        // Strip monster AC snapshots from pending_action for non-DM viewers when show_monster_ac is false
+        $combatData = $combat->toArray();
+        if (! $isDm && ! $showMonsterAc && is_array($combatData['pending_action'] ?? null)) {
+            $targetId = $combatData['pending_action']['target_id'] ?? null;
+            $targetRow = $targetId ? $allSorted->firstWhere('id', (int) $targetId) : null;
+            if ($targetRow && $targetRow->is_monster) {
+                unset($combatData['pending_action']['target_ac_snapshot']);
+                unset($combatData['pending_action']['effective_ac_snapshot']);
+            }
+        }
+
         return [
-            'combat' => $combat,
+            'combat' => $combatData,
             'combatants' => $visibleList,
             'active_combatant_id' => $activeCombatant?->id,
             'combat_settings' => $combatSettings,
             'is_dm' => $isDm,
+        ];
+    }
+
+    private function coverBonus(string $cover): int
+    {
+        return match ($cover) {
+            'half' => 2,
+            'three-quarters' => 5,
+            default => 0,
+        };
+    }
+
+    private function resolveDraftAction(
+        Campaign $campaign,
+        ?CampaignCombatant $target,
+        array $validated,
+        bool $isDm
+    ): array {
+        $rollType = (string) ($validated['roll_type'] ?? 'utility');
+        $resolutionMode = (string) ($campaign->combat_settings['resolution_mode'] ?? 'semi_auto');
+        $cover = (string) ($target?->active_cover ?? 'none');
+        $coverBonus = $this->coverBonus($cover);
+
+        // Full cover blocks direct attacks and single-target offensive/save actions unless DM overrides
+        if (
+            $target
+            && $cover === 'full'
+            && ! in_array($rollType, ['heal', 'utility'], true)
+            && ! ($isDm && ! empty($validated['ignore_cover']))
+        ) {
+            return [
+                'blocked_message' => 'Target is behind full cover and cannot be directly targeted.',
+            ];
+        }
+
+        $normalDamage = max(0, (int) ($validated['damage_total'] ?? 0));
+        $critDamage = array_key_exists('crit_damage_total', $validated) && $validated['crit_damage_total'] !== null
+            ? max(0, (int) $validated['crit_damage_total'])
+            : $normalDamage;
+
+        if ($rollType === 'attack') {
+            $naturalD20 = isset($validated['attack_natural_d20']) ? (int) $validated['attack_natural_d20'] : null;
+            $attackTotal = array_key_exists('attack_total', $validated) && $validated['attack_total'] !== null
+                ? (int) $validated['attack_total']
+                : null;
+            $isCrit = $naturalD20 === 20 || ($naturalD20 === null && ! empty($validated['is_crit']));
+            $isFumble = $naturalD20 === 1 || ($naturalD20 === null && ! empty($validated['is_fumble']));
+
+            $targetAc = $target ? (int) $target->ac : null;
+            $effectiveAc = $targetAc !== null ? $targetAc + $coverBonus : null;
+
+            if ($resolutionMode === 'semi_auto' && $target !== null) {
+                if ($isCrit) {
+                    $outcome = 'crit';
+                    $baseDamage = $critDamage;
+                    $resolvedDamage = $critDamage;
+                } elseif ($isFumble) {
+                    $outcome = 'fumble_miss';
+                    $baseDamage = 0;
+                    $resolvedDamage = 0;
+                } elseif ($attackTotal !== null && $effectiveAc !== null && $attackTotal >= $effectiveAc) {
+                    $outcome = 'hit';
+                    $baseDamage = $normalDamage;
+                    $resolvedDamage = $normalDamage;
+                } else {
+                    $outcome = 'miss';
+                    $baseDamage = $normalDamage;
+                    $resolvedDamage = 0;
+                }
+            } else {
+                $outcome = $isCrit ? 'crit' : ($isFumble ? 'fumble_miss' : 'pending');
+                $baseDamage = $isCrit ? $critDamage : $normalDamage;
+                $resolvedDamage = $isFumble ? 0 : $baseDamage;
+            }
+
+            return [
+                'outcome' => $outcome,
+                'is_crit' => $isCrit,
+                'is_fumble' => $isFumble,
+                'normal_damage_total' => $normalDamage,
+                'crit_damage_total' => $critDamage,
+                'base_damage' => $baseDamage,
+                'resolved_damage' => $resolvedDamage,
+                'damage_multiplier' => 1,
+                'cover_applied' => $cover,
+                'cover_bonus' => $coverBonus,
+                'target_ac_snapshot' => $targetAc,
+                'effective_ac_snapshot' => $effectiveAc,
+            ];
+        }
+
+        if ($rollType === 'save') {
+            $saveAbility = strtoupper(trim((string) ($validated['save_ability'] ?? '')));
+            $saveDc = isset($validated['save_dc']) ? (int) $validated['save_dc'] : null;
+            $saveHalf = (bool) ($validated['save_half_on_success'] ?? false);
+
+            return [
+                'outcome' => 'pending_save',
+                'is_crit' => false,
+                'is_fumble' => false,
+                'save_ability' => $saveAbility ?: null,
+                'save_dc' => $saveDc,
+                'save_half_on_success' => $saveHalf,
+                'save_result' => 'pending',
+                'save_cover_bonus' => $saveAbility === 'DEX' ? $coverBonus : 0,
+                'base_damage' => $normalDamage,
+                'resolved_damage' => $normalDamage,
+                'damage_multiplier' => 1,
+                'cover_applied' => $cover,
+                'cover_bonus' => $coverBonus,
+            ];
+        }
+
+        if ($rollType === 'damage') {
+            return [
+                'outcome' => 'auto_hit',
+                'is_crit' => false,
+                'is_fumble' => false,
+                'base_damage' => $normalDamage,
+                'resolved_damage' => $normalDamage,
+                'damage_multiplier' => 1,
+                'cover_applied' => $cover,
+                'cover_bonus' => $coverBonus,
+            ];
+        }
+
+        if ($rollType === 'heal') {
+            return [
+                'outcome' => 'heal',
+                'is_crit' => false,
+                'is_fumble' => false,
+                'base_damage' => $normalDamage,
+                'resolved_damage' => $normalDamage,
+                'damage_multiplier' => 1,
+                'cover_applied' => $cover,
+                'cover_bonus' => 0,
+            ];
+        }
+
+        return [
+            'outcome' => 'applied',
+            'is_crit' => false,
+            'is_fumble' => false,
+            'base_damage' => 0,
+            'resolved_damage' => 0,
+            'damage_multiplier' => 1,
+            'cover_applied' => $cover,
+            'cover_bonus' => 0,
         ];
     }
 

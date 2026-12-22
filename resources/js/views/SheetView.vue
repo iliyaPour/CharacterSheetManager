@@ -48,6 +48,7 @@
             :refresh-nonce="combatStripRefreshNonce"
             @combat-state-change="onSheetCombatChange"
             @hp-updated="init"
+            @concentration-check="onCombatConcentrationCheck"
         />
 
         <!-- Active Player Combat Turn Panel -->
@@ -80,7 +81,8 @@
                         {{ t('rulesSystem.coverLabel') }}:
                     </label>
                     <select
-                        v-model="form.data.active_cover"
+                        :value="form.data.active_cover"
+                        @change="updateSelfCover($event.target.value)"
                         class="fantasy-input min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs"
                     >
                         <option value="none">{{ t('rulesSystem.coverNone') }}</option>
@@ -89,12 +91,44 @@
                         <option value="full">{{ t('rulesSystem.coverFull') }}</option>
                     </select>
 
+                    <!-- Compact Normal / Adv / Disadv Toggle -->
+                    <div class="flex items-center gap-1.5">
+                        <div dir="ltr" class="inline-flex rounded-xl bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
+                            <button
+                                v-for="m in [{ k: 'normal', l: 'dice.modeNormal' }, { k: 'adv', l: 'dice.modeAdv' }, { k: 'dis', l: 'dice.modeDis' }]"
+                                :key="m.k"
+                                type="button"
+                                @click="rollMode = m.k"
+                                class="px-2 py-1.5 rounded-lg transition cursor-pointer"
+                                :class="
+                                    rollMode === m.k
+                                        ? m.k === 'adv'
+                                            ? 'bg-emerald-500/25 text-emerald-300'
+                                            : m.k === 'dis'
+                                              ? 'bg-rose-500/25 text-rose-300'
+                                              : 'bg-amber-500/25 text-amber-300'
+                                        : 'text-slate-400 hover:text-slate-200'
+                                "
+                            >
+                                {{ t(m.l) }}
+                            </button>
+                        </div>
+                        <span
+                            v-if="conditionRollHint"
+                            class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                            :class="conditionRollHint.type === 'adv' ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' : 'bg-rose-500/15 border-rose-400/40 text-rose-300'"
+                        >
+                            {{ conditionRollHint.label }}
+                        </span>
+                    </div>
+
                     <label class="text-xs font-semibold text-slate-300">
                         {{ t('combat.targetEnemyLabel') }}:
                     </label>
                     <select
                         v-model="combatTargetId"
-                        class="fantasy-input min-h-[40px] px-3 py-1.5 rounded-xl text-xs min-w-[190px]"
+                        class="fantasy-input min-h-[40px] px-3 py-1.5 rounded-xl text-xs min-w-[190px] transition"
+                        :class="targetHighlight ? 'ring-2 ring-rose-500 border-rose-400 animate-pulse' : ''"
                     >
                         <option :value="null">{{ t('combat.noEnemyOption') }}</option>
                         <optgroup v-if="monsterTargets.length > 0" :label="t('combat.targetGroupMonsters')">
@@ -133,6 +167,20 @@
                         {{ t('combat.pendingTargetOn', { target: activeCombat.pending_action.target_name }) }}
                     </span>
                     <span
+                        v-if="activeCombat.pending_action.outcome && pendingOutcomeBadge"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border"
+                        :class="pendingOutcomeBadge.cls"
+                    >
+                        {{ pendingOutcomeBadge.label }}
+                    </span>
+                    <span
+                        v-if="activeCombat.pending_action.roll_type === 'save' && activeCombat.pending_action.save_dc"
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/40 font-mono font-bold text-violet-200 inline-block"
+                    >
+                        {{ t('combat.saveDcBadge', { ability: activeCombat.pending_action.save_ability || 'SAVE', dc: activeCombat.pending_action.save_dc }) }}
+                    </span>
+                    <span
                         v-if="activeCombat.pending_action.attack_total !== null && activeCombat.pending_action.attack_total !== undefined"
                         dir="ltr"
                         class="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-700 font-mono font-bold text-amber-300 tabular-nums inline-block"
@@ -140,19 +188,20 @@
                         {{ t('combat.pendingHit', { total: activeCombat.pending_action.attack_total }) }}
                     </span>
                     <span
-                        v-if="(activeCombat.pending_action.damage_total ?? 0) > 0"
                         dir="ltr"
                         class="px-2 py-0.5 rounded-md border font-mono font-bold tabular-nums inline-block"
                         :class="
                             activeCombat.pending_action.roll_type === 'heal'
                                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                                : ['miss', 'fumble_miss', 'save_zero'].includes(activeCombat.pending_action.outcome)
+                                  ? 'bg-slate-900 border-slate-700 text-slate-400 line-through'
+                                  : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
                         "
                     >
                         {{
                             activeCombat.pending_action.roll_type === 'heal'
-                                ? t('combat.pendingHeal', { total: activeCombat.pending_action.damage_total })
-                                : t('combat.pendingDamage', { total: activeCombat.pending_action.damage_total })
+                                ? t('combat.pendingHeal', { total: activeCombat.pending_action.resolved_damage ?? activeCombat.pending_action.damage_total ?? 0 })
+                                : t('combat.pendingDamage', { total: activeCombat.pending_action.resolved_damage ?? activeCombat.pending_action.damage_total ?? 0 })
                         }}
                     </span>
                     <span
@@ -199,10 +248,11 @@
                     type="button"
                     :disabled="submittingTurn || !activeCombat?.pending_action"
                     @click="endCombatTurn"
-                    class="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    class="inline-flex items-center gap-1.5 min-h-[44px] px-5 py-2 rounded-xl font-extrabold text-xs shadow-lg transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    :class="endTurnButtonClass"
                 >
                     <AppIcon name="check" icon-class="w-4 h-4" />
-                    <span>{{ t('combat.endTurnBtn') }}</span>
+                    <span>{{ endTurnButtonLabel }}</span>
                 </button>
             </div>
         </section>
@@ -2449,6 +2499,57 @@ const rollBreathWeapon = async ({ dice, dc }) => {
     commitSheetRoll(entry);
 };
 
+const HALF_ON_SAVE_SLUGS = new Set([
+    'burning-hands', 'fireball', 'lightning-bolt', 'cone-of-cold', 'spirit-guardians',
+    'call-lightning', 'shatter', 'thunderwave', 'ice-storm', 'blight', 'flame-strike',
+    'chain-lightning', 'meteor-swarm', 'sunburst', 'destructive-wave', 'moonbeam',
+    'spirit-shroud', 'synaptic-static', 'circle-of-death', 'finger-of-death', 'fire-storm',
+    'cloudkill', 'insect-plague', 'blade-barrier', 'wall-of-fire', 'vitriolic-sphere',
+    'tidal-wave', 'erupting-earth', 'sickening-radiance', 'dawn', 'dissonant-whispers',
+    'arms-of-hadar', 'hellish-rebuke',
+]);
+
+const inferSaveHalfOnSuccess = (spell) => {
+    if (!spell) return false;
+    if (typeof spell.save_half_on_success === 'boolean') return spell.save_half_on_success;
+    if (Number(spell.level) === 0) return false;
+    const slug = String(spell.id || spell.name || '').trim().toLowerCase().replace(/\s+/g, '-');
+    return HALF_ON_SAVE_SLUGS.has(slug);
+};
+
+const computeNormalAndCritDamage = (expr, { isCrit = false } = {}) => {
+    const normalRoll = expr ? rollDiceExpression(expr, { isCrit: false }) : null;
+    if (!normalRoll) return { normal: null, critTotal: 0, display: null };
+    const extraCrit = rollDiceExpression(expr, { isCrit: false });
+    const extraSum = extraCrit ? extraCrit.rolls.reduce((s, v) => s + v, 0) : 0;
+    const critTotal = Math.max(0, normalRoll.total + extraSum);
+    return {
+        normal: normalRoll,
+        critTotal,
+        display: isCrit
+            ? {
+                  ...normalRoll,
+                  total: critTotal,
+                  formula: `${normalRoll.formula} + CRIT [${extraCrit?.rolls.join(', ') || ''}]`,
+              }
+            : normalRoll,
+    };
+};
+
+const advantageStateForPayload = () =>
+    rollMode.value === 'adv' ? 'advantage' : rollMode.value === 'dis' ? 'disadvantage' : 'normal';
+
+const requireCombatTargetForAttack = () => {
+    if (!isMyCombatTurn.value) return true;
+    if (combatTargetId.value !== null && combatTargetId.value !== undefined) return true;
+    targetHighlight.value = true;
+    toast?.warning(t('combat.selectTargetRequiredToast'));
+    setTimeout(() => {
+        targetHighlight.value = false;
+    }, 2200);
+    return false;
+};
+
 const rollSpellDamage = async (payload) => {
     const spell = payload?.spell || payload;
     const castLevel = payload?.castLevel ?? spell?.level;
@@ -2550,6 +2651,9 @@ const rollSpellDamage = async (payload) => {
             attack_total: null,
             damage_total: total,
             damage_type: spell.damage_type || null,
+            save_ability: spell.roll_type === 'save' ? String(spell.save_ability || '').toUpperCase() : null,
+            save_dc: spell.roll_type === 'save' ? spellStats.value.spellSaveDc : null,
+            save_half_on_success: spell.roll_type === 'save' ? inferSaveHalfOnSuccess(spell) : false,
             formula,
             is_crit: false,
             is_fumble: false,
@@ -2620,6 +2724,8 @@ const castSpell = async (payload) => {
 
     // 1. Spell Attack (+ optional paired damage rolled together in a single card)
     if (effects.hasAttackRoll) {
+        if (isPrimaryCombatAction && !requireCombatTargetForAttack()) return;
+
         const attackEntry = createRollEntry(
             nextRollId++,
             { kind: 'spell_attack', spell },
@@ -2628,18 +2734,18 @@ const castSpell = async (payload) => {
             rollMode.value
         );
 
-        let dmgRoll = null;
+        let dmgInfo = { normal: null, critTotal: 0, display: null };
         if (effects.parsedDice) {
             const totalBaseDice = effects.parsedDice.count * (effects.dartCount || 1);
             const flat = effects.totalFlatBonus;
             const expr = `${totalBaseDice}d${effects.parsedDice.sides}${
                 flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
             }`;
-            dmgRoll = rollDiceExpression(expr, { isCrit: attackEntry.isCrit });
-            if (dmgRoll) {
+            dmgInfo = computeNormalAndCritDamage(expr, { isCrit: attackEntry.isCrit });
+            if (dmgInfo.display) {
                 attackEntry.pairedDamage = {
-                    formula: dmgRoll.formula,
-                    total: dmgRoll.total,
+                    formula: dmgInfo.display.formula,
+                    total: dmgInfo.display.total,
                     damageType: spell.damage_type || '',
                     isHealing: false,
                 };
@@ -2651,7 +2757,7 @@ const castSpell = async (payload) => {
             const atkMod = spellStats.value.spellAttackBonus;
             const atkSign = atkMod === 0 ? '' : atkMod > 0 ? ` + ${atkMod}` : ` - ${Math.abs(atkMod)}`;
             const formula = `1d20 [${attackEntry.rolls.join(', ')}]${atkSign}${
-                dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+                dmgInfo.display ? ` | ${dmgInfo.display.formula} = ${dmgInfo.display.total}` : ''
             }`;
 
             await submitCombatDraft({
@@ -2660,8 +2766,12 @@ const castSpell = async (payload) => {
                 action_name: localizeItemName(spell),
                 action_type: spellActionType,
                 roll_type: 'attack',
+                advantage_state: advantageStateForPayload(),
+                attack_natural_d20: attackEntry.natural,
+                attack_bonus: atkMod,
                 attack_total: attackEntry.total,
-                damage_total: dmgRoll ? dmgRoll.total : 0,
+                damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
+                crit_damage_total: dmgInfo.critTotal,
                 damage_type: spell.damage_type || null,
                 formula,
                 is_crit: attackEntry.isCrit,
@@ -2698,6 +2808,9 @@ const castSpell = async (payload) => {
                 attack_total: null,
                 damage_total: 0,
                 damage_type: spell.damage_type || null,
+                save_ability: String(spell.save_ability || '').toUpperCase(),
+                save_dc: spellStats.value.spellSaveDc,
+                save_half_on_success: inferSaveHalfOnSuccess(spell),
                 formula: saveNotice,
                 is_crit: false,
                 is_fumble: false,
@@ -2773,6 +2886,8 @@ const rollWeapon = async (item) => {
 
     // Weapon with attack bonus: roll attack + paired damage together in one card/log entry
     if (calc.attackBonus !== null) {
+        if (isPrimaryCombatAction && !requireCombatTargetForAttack()) return;
+
         const entry = createRollEntry(
             nextRollId++,
             { kind: 'weapon_attack', item },
@@ -2781,17 +2896,17 @@ const rollWeapon = async (item) => {
             rollMode.value
         );
 
-        let dmgRoll = null;
+        let dmgInfo = { normal: null, critTotal: 0, display: null };
         if (calc.parsedDice) {
             const flat = calc.totalFlatBonus;
             const expr = `${calc.parsedDice.count}d${calc.parsedDice.sides}${
                 flat === 0 ? '' : flat > 0 ? `+${flat}` : `-${Math.abs(flat)}`
             }`;
-            dmgRoll = rollDiceExpression(expr, { isCrit: entry.isCrit });
-            if (dmgRoll) {
+            dmgInfo = computeNormalAndCritDamage(expr, { isCrit: entry.isCrit });
+            if (dmgInfo.display) {
                 entry.pairedDamage = {
-                    formula: dmgRoll.formula,
-                    total: dmgRoll.total,
+                    formula: dmgInfo.display.formula,
+                    total: dmgInfo.display.total,
                     damageType: item.damage_type || '',
                     isHealing: false,
                 };
@@ -2807,7 +2922,7 @@ const rollWeapon = async (item) => {
                       ? ` + ${calc.attackBonus}`
                       : ` - ${Math.abs(calc.attackBonus)}`;
             const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
-                dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+                dmgInfo.display ? ` | ${dmgInfo.display.formula} = ${dmgInfo.display.total}` : ''
             }`;
 
             await submitCombatDraft({
@@ -2816,8 +2931,12 @@ const rollWeapon = async (item) => {
                 action_name: localizeItemName(item),
                 action_type: actionType,
                 roll_type: 'attack',
+                advantage_state: advantageStateForPayload(),
+                attack_natural_d20: entry.natural,
+                attack_bonus: calc.attackBonus,
                 attack_total: entry.total,
-                damage_total: dmgRoll ? dmgRoll.total : 0,
+                damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
+                crit_damage_total: dmgInfo.critTotal,
                 damage_type: item.damage_type || null,
                 formula,
                 is_crit: entry.isCrit,
@@ -2882,6 +3001,7 @@ const rollCustom = async (row) => {
     const atkBonus = parseInt(String(row.atk_bonus || '0').replace(/\s+/g, ''), 10) || 0;
     const actionLabel = row.name?.trim() || t('equipment.attackLabel');
     if (isMyCombatTurn.value && hasPrimaryActionDrafted.value) return;
+    if (isMyCombatTurn.value && !requireCombatTargetForAttack()) return;
 
     const entry = createRollEntry(
         nextRollId++,
@@ -2891,11 +3011,13 @@ const rollCustom = async (row) => {
         rollMode.value
     );
 
-    const dmgRoll = row.damage ? rollDiceExpression(row.damage, { isCrit: entry.isCrit }) : null;
-    if (dmgRoll) {
+    const dmgInfo = row.damage
+        ? computeNormalAndCritDamage(row.damage, { isCrit: entry.isCrit })
+        : { normal: null, critTotal: 0, display: null };
+    if (dmgInfo.display) {
         entry.pairedDamage = {
-            formula: dmgRoll.formula,
-            total: dmgRoll.total,
+            formula: dmgInfo.display.formula,
+            total: dmgInfo.display.total,
             damageType: row.damage_type || '',
             isHealing: false,
         };
@@ -2905,7 +3027,7 @@ const rollCustom = async (row) => {
         commitSheetRoll(entry, { skipBroadcast: true });
         const atkSign = atkBonus === 0 ? '' : atkBonus > 0 ? ` + ${atkBonus}` : ` - ${Math.abs(atkBonus)}`;
         const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
-            dmgRoll ? ` | ${dmgRoll.formula} = ${dmgRoll.total}` : ''
+            dmgInfo.display ? ` | ${dmgInfo.display.formula} = ${dmgInfo.display.total}` : ''
         }`;
 
         await submitCombatDraft({
@@ -2914,8 +3036,12 @@ const rollCustom = async (row) => {
             action_name: actionLabel,
             action_type: 'action',
             roll_type: 'attack',
+            advantage_state: advantageStateForPayload(),
+            attack_natural_d20: entry.natural,
+            attack_bonus: atkBonus,
             attack_total: entry.total,
-            damage_total: dmgRoll ? dmgRoll.total : 0,
+            damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
+            crit_damage_total: dmgInfo.critTotal,
             damage_type: row.damage_type || null,
             formula,
             is_crit: entry.isCrit,
@@ -3242,6 +3368,88 @@ const isBonusOrReactionSpell = (spell) =>
     ['bonus', 'reaction'].includes(spell?.action_type) ||
     /bonus|reaction/i.test(String(spell?.casting_time || ''));
 
+const targetHighlight = ref(false);
+
+const conditionRollHint = computed(() => {
+    const conds = Array.isArray(form.data.conditions) ? form.data.conditions : [];
+    const hasDisadv = conds.some((c) => ['poisoned', 'prone', 'blinded', 'restrained', 'frightened'].includes(c));
+    const hasAdv = conds.includes('invisible');
+    if (hasDisadv && !hasAdv) return { type: 'dis', label: t('combat.conditionDisadvHint') };
+    if (hasAdv && !hasDisadv) return { type: 'adv', label: t('combat.conditionAdvHint') };
+    return null;
+});
+
+const pendingOutcomeBadge = computed(() => {
+    const outcome = activeCombat.value?.pending_action?.outcome;
+    switch (outcome) {
+        case 'crit':
+            return { label: t('combat.outcomeCrit'), cls: 'bg-amber-400 text-slate-950 border-amber-300' };
+        case 'hit':
+            return { label: t('combat.outcomeHit'), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' };
+        case 'miss':
+            return { label: t('combat.outcomeMiss'), cls: 'bg-slate-800 text-slate-300 border-slate-600' };
+        case 'fumble_miss':
+            return { label: t('combat.outcomeFumble'), cls: 'bg-rose-600/25 text-rose-200 border-rose-500/50' };
+        case 'auto_hit':
+            return { label: t('combat.outcomeAutoHit'), cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/50' };
+        case 'heal':
+            return { label: t('combat.outcomeHeal'), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' };
+        case 'pending_save':
+            return { label: t('combat.outcomePendingSave'), cls: 'bg-violet-500/20 text-violet-200 border-violet-400/50' };
+        case 'save_fail':
+            return { label: t('combat.outcomeSaveFail'), cls: 'bg-rose-500/20 text-rose-200 border-rose-400/50' };
+        case 'save_half':
+            return { label: t('combat.outcomeSaveHalf'), cls: 'bg-amber-500/20 text-amber-200 border-amber-400/50' };
+        case 'save_zero':
+            return { label: t('combat.outcomeSaveZero'), cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50' };
+        default:
+            return null;
+    }
+});
+
+const endTurnButtonClass = computed(() => {
+    const outcome = activeCombat.value?.pending_action?.outcome;
+    if (['miss', 'fumble_miss', 'save_zero'].includes(outcome)) {
+        return 'bg-slate-700 hover:bg-slate-600 text-slate-100 shadow-none';
+    }
+    if (outcome === 'pending_save') {
+        return 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20';
+    }
+    return 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20';
+});
+
+const endTurnButtonLabel = computed(() => {
+    const outcome = activeCombat.value?.pending_action?.outcome;
+    return ['miss', 'fumble_miss', 'save_zero'].includes(outcome)
+        ? t('combat.endTurnMissBtn')
+        : t('combat.endTurnBtn');
+});
+
+const updateSelfCover = async (nextCover) => {
+    form.data.active_cover = nextCover;
+    if (selfCombatant.value && form.campaign_id) {
+        try {
+            const { data } = await api.patch(
+                `/campaigns/${form.campaign_id}/combat/combatants/${selfCombatant.value.id}`,
+                { active_cover: nextCover }
+            );
+            activeCombat.value = data.combat || null;
+            combatantsList.value = data.combatants || [];
+            activeCombatantId.value = data.active_combatant_id ?? null;
+            combatStripRefreshNonce.value += 1;
+        } catch (_) {
+            // Keep local value and retry on manual save
+        }
+    }
+};
+
+const onCombatConcentrationCheck = (check) => {
+    if (!check || Number(check.character_sheet_id) !== Number(route.params.id)) return;
+    if (!form.data.concentration_spell) return;
+    toast?.warning(t('combat.concPromptAlert', { dc: check.dc, damage: check.damage_taken }));
+    triggerConcentrationCheck(check.damage_taken);
+};
+
 const submitCombatDraft = async (payload) => {
     if (!form.campaign_id) return;
     submittingTurn.value = true;
@@ -3253,7 +3461,11 @@ const submitCombatDraft = async (payload) => {
         combatStripRefreshNonce.value += 1;
         toast?.success(t('combat.actionDraftedToast'));
     } catch (err) {
-        toast?.error(translateApiMessage(err, 'combat.draftError'));
+        if (err?.response?.data?.error_code === 'FULL_COVER_BLOCKED') {
+            toast?.warning(t('combat.fullCoverBlockedToast'));
+        } else {
+            toast?.error(translateApiMessage(err, 'combat.draftError'));
+        }
     } finally {
         submittingTurn.value = false;
     }
@@ -3287,6 +3499,9 @@ const endCombatTurn = async () => {
         combatantsList.value = data.combatants || [];
         activeCombatantId.value = data.active_combatant_id ?? null;
         combatStripRefreshNonce.value += 1;
+        if (data?.concentration_check) {
+            onCombatConcentrationCheck(data.concentration_check);
+        }
         toast?.success(t('combat.turnCommittedToast'));
     } catch (err) {
         toast?.error(translateApiMessage(err, 'combat.endTurnError'));

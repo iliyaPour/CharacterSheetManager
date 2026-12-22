@@ -208,6 +208,29 @@
                             </span>
                         </div>
 
+                        <!-- Cover Quick Selector -->
+                        <div class="flex items-center justify-between gap-1.5 text-[10px]">
+                            <span class="text-slate-400 font-semibold shrink-0">
+                                {{ t('combat.coverQuickLabel') }}
+                            </span>
+                            <select
+                                :value="unit.active_cover || 'none'"
+                                :disabled="!canToggleEconomy(unit)"
+                                @change="updateCombatantCover(unit, $event.target.value)"
+                                class="fantasy-input h-6 px-1.5 rounded-lg text-[10px] font-semibold min-w-0 max-w-[110px] disabled:opacity-70"
+                                :class="
+                                    (unit.active_cover || 'none') !== 'none'
+                                        ? 'border-sky-500/50 text-sky-300 bg-sky-950/30'
+                                        : 'text-slate-300 bg-slate-900 border-slate-700/80'
+                                "
+                            >
+                                <option value="none">{{ t('combat.coverNoneShort') }}</option>
+                                <option value="half">{{ t('combat.coverHalfShort') }}</option>
+                                <option value="three-quarters">{{ t('combat.coverThreeQShort') }}</option>
+                                <option value="full">{{ t('combat.coverFullShort') }}</option>
+                            </select>
+                        </div>
+
                         <!-- DM Manual HP & Monster Edit Controls -->
                         <div v-if="isDm" class="pt-1.5 border-t border-slate-800/60 space-y-1.5">
                             <div class="flex items-center gap-1" dir="ltr">
@@ -267,78 +290,227 @@
         <!-- Live Pending Action Banner -->
         <div
             v-if="combat.pending_action"
-            class="px-4 py-3 border-t border-amber-500/30 bg-amber-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            class="px-4 py-3 border-t border-amber-500/30 bg-amber-500/10 space-y-2.5"
         >
-            <div class="flex flex-wrap items-center gap-2 text-xs min-w-0">
-                <span class="inline-flex items-center gap-1 font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0">
-                    <AppIcon name="d20" icon-class="w-3 h-3" />
-                    <span>{{ t('combat.pendingBannerPrefix') }}</span>
-                </span>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2 text-xs min-w-0">
+                    <span class="inline-flex items-center gap-1 font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 shrink-0">
+                        <AppIcon name="d20" icon-class="w-3 h-3" />
+                        <span>{{ t('combat.pendingBannerPrefix') }}</span>
+                    </span>
 
-                <span class="font-bold text-white">
-                    {{ combat.pending_action.actor_name }}
-                </span>
-                <span class="text-slate-400">→</span>
-                <span class="font-semibold text-amber-200">
-                    {{ combat.pending_action.action_name }}
-                </span>
-                <span v-if="combat.pending_action.target_name" class="text-slate-300">
-                    {{ t('combat.pendingTargetOn', { target: combat.pending_action.target_name }) }}
-                </span>
+                    <span class="font-bold text-white">
+                        {{ combat.pending_action.actor_name }}
+                    </span>
+                    <span class="text-slate-400">→</span>
+                    <span class="font-semibold text-amber-200">
+                        {{ combat.pending_action.action_name }}
+                    </span>
+                    <span v-if="combat.pending_action.target_name" class="text-slate-300">
+                        {{ t('combat.pendingTargetOn', { target: combat.pending_action.target_name }) }}
+                    </span>
 
-                <span
-                    v-if="combat.pending_action.attack_total !== null && combat.pending_action.attack_total !== undefined"
-                    dir="ltr"
-                    class="px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-700 font-mono font-bold text-amber-300 tabular-nums inline-block"
-                >
-                    {{ t('combat.pendingHit', { total: combat.pending_action.attack_total }) }}
-                </span>
+                    <!-- Outcome Resolution Badge -->
+                    <span
+                        v-if="combat.pending_action.outcome && outcomeBadgeInfo(combat.pending_action.outcome)"
+                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border"
+                        :class="outcomeBadgeInfo(combat.pending_action.outcome).cls"
+                    >
+                        {{ outcomeBadgeInfo(combat.pending_action.outcome).label }}
+                    </span>
 
-                <span
-                    v-if="(combat.pending_action.damage_total ?? 0) > 0"
-                    dir="ltr"
-                    class="px-2 py-0.5 rounded-md border font-mono font-bold tabular-nums inline-block"
-                    :class="
-                        combat.pending_action.roll_type === 'heal'
-                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                    "
-                >
-                    {{
-                        combat.pending_action.roll_type === 'heal'
-                            ? t('combat.pendingHeal', { total: combat.pending_action.damage_total })
-                            : t('combat.pendingDamage', { total: combat.pending_action.damage_total })
-                    }}
-                </span>
+                    <!-- Save DC Badge -->
+                    <span
+                        v-if="combat.pending_action.roll_type === 'save' && combat.pending_action.save_dc"
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/40 font-mono font-bold text-violet-200 inline-block"
+                    >
+                        {{ t('combat.saveDcBadge', { ability: combat.pending_action.save_ability || 'SAVE', dc: combat.pending_action.save_dc }) }}
+                    </span>
+
+                    <!-- Cover Bonus Note -->
+                    <span
+                        v-if="(combat.pending_action.cover_bonus ?? 0) > 0"
+                        dir="ltr"
+                        class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 font-mono text-[10px] font-bold text-sky-300 inline-block"
+                    >
+                        +{{ combat.pending_action.cover_bonus }} {{ t('combat.coverQuickLabel') }}
+                    </span>
+
+                    <span
+                        v-if="combat.pending_action.attack_total !== null && combat.pending_action.attack_total !== undefined"
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-700 font-mono font-bold text-amber-300 tabular-nums inline-block"
+                    >
+                        {{ t('combat.pendingHit', { total: combat.pending_action.attack_total }) }}
+                        <template v-if="isDm && combat.pending_action.effective_ac_snapshot">
+                            / AC {{ combat.pending_action.effective_ac_snapshot }}
+                        </template>
+                    </span>
+
+                    <span
+                        dir="ltr"
+                        class="px-2 py-0.5 rounded-md border font-mono font-bold tabular-nums inline-block"
+                        :class="
+                            combat.pending_action.roll_type === 'heal'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : ['miss', 'fumble_miss', 'save_zero'].includes(combat.pending_action.outcome)
+                                  ? 'bg-slate-900 border-slate-700 text-slate-400 line-through'
+                                  : 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                        "
+                    >
+                        {{
+                            combat.pending_action.roll_type === 'heal'
+                                ? t('combat.pendingHeal', { total: pendingResolvedAmount })
+                                : t('combat.pendingDamage', { total: pendingResolvedAmount })
+                        }}
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span
+                        v-if="combat.pending_action.status === 'reroll_requested'"
+                        class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 animate-pulse"
+                    >
+                        <AppIcon name="alert" icon-class="w-3.5 h-3.5 text-amber-400" />
+                        <span>{{ t('combat.rerollRequestedBadge') }}</span>
+                    </span>
+
+                    <span
+                        v-else-if="combat.reroll_allowed"
+                        class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200"
+                    >
+                        <AppIcon name="check" icon-class="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{{ t('combat.rerollApprovedBadge') }}</span>
+                    </span>
+
+                    <button
+                        v-if="isDm && combat.pending_action.status === 'reroll_requested' && !combat.reroll_allowed"
+                        type="button"
+                        :disabled="approvingReroll"
+                        @click="approveReroll"
+                        class="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 shadow-sm"
+                    >
+                        <AppIcon name="refresh" icon-class="w-3.5 h-3.5 shrink-0" />
+                        <span>{{ t('combat.allowRerollBtn') }}</span>
+                    </button>
+
+                    <button
+                        v-if="isDm && activeCombatant && activeCombatant.is_monster"
+                        type="button"
+                        :disabled="applyingDamage"
+                        @click="commitMonsterTurn"
+                        class="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer disabled:opacity-50 shadow-sm"
+                        :class="
+                            ['miss', 'fumble_miss', 'save_zero'].includes(combat.pending_action.outcome)
+                                ? 'bg-slate-700 hover:bg-slate-600 text-slate-100'
+                                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                        "
+                    >
+                        <AppIcon name="check" icon-class="w-3.5 h-3.5" />
+                        <span>{{ ['miss', 'fumble_miss', 'save_zero'].includes(combat.pending_action.outcome) ? t('combat.endTurnMissBtn') : t('combat.applyDraftBtn') }}</span>
+                    </button>
+                </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <span
-                    v-if="combat.pending_action.status === 'reroll_requested'"
-                    class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-200 animate-pulse"
-                >
-                    <AppIcon name="alert" icon-class="w-3.5 h-3.5 text-amber-400" />
-                    <span>{{ t('combat.rerollRequestedBadge') }}</span>
-                </span>
-
-                <span
-                    v-else-if="combat.reroll_allowed"
-                    class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/60 text-emerald-200"
-                >
-                    <AppIcon name="check" icon-class="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{{ t('combat.rerollApprovedBadge') }}</span>
-                </span>
-
+            <!-- Save Resolution Controls (DM or Targeted Player) -->
+            <div
+                v-if="combat.pending_action.roll_type === 'save' && canResolvePendingSave"
+                class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/70"
+            >
                 <button
-                    v-if="isDm && combat.pending_action.status === 'reroll_requested' && !combat.reroll_allowed"
                     type="button"
-                    :disabled="approvingReroll"
-                    @click="approveReroll"
-                    class="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50 shadow-sm"
+                    :disabled="resolvingMod"
+                    @click="rollTargetSave"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500 border border-violet-400/50 text-violet-200 hover:text-white text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
                 >
-                    <AppIcon name="refresh" icon-class="w-3.5 h-3.5 shrink-0" />
-                    <span>{{ t('combat.allowRerollBtn') }}</span>
+                    <AppIcon name="d20" icon-class="w-3 h-3" />
+                    <span>{{ t('combat.saveRollTargetBtn') }}</span>
                 </button>
+                <button
+                    type="button"
+                    :disabled="resolvingMod"
+                    @click="resolvePendingSave('fail')"
+                    class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                    :class="combat.pending_action.save_result === 'fail' ? 'bg-rose-500 border-rose-400 text-white' : 'bg-slate-900 border-rose-500/35 text-rose-300 hover:bg-rose-500/20'"
+                >
+                    {{ t('combat.saveFailBtn') }}
+                </button>
+                <button
+                    type="button"
+                    :disabled="resolvingMod"
+                    @click="resolvePendingSave('half')"
+                    class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                    :class="combat.pending_action.save_result === 'half' ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-slate-900 border-amber-500/35 text-amber-300 hover:bg-amber-500/20'"
+                >
+                    {{ t('combat.saveHalfBtn') }}
+                </button>
+                <button
+                    type="button"
+                    :disabled="resolvingMod"
+                    @click="resolvePendingSave('zero')"
+                    class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer disabled:opacity-45"
+                    :class="combat.pending_action.save_result === 'zero' ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'bg-slate-900 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/20'"
+                >
+                    {{ t('combat.saveZeroBtn') }}
+                </button>
+            </div>
+
+            <!-- DM Damage Multipliers & Hit/Miss Override -->
+            <div
+                v-if="isDm && combat.pending_action.roll_type !== 'utility'"
+                class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/70"
+            >
+                <div class="flex flex-wrap items-center gap-1" dir="ltr">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase me-1">
+                        {{ t('combat.multLabel') }}:
+                    </span>
+                    <button
+                        v-for="m in MULTIPLIER_OPTIONS"
+                        :key="m.val"
+                        type="button"
+                        :disabled="resolvingMod"
+                        @click="applyPendingModifier({ damage_multiplier: m.val })"
+                        class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition cursor-pointer disabled:opacity-45"
+                        :class="
+                            Number(combat.pending_action.damage_multiplier ?? 1) === m.val
+                                ? 'bg-amber-400 border-amber-300 text-slate-950'
+                                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/45'
+                        "
+                    >
+                        {{ t(m.labelKey) }}
+                    </button>
+                </div>
+
+                <div
+                    v-if="combat.pending_action.roll_type === 'attack'"
+                    class="flex flex-wrap items-center gap-1"
+                >
+                    <button
+                        type="button"
+                        :disabled="resolvingMod"
+                        @click="applyPendingModifier({ override_outcome: 'hit' })"
+                        class="px-2 py-0.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 border border-emerald-500/40 text-emerald-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer disabled:opacity-45"
+                    >
+                        {{ t('combat.overrideHitBtn') }}
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="resolvingMod"
+                        @click="applyPendingModifier({ override_outcome: 'crit' })"
+                        class="px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 border border-amber-500/40 text-amber-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer disabled:opacity-45"
+                    >
+                        {{ t('combat.overrideCritBtn') }}
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="resolvingMod"
+                        @click="applyPendingModifier({ override_outcome: 'miss' })"
+                        class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-rose-500/25 border border-slate-600 hover:border-rose-400/50 text-slate-200 hover:text-rose-200 text-[10px] font-bold transition cursor-pointer disabled:opacity-45"
+                    >
+                        {{ t('combat.overrideMissBtn') }}
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -353,7 +525,27 @@
                     <span>{{ t('combat.dmQuickActionsTitle', { name: displayName(activeCombatant) }) }}</span>
                 </span>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div dir="ltr" class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[10px] font-bold">
+                        <button
+                            v-for="m in ['normal', 'advantage', 'disadvantage']"
+                            :key="m"
+                            type="button"
+                            @click="monsterRollMode = m"
+                            class="px-2 py-1 rounded-md transition cursor-pointer"
+                            :class="
+                                monsterRollMode === m
+                                    ? m === 'advantage'
+                                        ? 'bg-emerald-500/25 text-emerald-300'
+                                        : m === 'disadvantage'
+                                          ? 'bg-rose-500/25 text-rose-300'
+                                          : 'bg-amber-500/25 text-amber-300'
+                                    : 'text-slate-400 hover:text-slate-200'
+                            "
+                        >
+                            {{ m === 'normal' ? t('dice.modeNormal') : m === 'advantage' ? t('dice.modeAdv') : t('dice.modeDis') }}
+                        </button>
+                    </div>
                     <label class="text-[11px] font-semibold text-slate-400 shrink-0">
                         {{ t('combat.selectTargetLabel') }}:
                     </label>
@@ -746,15 +938,32 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['combat-state-change', 'hp-updated']);
+const emit = defineEmits(['combat-state-change', 'hp-updated', 'concentration-check']);
+
+const MULTIPLIER_OPTIONS = [
+    { val: 1, labelKey: 'combat.multNormal' },
+    { val: 0.5, labelKey: 'combat.multResist' },
+    { val: 2, labelKey: 'combat.multVuln' },
+    { val: 0, labelKey: 'combat.multImmune' },
+];
 
 const combat = ref(null);
+const combatSettings = ref({
+    enabled: true,
+    monster_hp_visibility: 'status',
+    player_hp_visibility: 'exact',
+    initiative_mode: 'manual',
+    resolution_mode: 'semi_auto',
+    show_monster_ac: false,
+});
 const combatants = ref([]);
 const activeCombatantId = ref(null);
 const advancing = ref(false);
 const ending = ref(false);
 const approvingReroll = ref(false);
 const applyingDamage = ref(false);
+const resolvingMod = ref(false);
+const monsterRollMode = ref('normal');
 const selectedTargetId = ref(null);
 const updatingCombatantId = ref(null);
 const hpStepMap = reactive({});
@@ -1050,8 +1259,144 @@ const statusBadgeClass = (status) => {
     }
 };
 
+const pendingResolvedAmount = computed(() => {
+    const p = combat.value?.pending_action;
+    if (!p) return 0;
+    return p.resolved_damage !== undefined ? Number(p.resolved_damage) : Number(p.damage_total) || 0;
+});
+
+const canResolvePendingSave = computed(() => {
+    if (props.isDm) return true;
+    const targetId = combat.value?.pending_action?.target_id;
+    const target = targetId ? combatants.value.find((u) => Number(u.id) === Number(targetId)) : null;
+    return Boolean(
+        target &&
+            target.owner_user_id != null &&
+            currentUser.value?.id != null &&
+            Number(target.owner_user_id) === Number(currentUser.value.id)
+    );
+});
+
+const outcomeBadgeInfo = (outcome) => {
+    switch (outcome) {
+        case 'crit':
+            return { label: t('combat.outcomeCrit'), cls: 'bg-amber-400 text-slate-950 border-amber-300' };
+        case 'hit':
+            return { label: t('combat.outcomeHit'), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' };
+        case 'miss':
+            return { label: t('combat.outcomeMiss'), cls: 'bg-slate-800 text-slate-300 border-slate-600' };
+        case 'fumble_miss':
+            return { label: t('combat.outcomeFumble'), cls: 'bg-rose-600/25 text-rose-200 border-rose-500/50' };
+        case 'auto_hit':
+            return { label: t('combat.outcomeAutoHit'), cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/50' };
+        case 'heal':
+            return { label: t('combat.outcomeHeal'), cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' };
+        case 'pending_save':
+            return { label: t('combat.outcomePendingSave'), cls: 'bg-violet-500/20 text-violet-200 border-violet-400/50' };
+        case 'save_fail':
+            return { label: t('combat.outcomeSaveFail'), cls: 'bg-rose-500/20 text-rose-200 border-rose-400/50' };
+        case 'save_half':
+            return { label: t('combat.outcomeSaveHalf'), cls: 'bg-amber-500/20 text-amber-200 border-amber-400/50' };
+        case 'save_zero':
+            return { label: t('combat.outcomeSaveZero'), cls: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50' };
+        default:
+            return null;
+    }
+};
+
+const updateCombatantCover = async (unit, nextCover) => {
+    if (!canToggleEconomy(unit)) return;
+    const prev = unit.active_cover || 'none';
+    unit.active_cover = nextCover;
+    try {
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/combatants/${unit.id}`,
+            { active_cover: nextCover }
+        );
+        applyPayload(data);
+    } catch (err) {
+        unit.active_cover = prev;
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    }
+};
+
+const applyPendingModifier = async (payload) => {
+    if (!props.isDm || resolvingMod.value) return;
+    resolvingMod.value = true;
+    try {
+        const { data } = await api.patch(
+            `/campaigns/${props.campaignId}/combat/pending-modifier`,
+            payload
+        );
+        applyPayload(data);
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        resolvingMod.value = false;
+    }
+};
+
+const resolvePendingSave = async (saveOutcome) => {
+    if (resolvingMod.value) return;
+    resolvingMod.value = true;
+    try {
+        const { data } = await api.post(
+            `/campaigns/${props.campaignId}/combat/resolve-save`,
+            { save_outcome: saveOutcome }
+        );
+        applyPayload(data);
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        resolvingMod.value = false;
+    }
+};
+
+const rollTargetSave = async () => {
+    if (resolvingMod.value || !combat.value?.pending_action) return;
+    const pending = combat.value.pending_action;
+    const natural = randomDie(20);
+    const coverBonus = String(pending.save_ability || '').toUpperCase() === 'DEX'
+        ? Number(pending.save_cover_bonus) || 0
+        : 0;
+    const total = natural + coverBonus;
+    resolvingMod.value = true;
+    try {
+        const { data } = await api.post(
+            `/campaigns/${props.campaignId}/combat/resolve-save`,
+            { save_natural_d20: natural, save_total: total }
+        );
+        applyPayload(data);
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        resolvingMod.value = false;
+    }
+};
+
+const commitMonsterTurn = async () => {
+    if (!props.isDm || applyingDamage.value) return;
+    applyingDamage.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/end-turn`);
+        applyPayload(data);
+        emit('hp-updated');
+        if (data?.concentration_check) {
+            emit('concentration-check', data.concentration_check);
+        }
+        toast?.success(t('combat.turnCommittedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.endTurnError'));
+    } finally {
+        applyingDamage.value = false;
+    }
+};
+
 const applyPayload = (data) => {
     combat.value = data?.combat || null;
+    if (data?.combat_settings) {
+        combatSettings.value = data.combat_settings;
+    }
     combatants.value = Array.isArray(data?.combatants) ? data.combatants : [];
     activeCombatantId.value = data?.active_combatant_id || null;
     emit('combat-state-change', {
@@ -1059,6 +1404,7 @@ const applyPayload = (data) => {
         combat: combat.value,
         combatants: combatants.value,
         activeCombatantId: activeCombatantId.value,
+        combatSettings: combatSettings.value,
     });
     scheduleNextPoll();
 };
@@ -1165,87 +1511,78 @@ const executeMonsterAttack = async (attacker, action) => {
     const attackName = localizeItemName(action) || action.name;
     const attackerName = displayName(attacker);
     const hasHitBonus = action.hit_bonus !== null && action.hit_bonus !== undefined && action.hit_bonus !== '';
+    const resMode = combatSettings.value?.resolution_mode || 'semi_auto';
 
-    let isHit = true;
-    let isCrit = false;
-    let isFumble = false;
+    let natural = null;
+    let rolls = [];
     let hitTotal = null;
+    let bonus = 0;
 
     if (hasHitBonus) {
-        const bonus = Number(action.hit_bonus) || 0;
-        const natural = randomDie(20);
+        bonus = Number(action.hit_bonus) || 0;
+        const use2 = monsterRollMode.value !== 'normal';
+        rolls = use2 ? [randomDie(20), randomDie(20)] : [randomDie(20)];
+        natural = monsterRollMode.value === 'advantage'
+            ? Math.max(...rolls)
+            : monsterRollMode.value === 'disadvantage'
+              ? Math.min(...rolls)
+              : rolls[0];
         hitTotal = natural + bonus;
-        isCrit = natural === 20;
-        isFumble = natural === 1;
-        isHit = isCrit || (!isFumble && hitTotal >= (Number(target.ac) || 10));
-
-        // Log monster attack roll into campaign roll feed
-        const modStr = bonus === 0 ? '' : bonus > 0 ? ` + ${bonus}` : ` - ${Math.abs(bonus)}`;
-        api.post(`/campaigns/${props.campaignId}/rolls`, {
-            character_name: attackerName,
-            roll_label: `${attackName} → ${target.name}`,
-            formula: `1d20 (${natural})${modStr}`,
-            total: hitTotal,
-            is_crit: isCrit,
-            is_fumble: isFumble,
-            is_private: false,
-        }).catch(() => {});
     }
 
-    if (!isHit) {
-        toast?.info(
-            t('combat.attackMissToast', {
-                attacker: attackerName,
-                target: target.name,
-                attack: attackName,
-                hit: hitTotal,
-                ac: target.ac,
-            })
-        );
+    const normalDmg = action.damage_dice ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
+    const critExtra = action.damage_dice ? rollDiceExpression(action.damage_dice, { isCrit: false }) : null;
+    // Double damage dice only (never flat modifier) on crit
+    const critTotal = normalDmg && critExtra
+        ? Math.max(0, normalDmg.total + critExtra.rolls.reduce((s, v) => s + v, 0))
+        : (normalDmg ? normalDmg.total : 0);
+
+    if (resMode === 'semi_auto') {
+        const actionType = ['action', 'bonus', 'reaction'].includes(action.type) ? action.type : 'action';
+        applyingDamage.value = true;
+        try {
+            const { data } = await api.post(`/campaigns/${props.campaignId}/combat/draft-action`, {
+                actor_name: attackerName,
+                target_id: target.id,
+                action_name: attackName,
+                action_type: actionType,
+                roll_type: hasHitBonus ? 'attack' : 'damage',
+                advantage_state: monsterRollMode.value,
+                attack_natural_d20: natural,
+                attack_bonus: hasHitBonus ? bonus : null,
+                attack_total: hitTotal,
+                damage_total: normalDmg ? normalDmg.total : 0,
+                crit_damage_total: critTotal,
+                damage_dice: action.damage_dice || null,
+                damage_type: action.damage_type || null,
+                formula: hasHitBonus
+                    ? `1d20 [${rolls.join(', ')}]${bonus >= 0 ? ` + ${bonus}` : ` - ${Math.abs(bonus)}`}${normalDmg ? ` | ${normalDmg.formula}` : ''}`
+                    : (normalDmg?.formula || ''),
+            });
+            applyPayload(data);
+            toast?.info(t('combat.monsterDraftModeHint'));
+        } catch (err) {
+            toast?.error(translateApiMessage(err.response?.data?.message, 'combat.fullCoverBlockedToast'));
+        } finally {
+            applyingDamage.value = false;
+        }
         return;
     }
 
-    const dmgRoll = action.damage_dice
-        ? rollDiceExpression(action.damage_dice, { isCrit })
-        : null;
-    const damage = dmgRoll ? dmgRoll.total : 0;
-
+    // Legacy manual fallback when resolution_mode === 'manual'
+    const isCrit = natural === 20;
+    const isFumble = natural === 1;
+    const damage = isCrit ? critTotal : (normalDmg ? normalDmg.total : 0);
     applyingDamage.value = true;
     try {
         const { data } = await api.post(`/campaigns/${props.campaignId}/combat/apply-damage`, {
             target_combatant_id: target.id,
-            damage,
+            damage: isFumble ? 0 : damage,
             attack_name: attackName,
         });
         applyPayload(data);
         emit('hp-updated');
-
-        if (dmgRoll) {
-            api.post(`/campaigns/${props.campaignId}/rolls`, {
-                character_name: attackerName,
-                roll_label: `${attackName} (${t('dice.damageSuffix')}) → ${target.name}`,
-                formula: dmgRoll.formula,
-                total: damage,
-                is_crit: isCrit,
-                is_fumble: false,
-                is_private: false,
-            }).catch(() => {});
-        }
-
-        if (hasHitBonus) {
-            toast?.success(
-                t('combat.attackResultToast', {
-                    attacker: attackerName,
-                    target: target.name,
-                    attack: attackName,
-                    hit: hitTotal,
-                    ac: target.ac,
-                    damage,
-                })
-            );
-        } else {
-            toast?.success(t('combat.damageAppliedToast', { damage, target: target.name }));
-        }
+        toast?.success(t('combat.damageAppliedToast', { damage: isFumble ? 0 : damage, target: target.name }));
     } catch (err) {
         toast?.error(translateApiMessage(err.response?.data?.message, 'combat.applyDamageError'));
     } finally {

@@ -38,6 +38,8 @@ class CampaignCombatSetupTest extends TestCase
                 'monster_hp_visibility' => 'status',
                 'player_hp_visibility' => 'exact',
                 'initiative_mode' => 'manual',
+                'resolution_mode' => 'semi_auto',
+                'show_monster_ac' => false,
             ],
             $campaign->fresh()->combat_settings
         );
