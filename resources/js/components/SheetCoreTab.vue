@@ -1641,21 +1641,15 @@
                 @add-at-will-spell="$emit('addAtWillSpell', $event)"
             />
 
-            <!-- Features & Traits -->
-            <section class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3.5 sm:p-4 space-y-2">
-                <h3 class="text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-1.5">
-                    <AppIcon name="scroll" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('sheet.featuresTraitsTitle') }}</span>
-                </h3>
-                <textarea
-                    v-model="data.features_traits"
-                    :disabled="!canEdit"
-                    dir="auto"
-                    rows="14"
-                    :placeholder="t('sheet.featuresTraitsPlaceholder')"
-                    class="fantasy-input w-full p-3 rounded-xl text-xs leading-relaxed"
-                ></textarea>
-            </section>
+            <!-- Features & Traits (Structured, Rollable, Bilingual Cards) -->
+            <FeaturesTraitsPanel
+                :data="data"
+                :level="level"
+                :race="race"
+                :can-edit="canEdit"
+                @roll-feature="$emit('rollFeature', $event)"
+                @open-class-manager="$emit('openClassManager')"
+            />
         </div>
     </div>
 </template>
@@ -1667,6 +1661,7 @@ import HpBar from './HpBar.vue';
 import EquipmentItemCard from './EquipmentItemCard.vue';
 import ArtificerInfusionsPanel from './ArtificerInfusionsPanel.vue';
 import WarlockInvocationsPanel from './WarlockInvocationsPanel.vue';
+import FeaturesTraitsPanel from './FeaturesTraitsPanel.vue';
 import { useI18n } from '../composables/useI18n';
 import { YADOLLAH_FEATS } from '../data/yadollahFeats';
 import { parseDiceExpression } from '../utils/combatCalc';
@@ -1757,6 +1752,8 @@ defineEmits([
     'rollBreathWeapon',
     'openFeatsModal',
     'removeFeat',
+    'rollFeature',
+    'openClassManager',
     'addInfusion',
     'removeInfusion',
     'toggleInfusionActive',

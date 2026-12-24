@@ -1091,6 +1091,8 @@
                     @roll-breath-weapon="rollBreathWeapon"
                     @open-feats-modal="featsOpen = true"
                     @remove-feat="removeFeat"
+                    @roll-feature="handleRollFeature"
+                    @open-class-manager="canEdit && (classManagerOpen = true)"
                     @add-infusion="addInfusion"
                     @remove-infusion="removeInfusion"
                     @toggle-infusion-active="toggleInfusionActive"
@@ -1869,6 +1871,12 @@ const completeShortRestResources = () => {
             }
         }
         form.data.class_resources_used.breath_weapon = 0;
+        form.data.class_resources_used.hexblades_curse = 0;
+        for (const cf of form.data.custom_features || []) {
+            if (cf?.resets_on === 'short_rest' && (cf.uid || cf.id)) {
+                form.data.class_resources_used[`custom_${cf.uid || cf.id}`] = 0;
+            }
+        }
     }
 
     toast?.success(t('rulesSystem.shortRestResourcesDoneToast'));
@@ -2065,12 +2073,26 @@ const applyLevelUp = ({
     newCurrentHp,
     hitDiceDisplay,
     appendFeaturesText,
+    asiAlloc,
     pickedFeatPayload,
 }) => {
     if (!canEdit.value || statsLocked.value) return;
     form.data.classes = updatedClasses;
     form.class = formatClassesSummaryString(updatedClasses);
     form.level = getTotalClassLevel(updatedClasses, form.level);
+
+    if (asiAlloc && typeof asiAlloc === 'object' && form.data.stats) {
+        const hasBarb20 = updatedClasses.some(
+            (e) => e.classId === 'barbarian' && Number(e.level) >= 20
+        );
+        for (const [stat, add] of Object.entries(asiAlloc)) {
+            const delta = Math.max(0, Number(add) || 0);
+            if (!delta || form.data.stats[stat] === undefined) continue;
+            const cap = hasBarb20 && (stat === 'str' || stat === 'con') ? 24 : 20;
+            form.data.stats[stat] = Math.min(cap, (Number(form.data.stats[stat]) || 10) + delta);
+        }
+    }
+
     form.data.hp.max = newMaxHp;
     form.data.hp.current = newCurrentHp;
     if (form.data.hit_dice) {
@@ -2326,6 +2348,164 @@ const rollClassResource = (res) => {
         isCrit: false,
         isFumble: false,
     });
+};
+
+const handleRollFeature = async ({ feature, applySelfHeal = false } = {}) => {
+    if (!feature?.roll_config) return;
+    const cfg = feature.roll_config;
+    const label = isRtl.value && feature.name_fa ? `${feature.name} (${feature.name_fa})` : feature.name;
+
+    // Resource gate & deduction
+    const cost = Math.max(0, Number(cfg.resource_cost) || 0);
+    const resKey = cfg.resource_key || feature.uses_key || null;
+    if (cost > 0 && resKey && feature.uses_max > 0) {
+        if (!form.data.class_resources_used || typeof form.data.class_resources_used !== 'object') {
+            form.data.class_resources_used = {};
+        }
+        const curUsed = Math.max(0, Number(form.data.class_resources_used[resKey]) || 0);
+        const rem = Math.max(0, Number(feature.uses_max) - curUsed);
+        if (rem < cost) {
+            toast?.warning(t('features.depletedToast', { name: feature.name }));
+            return;
+        }
+        if (canEdit.value) {
+            form.data.class_resources_used[resKey] = curUsed + cost;
+        }
+    }
+
+    if (cfg.kind === 'use' || cfg.kind === 'use_save') {
+        const msg = cfg.dc
+            ? t('features.usedWithDcToast', { name: label, ability: String(cfg.save_ability || '').toUpperCase(), dc: cfg.dc })
+            : t('features.usedToast', { name: label });
+        toast?.success(msg);
+        return;
+    }
+
+    const parsed = cfg.dice ? parseDiceExpression(String(cfg.dice)) : null;
+    const mod = Number(cfg.mod_value) || 0;
+    const rolls = parsed ? Array.from({ length: parsed.count }, () => randomDie(parsed.sides)) : [];
+    const diceSum = rolls.reduce((sum, v) => sum + v, 0);
+    const flatMod = (parsed?.flatBonus || 0) + mod;
+    const total = Math.max(0, diceSum + flatMod);
+
+    if (cfg.kind === 'attack_damage') {
+        const atkRoll = randomDie(20);
+        const hitBonus = Number(cfg.hit_bonus) || 0;
+        const atkTotal = atkRoll + hitBonus;
+        const isCrit = atkRoll === 20;
+        const isFumble = atkRoll === 1;
+        const dmgRolls = isCrit && parsed
+            ? [...rolls, ...Array.from({ length: parsed.count }, () => randomDie(parsed.sides))]
+            : rolls;
+        const dmgSum = dmgRolls.reduce((sum, v) => sum + v, 0);
+        const dmgTotal = Math.max(0, dmgSum + flatMod);
+
+        const entry = {
+            id: nextRollId++,
+            kind: 'attack_roll',
+            label,
+            sides: 20,
+            mode: 'normal',
+            rolls: [atkRoll],
+            chosenIndex: 0,
+            natural: atkRoll,
+            modifier: hitBonus,
+            total: atkTotal,
+            damageTotal: dmgTotal,
+            damageType: cfg.damage_type || null,
+            isCrit,
+            isFumble,
+        };
+        if (isMyCombatTurn.value && (cfg.action_economy === 'bonus' || !hasPrimaryActionDrafted.value)) {
+            commitSheetRoll(entry, { skipBroadcast: true });
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: feature.name,
+                action_economy: cfg.action_economy || 'action',
+                roll_type: 'attack',
+                attack_total: atkTotal,
+                damage_total: dmgTotal,
+                damage_type: cfg.damage_type || 'bludgeoning',
+                formula: `1d20+${hitBonus} → ${cfg.dice}${flatMod >= 0 ? '+' : ''}${flatMod}`,
+                is_crit: isCrit,
+                is_fumble: isFumble,
+            });
+            return;
+        }
+        commitSheetRoll(entry);
+        return;
+    }
+
+    if (cfg.kind === 'heal' || cfg.kind === 'pool_heal') {
+        const healAmount = Math.max(1, total || mod);
+        if (applySelfHeal && canEdit.value && form.data.hp) {
+            const hpMax = Math.max(1, Number(form.data.hp.max) || 1);
+            const cur = Math.max(0, Number(form.data.hp.current) || 0);
+            form.data.hp.current = Math.min(Math.max(hpMax, cur), cur + healAmount);
+            scheduleCombatHpSync({ immediate: true });
+            toast?.success(t('features.healedToast', { name: feature.name, amount: healAmount }));
+        }
+        commitSheetRoll({
+            id: nextRollId++,
+            kind: 'class_resource',
+            label,
+            sides: parsed?.sides || 10,
+            mode: 'normal',
+            rolls: rolls.length ? rolls : [healAmount],
+            chosenIndex: 0,
+            natural: rolls.length ? diceSum : healAmount,
+            modifier: rolls.length ? flatMod : 0,
+            total: healAmount,
+            damageType: 'Healing',
+            isCrit: false,
+            isFumble: false,
+        });
+        return;
+    }
+
+    const entry = {
+        id: nextRollId++,
+        kind: 'class_resource',
+        label,
+        sides: parsed?.sides || 6,
+        mode: 'normal',
+        rolls: rolls.length ? rolls : [total],
+        chosenIndex: 0,
+        natural: rolls.length ? diceSum : total,
+        modifier: rolls.length ? flatMod : 0,
+        total,
+        damageType: cfg.damage_type || null,
+        isCrit: false,
+        isFumble: false,
+    };
+
+    if (
+        cfg.kind === 'damage' &&
+        isMyCombatTurn.value &&
+        !hasPrimaryActionDrafted.value &&
+        cfg.dc
+    ) {
+        commitSheetRoll(entry, { skipBroadcast: true });
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: feature.name,
+            action_economy: cfg.action_economy || 'action',
+            roll_type: 'save',
+            attack_total: null,
+            damage_total: total,
+            damage_type: cfg.damage_type || null,
+            save_ability: cfg.save_ability || null,
+            save_dc: Number(cfg.dc) || null,
+            formula: `${cfg.dice || total}${rolls.length ? ` [${rolls.join(', ')}]` : ''} • ${String(cfg.save_ability || '').toUpperCase()} DC ${cfg.dc}`,
+            is_crit: false,
+            is_fumble: false,
+        });
+        return;
+    }
+
+    commitSheetRoll(entry);
 };
 
 const addSpell = (spellPayload) => {

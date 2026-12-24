@@ -185,12 +185,15 @@
                                         {{
                                             t('classSystem.hpPreviewLabel', {
                                                 before: hpMaxBefore,
-                                                after: hpMaxBefore + finalHpGain,
-                                                gain: finalHpGain,
+                                                after: hpMaxBefore + finalHpGainWithCon,
+                                                gain: finalHpGainWithCon,
                                             })
                                         }}
                                     </span>
-                                    <span class="text-[11px] text-slate-500">{{ t('classSystem.minOneHpNote') }}</span>
+                                    <span v-if="retroactiveConHp > 0" dir="ltr" class="text-[11px] font-mono text-emerald-300 font-semibold inline-block">
+                                        (+{{ retroactiveConHp }} CON)
+                                    </span>
+                                    <span v-else class="text-[11px] text-slate-500">{{ t('classSystem.minOneHpNote') }}</span>
                                 </div>
                             </section>
 
@@ -253,12 +256,24 @@
                             <!-- ASI / Feat Choice -->
                             <section
                                 v-if="summary.isAsiLevel"
-                                class="rounded-2xl bg-amber-500/10 border border-amber-400/45 p-3.5 sm:p-4 space-y-2.5"
+                                class="rounded-2xl bg-amber-500/10 border border-amber-400/45 p-3.5 sm:p-4 space-y-3"
                             >
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">
                                         {{ t('featsSystem.asiModeToggleTitle', { level: summary.newClassLevel }) }}
                                     </h4>
+                                    <span
+                                        v-if="showAsiStepper"
+                                        class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1"
+                                        :class="
+                                            asiRemaining === 0
+                                                ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300'
+                                                : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                                        "
+                                    >
+                                        <span>{{ t('features.asiPointsRemainingLabel') }}:</span>
+                                        <span dir="ltr" class="font-mono inline-block">{{ asiRemaining }} / {{ asiBudget }}</span>
+                                    </span>
                                 </div>
 
                                 <div class="grid grid-cols-2 gap-2">
@@ -276,7 +291,7 @@
                                     </button>
                                     <button
                                         type="button"
-                                        @click="asiChoiceMode = 'feat'; featsModalOpen = true"
+                                        @click="asiChoiceMode = 'feat'; if (!pickedFeatPayload) featsModalOpen = true;"
                                         class="px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer"
                                         :class="
                                             asiChoiceMode === 'feat'
@@ -288,13 +303,10 @@
                                     </button>
                                 </div>
 
-                                <p v-if="asiChoiceMode === 'points'" class="text-xs text-slate-200">
-                                    {{ t('featsSystem.asiPointsHint') }}
-                                </p>
-
-                                <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                                <!-- Feat Header Row -->
+                                <div v-if="asiChoiceMode === 'feat'" class="flex flex-wrap items-center justify-between gap-2">
                                     <span v-if="pickedFeatPayload" class="text-xs font-bold text-emerald-300">
-                                        {{ t('featsSystem.asiFeatPickedBadge', { name: pickedFeatPayload.feat.name }) }}
+                                        {{ t('featsSystem.asiFeatPickedBadge', { name: pickedFeatDisplayName }) }}
                                     </span>
                                     <button
                                         type="button"
@@ -303,6 +315,122 @@
                                     >
                                         {{ pickedFeatPayload ? t('featsSystem.variantHumanChangeBtn') : t('featsSystem.asiChooseFeatBtn') }}
                                     </button>
+                                </div>
+
+                                <!-- Interactive + / - ASI Point Allocator (shared by ASI +2 and Half-Feat +1) -->
+                                <div v-if="showAsiStepper" class="space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                                        <span>
+                                            {{
+                                                asiChoiceMode === 'feat'
+                                                    ? t('features.halfFeatAsiHint')
+                                                    : t('features.asiAllocatorHint')
+                                            }}
+                                        </span>
+                                        <button
+                                            v-if="asiSpent > 0 && !statsLocked"
+                                            type="button"
+                                            @click="resetAsiAlloc"
+                                            class="text-[11px] font-bold text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer shrink-0"
+                                        >
+                                            {{ t('features.asiResetBtn') }}
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <div
+                                            v-for="ab in asiAbilityRows"
+                                            :key="ab.key"
+                                            class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition"
+                                            :class="
+                                                ab.added > 0
+                                                    ? 'bg-emerald-500/10 border-emerald-400/50'
+                                                    : ab.allowed
+                                                      ? 'bg-slate-950/75 border-slate-800/90'
+                                                      : 'bg-slate-950/40 border-slate-800/50 opacity-45'
+                                            "
+                                        >
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-xs font-bold text-white">{{ abilityDisplay(ab.key) }}</span>
+                                                    <span
+                                                        v-if="ab.added > 0"
+                                                        dir="ltr"
+                                                        class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 inline-block"
+                                                    >
+                                                        +{{ ab.added }}
+                                                    </span>
+                                                    <span
+                                                        v-else-if="ab.atCap && ab.allowed"
+                                                        dir="ltr"
+                                                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 inline-block"
+                                                    >
+                                                        MAX {{ ab.cap }}
+                                                    </span>
+                                                </div>
+                                                <div dir="ltr" class="font-mono text-[11px] text-slate-300 flex items-center gap-1.5 mt-0.5">
+                                                    <span :class="ab.added > 0 ? 'text-slate-400' : 'text-white font-bold'">{{ ab.base }}</span>
+                                                    <template v-if="ab.added > 0">
+                                                        <span class="text-emerald-400">→</span>
+                                                        <span class="text-emerald-300 font-bold">{{ ab.next }}</span>
+                                                    </template>
+                                                    <span class="text-slate-500">|</span>
+                                                    <span :class="ab.modChanged ? 'text-slate-400' : 'text-slate-300'">{{ formatSigned(ab.baseMod) }}</span>
+                                                    <template v-if="ab.modChanged">
+                                                        <span class="text-emerald-400">→</span>
+                                                        <span class="text-emerald-300 font-bold">{{ formatSigned(ab.nextMod) }}</span>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    :disabled="statsLocked || ab.added <= 0"
+                                                    @click="adjustAsiPoint(ab.key, -1)"
+                                                    class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                                    :aria-label="`-${ab.key.toUpperCase()}`"
+                                                >
+                                                    −
+                                                </button>
+                                                <span dir="ltr" class="w-4 text-center font-mono text-xs font-bold text-white inline-block">
+                                                    {{ ab.added }}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    :disabled="statsLocked || !ab.allowed || asiRemaining <= 0 || ab.next >= ab.cap"
+                                                    @click="adjustAsiPoint(ab.key, 1)"
+                                                    class="w-7 h-7 rounded-lg bg-amber-500/20 hover:bg-amber-500 border border-amber-400/50 text-amber-200 hover:text-slate-950 font-bold text-sm flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                                    :aria-label="`+${ab.key.toUpperCase()}`"
+                                                >
+                                                    +
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Live Derived Impact Callout -->
+                                    <div
+                                        v-if="asiImpactHints.length > 0"
+                                        class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-200 space-y-1"
+                                    >
+                                        <p v-for="(hint, idx) in asiImpactHints" :key="'impact-' + idx" class="font-semibold">
+                                            • {{ hint }}
+                                        </p>
+                                    </div>
+
+                                    <!-- Guard: Skip ASI for now -->
+                                    <label
+                                        v-if="!statsLocked && asiRemaining > 0 && asiChoiceMode === 'points'"
+                                        class="inline-flex items-center gap-2 text-xs text-amber-200 cursor-pointer pt-0.5"
+                                    >
+                                        <input
+                                            v-model="skipAsiForNow"
+                                            type="checkbox"
+                                            class="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
+                                        />
+                                        <span>{{ t('features.skipAsiForNowLabel') }}</span>
+                                    </label>
                                 </div>
 
                                 <p v-if="statsLocked" class="text-[11px] text-amber-300 font-semibold">
@@ -321,8 +449,8 @@
                                     }}
                                 </h4>
 
-                                <ul v-if="summary.featuresUnlocked.length > 0" class="space-y-1 text-xs text-slate-200 list-disc ps-5">
-                                    <li v-for="feat in summary.featuresUnlocked" :key="feat">
+                                <ul v-if="displayFeaturesUnlocked.length > 0" class="space-y-1 text-xs text-slate-200 list-disc ps-5">
+                                    <li v-for="feat in displayFeaturesUnlocked" :key="feat">
                                         {{ feat }}
                                     </li>
                                 </ul>
@@ -330,17 +458,9 @@
                                     {{ t('classSystem.noNewFeaturesNote') }}
                                 </p>
 
-                                <label
-                                    v-if="summary.featuresUnlocked.length > 0"
-                                    class="inline-flex items-center gap-2 text-xs text-slate-300 pt-1 cursor-pointer"
-                                >
-                                    <input
-                                        v-model="appendFeatures"
-                                        type="checkbox"
-                                        class="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
-                                    />
-                                    <span>{{ t('classSystem.appendFeaturesLabel') }}</span>
-                                </label>
+                                <p class="text-[11px] text-emerald-300/85">
+                                    {{ t('features.autoAddedHint') }}
+                                </p>
                             </section>
                         </template>
                     </div>
@@ -380,7 +500,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
 import FeatsModal from './FeatsModal.vue';
 import { useI18n } from '../composables/useI18n';
@@ -394,7 +514,13 @@ import {
 import { getAbilityModifier } from '../utils/sheetNormalizer';
 import { randomDie } from '../utils/rollHelpers';
 
-const { isRtl, t } = useI18n();
+const { isRtl, t, abilityDisplay } = useI18n();
+
+const ABILITY_ORDER = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const GENERIC_SUBCLASS_PLACEHOLDER_RE =
+    /\b(monastic tradition|primal path|sacred oath|divine domain|druid circle|martial archetype|roguish archetype|ranger archetype|sorcerous origin|otherworldly patron|arcane tradition|bard college|artificer specialist)\b.*feature$/i;
+
+const formatSigned = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
 const props = defineProps({
     open: { type: Boolean, default: false },
@@ -414,11 +540,16 @@ const selectedTarget = ref('');
 const hpMode = ref('average');
 const rolledRaw = ref(null);
 const selectedSubclassId = ref(null);
-const appendFeatures = ref(true);
 const homebrewOverride = ref(false);
 const asiChoiceMode = ref('points');
 const featsModalOpen = ref(false);
 const pickedFeatPayload = ref(null);
+const skipAsiForNow = ref(false);
+const asiAlloc = reactive({ str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 });
+
+const resetAsiAlloc = () => {
+    for (const k of ABILITY_ORDER) asiAlloc[k] = 0;
+};
 
 const normalizedExisting = computed(() =>
     Array.isArray(props.classes) && props.classes.length > 0
@@ -466,10 +597,11 @@ watch(
         hpMode.value = 'average';
         rolledRaw.value = null;
         selectedSubclassId.value = null;
-        appendFeatures.value = true;
         homebrewOverride.value = false;
         asiChoiceMode.value = 'points';
         pickedFeatPayload.value = null;
+        skipAsiForNow.value = false;
+        resetAsiAlloc();
     },
     { immediate: true }
 );
@@ -480,11 +612,37 @@ watch(selectedTarget, () => {
     homebrewOverride.value = false;
     asiChoiceMode.value = 'points';
     pickedFeatPayload.value = null;
+    skipAsiForNow.value = false;
+    resetAsiAlloc();
+});
+
+watch(asiChoiceMode, () => {
+    skipAsiForNow.value = false;
+    resetAsiAlloc();
+    if (asiChoiceMode.value === 'feat' && pickedFeatPayload.value?.asiAbility) {
+        const ab = pickedFeatPayload.value.asiAbility;
+        const allowed = pickedFeatPayload.value.feat?.asi_options || [];
+        if (allowed.includes(ab) && getAbilityCap(ab) > (Number(props.stats?.[ab]) || 10)) {
+            asiAlloc[ab] = 1;
+        }
+    }
 });
 
 const onSelectFeat = (payload) => {
     pickedFeatPayload.value = payload;
     asiChoiceMode.value = 'feat';
+    skipAsiForNow.value = false;
+    resetAsiAlloc();
+    const opts = payload?.feat?.asi_options || [];
+    if (opts.length > 0) {
+        const initial =
+            payload.asiAbility && opts.includes(payload.asiAbility)
+                ? payload.asiAbility
+                : opts[0];
+        if ((Number(props.stats?.[initial]) || 10) < getAbilityCap(initial)) {
+            asiAlloc[initial] = 1;
+        }
+    }
 };
 
 const parsedSelection = computed(() => {
@@ -552,7 +710,124 @@ const nextHitDiceInfo = computed(() =>
     calculateHitDiceAndHp(nextClassesPreview.value, props.stats?.con ?? 10)
 );
 
+const hasBarbarianPrimalChampion = computed(() =>
+    nextClassesPreview.value.some((e) => e.classId === 'barbarian' && (Number(e.level) || 0) >= 20)
+);
+
+const getAbilityCap = (key) =>
+    hasBarbarianPrimalChampion.value && (key === 'str' || key === 'con') ? 24 : 20;
+
+const halfFeatOptions = computed(() => {
+    if (asiChoiceMode.value !== 'feat') return null;
+    const opts = pickedFeatPayload.value?.feat?.asi_options;
+    return Array.isArray(opts) && opts.length > 0 ? opts : null;
+});
+
+const showAsiStepper = computed(() => {
+    if (!summary.value?.isAsiLevel) return false;
+    if (asiChoiceMode.value === 'points') return true;
+    return Boolean(halfFeatOptions.value);
+});
+
+const asiBudget = computed(() => (asiChoiceMode.value === 'feat' ? 1 : 2));
+
+const asiSpent = computed(() =>
+    ABILITY_ORDER.reduce((sum, k) => sum + (Number(asiAlloc[k]) || 0), 0)
+);
+
+const asiRemaining = computed(() => Math.max(0, asiBudget.value - asiSpent.value));
+
+const pickedFeatDisplayName = computed(() => {
+    const feat = pickedFeatPayload.value?.feat;
+    if (!feat) return '';
+    return isRtl.value && feat.name_fa ? feat.name_fa : feat.name;
+});
+
+const asiAbilityRows = computed(() =>
+    ABILITY_ORDER.map((key) => {
+        const base = Number(props.stats?.[key]) || 10;
+        const added = Number(asiAlloc[key]) || 0;
+        const cap = getAbilityCap(key);
+        const next = Math.min(cap, base + added);
+        const baseMod = getAbilityModifier(base);
+        const nextMod = getAbilityModifier(next);
+        const allowed = !halfFeatOptions.value || halfFeatOptions.value.includes(key);
+        return {
+            key,
+            base,
+            added,
+            next,
+            cap,
+            atCap: next >= cap,
+            baseMod,
+            nextMod,
+            modChanged: nextMod !== baseMod,
+            allowed,
+        };
+    })
+);
+
+const adjustAsiPoint = (key, delta) => {
+    if (props.statsLocked) return;
+    if (delta > 0) {
+        if (asiRemaining.value <= 0) return;
+        const allowed = !halfFeatOptions.value || halfFeatOptions.value.includes(key);
+        if (!allowed) return;
+        const base = Number(props.stats?.[key]) || 10;
+        const cap = getAbilityCap(key);
+        if (base + asiAlloc[key] >= cap) return;
+        asiAlloc[key] += 1;
+    } else if (delta < 0 && asiAlloc[key] > 0) {
+        asiAlloc[key] -= 1;
+    }
+};
+
 const conMod = computed(() => getAbilityModifier(props.stats?.con));
+const effectiveConAdded = computed(() =>
+    summary.value?.isAsiLevel && showAsiStepper.value && !props.statsLocked
+        ? Number(asiAlloc.con) || 0
+        : 0
+);
+const conModAfter = computed(() =>
+    getAbilityModifier((Number(props.stats?.con) || 10) + effectiveConAdded.value)
+);
+const conModDelta = computed(() => Math.max(0, conModAfter.value - conMod.value));
+const newTotalLevel = computed(() => totalCurrentLevel.value + 1);
+const retroactiveConHp = computed(() => conModDelta.value * newTotalLevel.value);
+
+const asiImpactHints = computed(() => {
+    if (!showAsiStepper.value || props.statsLocked) return [];
+    const hints = [];
+    if (conModDelta.value > 0) {
+        hints.push(
+            t('features.asiImpactConHp', {
+                hp: retroactiveConHp.value,
+                level: newTotalLevel.value,
+            })
+        );
+    }
+    const dexDelta =
+        getAbilityModifier((Number(props.stats?.dex) || 10) + (Number(asiAlloc.dex) || 0)) -
+        getAbilityModifier(props.stats?.dex);
+    if (dexDelta > 0) {
+        hints.push(t('features.asiImpactDex', { delta: dexDelta }));
+    }
+    const wisDelta =
+        getAbilityModifier((Number(props.stats?.wis) || 10) + (Number(asiAlloc.wis) || 0)) -
+        getAbilityModifier(props.stats?.wis);
+    if (wisDelta > 0) {
+        hints.push(t('features.asiImpactWis', { delta: wisDelta }));
+    }
+    return hints;
+});
+
+const displayFeaturesUnlocked = computed(() => {
+    if (!summary.value) return [];
+    return (summary.value.featuresUnlocked || []).filter(
+        (f) => !GENERIC_SUBCLASS_PLACEHOLDER_RE.test(String(f || '').trim())
+    );
+});
+
 const hpMaxBefore = computed(() => Math.max(1, Number(props.hp?.max) || 1));
 
 const avgHpGain = computed(() => {
@@ -567,6 +842,8 @@ const finalHpGain = computed(() => {
     }
     return avgHpGain.value;
 });
+
+const finalHpGainWithCon = computed(() => finalHpGain.value + retroactiveConHp.value);
 
 const rollHitDieForHp = () => {
     if (!targetClassObj.value) return;
@@ -588,28 +865,50 @@ const canConfirm = computed(() => {
     if (isNewMulticlass.value && !mcEligibility.value.eligible && !homebrewOverride.value) {
         return false;
     }
+    if (summary.value.isAsiLevel && !props.statsLocked) {
+        if (asiChoiceMode.value === 'points' && asiRemaining.value > 0 && !skipAsiForNow.value) {
+            return false;
+        }
+        if (asiChoiceMode.value === 'feat' && halfFeatOptions.value && asiRemaining.value > 0) {
+            return false;
+        }
+    }
     return true;
 });
 
 const confirmLevelUp = () => {
     if (!canConfirm.value || !summary.value) return;
-    const gain = finalHpGain.value;
-    const appendText =
-        appendFeatures.value && summary.value.featuresUnlocked.length > 0
-            ? `[${summary.value.className} ${summary.value.newClassLevel}] ${summary.value.featuresUnlocked.join(', ')}`
-            : '';
+    const gain = finalHpGainWithCon.value;
+
+    const cleanAsiAlloc =
+        summary.value.isAsiLevel && asiChoiceMode.value === 'points' && asiSpent.value > 0
+            ? { ...asiAlloc }
+            : null;
+
+    let finalFeatPayload = null;
+    if (summary.value.isAsiLevel && asiChoiceMode.value === 'feat' && pickedFeatPayload.value) {
+        const chosenHalfAsi = halfFeatOptions.value
+            ? ABILITY_ORDER.find((k) => asiAlloc[k] > 0) || pickedFeatPayload.value.asiAbility
+            : null;
+        finalFeatPayload = {
+            ...pickedFeatPayload.value,
+            asiAbility: chosenHalfAsi,
+        };
+    }
 
     emit('confirm', {
         updatedClasses: nextClassesPreview.value,
         className: isRtl.value ? summary.value.className_fa : summary.value.className,
         newClassLevel: summary.value.newClassLevel,
         hpGain: gain,
+        retroactiveConHp: retroactiveConHp.value,
         newMaxHp: hpMaxBefore.value + gain,
         newCurrentHp: (Number(props.hp?.current) || 0) + gain,
         hitDiceDisplay: nextHitDiceInfo.value.hitDiceDisplay,
         newProfBonus: summary.value.newProficiencyBonus,
-        appendFeaturesText: appendText,
-        pickedFeatPayload: summary.value.isAsiLevel && asiChoiceMode.value === 'feat' ? pickedFeatPayload.value : null,
+        appendFeaturesText: '',
+        asiAlloc: cleanAsiAlloc,
+        pickedFeatPayload: finalFeatPayload,
     });
     emit('close');
 };

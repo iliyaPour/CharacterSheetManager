@@ -169,6 +169,7 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         classes: normalizedClasses,
         class_resources_used: {},
         feats: [],
+        custom_features: [],
         infusions: [],
         invocations: [],
         pact_boon: null,
@@ -393,6 +394,12 @@ export const normalizeSheetData = (
             ? incoming.feats.map((f, idx) => ({
                   ...f,
                   uid: f?.uid || `feat-loaded-${idx}-${Date.now()}`,
+              }))
+            : [],
+        custom_features: Array.isArray(incoming.custom_features)
+            ? incoming.custom_features.map((cf, idx) => ({
+                  ...cf,
+                  uid: cf?.uid || `cf-loaded-${idx}-${Date.now()}`,
               }))
             : [],
         infusions: Array.isArray(incoming.infusions)
