@@ -208,7 +208,8 @@
                     </button>
                     <p
                         v-if="detailsOpen"
-                        class="mt-1.5 text-xs text-slate-300 leading-relaxed rounded-xl bg-slate-900/70 border border-slate-800/80 px-3 py-2"
+                        :dir="spellDescriptionDir"
+                        class="mt-1.5 text-xs text-slate-300 leading-relaxed text-start rounded-xl bg-slate-900/70 border border-slate-800/80 px-3 py-2"
                     >
                         {{ spellDescription }}
                     </p>
@@ -287,7 +288,7 @@ import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateSpellEffects } from '../utils/spellCalc';
 
-const { isRtl, t, localizeItemDesc, localizeDamageType } = useI18n();
+const { isRtl, t, localizeDamageType } = useI18n();
 
 const props = defineProps({
     spell: {
@@ -327,10 +328,17 @@ const selectedCastLevel = ref(baseLevel.value);
 const detailsOpen = ref(false);
 
 const spellDescription = computed(() => {
-    if (isRtl.value && props.spell?.description_fa) {
-        return props.spell.description_fa;
+    if (isRtl.value) {
+        return props.spell?.description_fa || props.spell?.description || '';
     }
-    return localizeItemDesc(props.spell);
+    return props.spell?.description || props.spell?.description_fa || '';
+});
+
+const spellDescriptionDir = computed(() => {
+    if (isRtl.value && props.spell?.description_fa) return 'rtl';
+    if (!isRtl.value && props.spell?.description) return 'ltr';
+    if (props.spell?.description_fa && !props.spell?.description) return 'rtl';
+    return 'ltr';
 });
 
 watch(baseLevel, (nextBase) => {

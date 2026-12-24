@@ -202,6 +202,7 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
                         ...canon,
                         ...sp,
                         name_fa: canon.name_fa || sp.name_fa || null,
+                        description: canon.description || sp.description || null,
                         description_fa: canon.description_fa || sp.description_fa || null,
                         damage_dice: canon.damage_dice ?? sp.damage_dice ?? null,
                         damage_type: canon.damage_type ?? sp.damage_type ?? null,

@@ -367,16 +367,12 @@
 
                                             <!-- Bilingual Description Preview -->
                                             <p
-                                                v-if="isRtl && spell.description_fa"
-                                                class="text-[11px] text-slate-300/90 leading-relaxed line-clamp-3"
+                                                v-if="getSpellDescription(spell)"
+                                                :dir="getSpellDescriptionDir(spell)"
+                                                class="text-[11px] leading-relaxed text-start line-clamp-3"
+                                                :class="isRtl ? 'text-slate-300/90' : 'text-slate-400'"
                                             >
-                                                {{ spell.description_fa }}
-                                            </p>
-                                            <p
-                                                v-else-if="spell.description"
-                                                class="text-[11px] text-slate-400 leading-relaxed line-clamp-2"
-                                            >
-                                                {{ spell.description }}
+                                                {{ getSpellDescription(spell) }}
                                             </p>
                                         </div>
 
@@ -826,6 +822,7 @@ const filteredSpells = computed(() => {
             (spell.description && spell.description.toLowerCase().includes(q)) ||
             String(spell.school || '').toLowerCase().includes(q) ||
             (schoolMeta?.name_fa && schoolMeta.name_fa.toLowerCase().includes(q)) ||
+            (spell.casting_time && spell.casting_time.toLowerCase().includes(q)) ||
             (spell.casting_time_fa && spell.casting_time_fa.toLowerCase().includes(q)) ||
             (spell.yadollah_page && String(spell.yadollah_page).includes(q)) ||
             (Array.isArray(spell.subclasses) &&
@@ -887,6 +884,20 @@ const localizedRange = (spell) =>
 
 const localizedDuration = (spell) =>
     isRtl.value && spell.duration_fa ? spell.duration_fa : spell.duration || '';
+
+const getSpellDescription = (spell) => {
+    if (isRtl.value) {
+        return spell?.description_fa || spell?.description || '';
+    }
+    return spell?.description || spell?.description_fa || '';
+};
+
+const getSpellDescriptionDir = (spell) => {
+    if (isRtl.value && spell?.description_fa) return 'rtl';
+    if (!isRtl.value && spell?.description) return 'ltr';
+    if (spell?.description_fa && !spell?.description) return 'rtl';
+    return 'ltr';
+};
 
 const formatComponents = (comps) => {
     if (Array.isArray(comps)) return comps.join(', ');
