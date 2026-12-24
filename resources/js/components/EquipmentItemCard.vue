@@ -1,6 +1,6 @@
 <template>
     <div
-        class="rounded-2xl border p-3.5 sm:p-4 transition text-start"
+        class="rounded-2xl border p-3.5 sm:p-4 transition text-start min-w-0 max-w-full overflow-hidden @container"
         :class="
             primaryActionLocked && isBonusOrReaction
                 ? 'bg-sky-950/25 border-sky-400/80 ring-2 ring-sky-400/65 shadow-[0_0_24px_-6px_rgba(56,189,248,0.65)]'
@@ -11,39 +11,39 @@
                     : 'bg-slate-950/60 border-slate-800/90 hover:border-slate-700'
         "
     >
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
-            <!-- Left: Item Identity & Badges -->
-            <div class="space-y-2 min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    <h4 class="font-display font-bold text-sm sm:text-base text-white break-words min-w-0">
+        <div class="flex flex-col gap-3 min-w-0">
+            <!-- Band 1: Item Identity, Badges & Calculated Stats -->
+            <div class="space-y-2 min-w-0 w-full">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                    <h4 class="font-display font-bold text-sm sm:text-base text-white break-words min-w-0 max-w-full">
                         {{ localizeItemName(item) }}
                     </h4>
 
                     <span
                         v-if="item.magic_bonus"
                         dir="ltr"
-                        class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 inline-block tabular-nums"
+                        class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 inline-block tabular-nums whitespace-nowrap shrink-0"
                     >
                         {{ formatSignedMod(item.magic_bonus) }}
                     </span>
 
                     <span
                         v-if="item.silvered || (item.properties || []).includes('silvered')"
-                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/15 border border-slate-300/40 text-slate-200"
+                        class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/15 border border-slate-300/40 text-slate-200 whitespace-nowrap shrink-0"
                     >
                         {{ t('traits.silveredLabel') }}
                     </span>
 
                     <span
                         v-if="!compact"
-                        class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300"
+                        class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300 whitespace-nowrap shrink-0"
                     >
                         {{ localizeItemType(item.type) }}
                     </span>
 
                     <span
                         v-if="!compact"
-                        class="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                        class="text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0"
                         :class="sourceBadgeClass"
                     >
                         {{ sourceLabel }}
@@ -52,30 +52,30 @@
                     <span
                         v-if="armorFormulaBadge"
                         dir="ltr"
-                        class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 inline-block tabular-nums"
+                        class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 inline-block tabular-nums whitespace-nowrap shrink-0"
                     >
                         {{ armorFormulaBadge }}
                     </span>
 
                     <span
                         v-if="item.stealth_disadvantage"
-                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300"
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 whitespace-nowrap shrink-0"
                     >
-                        <AppIcon name="alert" icon-class="w-3 h-3" />
+                        <AppIcon name="alert" icon-class="w-3 h-3 shrink-0" />
                         <span>{{ t('equipment.stealthDisadvBadge') }}</span>
                     </span>
 
                     <span
                         v-if="lowStrWarning"
-                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300"
+                        class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/35 text-rose-300 whitespace-nowrap shrink-0"
                     >
-                        <AppIcon name="alert" icon-class="w-3 h-3" />
+                        <AppIcon name="alert" icon-class="w-3 h-3 shrink-0" />
                         <span>{{ t('equipment.strMinTag', { min: item.str_min }) }}</span>
                     </span>
 
                     <span
                         v-if="item.yadollah_page && !compact"
-                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400"
+                        class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 whitespace-nowrap shrink-0"
                     >
                         <span v-if="isRtl">ص </span>
                         <span v-else>p. </span>
@@ -86,11 +86,11 @@
                 <!-- Live Calculated Combat / Consumable Readout -->
                 <div
                     v-if="calc.isWeaponLike || calc.damageFormula || item.effect_dice"
-                    class="flex flex-wrap items-center gap-2 text-xs"
+                    class="flex flex-wrap items-center gap-2 text-xs min-w-0"
                 >
                     <span
                         v-if="calc.isWeaponLike"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 whitespace-nowrap shrink-0"
                     >
                         <span class="text-slate-400">{{ t('equipment.attackLabel') }}:</span>
                         <strong dir="ltr" class="font-mono font-bold text-amber-300 inline-block tabular-nums">
@@ -103,7 +103,7 @@
 
                     <span
                         v-if="calc.damageFormula"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-200"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-200 whitespace-nowrap shrink-0"
                     >
                         <span class="text-rose-300/80">{{ t('equipment.damageLabel') }}:</span>
                         <strong dir="ltr" class="font-mono font-bold text-rose-300 inline-block tabular-nums">
@@ -116,7 +116,7 @@
 
                     <span
                         v-if="item.effect_dice"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap shrink-0"
                         :class="
                             isHealingConsumable
                                 ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'
@@ -131,7 +131,7 @@
 
                     <span
                         v-if="item.range_normal"
-                        class="text-[11px] font-mono text-sky-300 px-2 py-0.5 rounded bg-slate-900 border border-slate-800"
+                        class="text-[11px] font-mono text-sky-300 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 whitespace-nowrap shrink-0"
                     >
                         {{ t('equipment.rangeLabel', { normal: item.range_normal, long: item.range_long || item.range_normal }) }}
                     </span>
@@ -140,34 +140,34 @@
                 <!-- Properties, Weight & Description -->
                 <div
                     v-if="(item.properties?.length || item.weight_lb || localizeItemDesc(item)) && (!compact || item.properties?.length)"
-                    class="space-y-1.5"
+                    class="space-y-1.5 min-w-0"
                 >
                     <div v-if="item.properties?.length || (!compact && item.weight_lb)" class="flex flex-wrap items-center gap-1">
                         <span
                             v-for="prop in item.properties || []"
                             :key="prop"
                             :title="propertyDescription(prop)"
-                            class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 cursor-help"
+                            class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 cursor-help whitespace-nowrap shrink-0"
                         >
                             {{ propertyName(prop) }}
                         </span>
 
                         <span
                             v-if="!compact && item.weight_lb"
-                            class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400"
+                            class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 whitespace-nowrap shrink-0"
                         >
                             {{ t('equipment.weightLb', { weight: Number(((Number(item.weight_lb) || 0) * (Number(item.quantity) || 1)).toFixed(2)) }) }}
                         </span>
                     </div>
 
-                    <p v-if="!compact && localizeItemDesc(item)" class="text-xs text-slate-400 leading-relaxed">
+                    <p v-if="!compact && localizeItemDesc(item)" class="text-xs text-slate-400 leading-relaxed break-words">
                         {{ localizeItemDesc(item) }}
                     </p>
                 </div>
             </div>
 
-            <!-- Right: Roll Buttons & Controls -->
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <!-- Band 2: Action Controls Bar (wraps cleanly inside narrow columns) -->
+            <div class="w-full min-w-0 flex flex-wrap items-center gap-2 pt-2.5 border-t border-slate-800/75">
                 <!-- Single Unified Roll Button (Attack + Damage) -->
                 <button
                     v-if="calc.isWeaponLike || calc.parsedDice"
@@ -302,7 +302,7 @@
                             dir="ltr"
                             min="-5"
                             max="20"
-                            class="w-10 text-center bg-slate-950 border border-slate-800 rounded py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-500"
+                            class="w-16 text-center bg-slate-950 border border-slate-800 rounded py-0.5 text-[11px] font-mono text-amber-300 focus:outline-none focus:border-amber-500"
                         />
                     </div>
 

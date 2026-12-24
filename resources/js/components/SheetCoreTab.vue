@@ -479,14 +479,21 @@
                             dir="ltr"
                             class="w-16 text-center bg-transparent font-mono text-xl font-extrabold tabular-nums text-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-lg mt-1"
                             :aria-label="t('sheet.speedAria')"
+                            :title="speedTooltipText"
                         />
                         <span class="text-[9px] font-mono text-slate-500 mt-0.5">{{ t('sheet.speedUnit') }}</span>
                         <span
-                            v-if="exhaustionEffects.speedMultiplier < 1"
+                            v-if="derivedStats.effectiveSpeed !== derivedStats.baseSpeed"
                             dir="ltr"
-                            class="mt-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-200 inline-block"
+                            class="mt-1 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border inline-block"
+                            :class="
+                                derivedStats.effectiveSpeed < derivedStats.baseSpeed
+                                    ? 'bg-rose-500/20 border-rose-500/40 text-rose-200'
+                                    : 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                            "
+                            :title="speedTooltipText"
                         >
-                            {{ t('rulesSystem.effectiveSpeedLabel') }}: {{ effectiveSpeed }} {{ t('sheet.speedUnit') }}
+                            {{ derivedStats.effectiveSpeed }} {{ t('sheet.speedUnit') }}
                         </span>
                     </div>
                 </div>
@@ -1663,7 +1670,7 @@ import WarlockInvocationsPanel from './WarlockInvocationsPanel.vue';
 import { useI18n } from '../composables/useI18n';
 import { YADOLLAH_FEATS } from '../data/yadollahFeats';
 import { parseDiceExpression } from '../utils/combatCalc';
-import { buildClassResources } from '../utils/classUtils';
+import { buildClassResources, computeDerivedClassStats } from '../utils/classUtils';
 import { CURRENCY_RATES, calculateArmorClass } from '../data/yadollahEquipment';
 import { getExhaustionEffects, getCoverBonus } from '../data/yadollahRules';
 import {
@@ -1679,7 +1686,7 @@ import {
     getCarryingCapacity,
 } from '../utils/sheetNormalizer';
 
-const { isRtl, t, abilityLabel, skillLabel } = useI18n();
+const { isRtl, t, abilityLabel, skillLabel, localizeDamageType } = useI18n();
 
 const props = defineProps({
     data: {
@@ -1820,6 +1827,16 @@ const breathWeaponUsed = computed({
     },
 });
 
+const derivedStats = computed(() =>
+    computeDerivedClassStats({ data: props.data, level: props.level })
+);
+
+const speedTooltipText = computed(() =>
+    derivedStats.value.speedBreakdown
+        .map((row) => `${row.label}: ${row.source === 'base' ? row.value : (row.value >= 0 ? `+${row.value}` : row.value)} ft`)
+        .join(' | ')
+);
+
 const hasEldritchAdept = computed(() =>
     (props.data.feats || []).some((f) => f.id === 'eldritch-adept')
 );
@@ -1915,6 +1932,8 @@ const effectiveTraitPills = computed(() => {
         pushPill('resistances', 'all', true);
         pushPill('immunities', 'poison', true);
     }
+    for (const tk of derivedStats.value.passiveResistances || []) pushPill('resistances', tk, true);
+    for (const tk of derivedStats.value.passiveImmunities || []) pushPill('immunities', tk, true);
     for (const tk of props.data.damage_traits?.immunities || []) pushPill('immunities', tk, false);
     for (const tk of props.data.damage_traits?.resistances || []) pushPill('resistances', tk, false);
     for (const tk of props.data.damage_traits?.vulnerabilities || []) pushPill('vulnerabilities', tk, false);

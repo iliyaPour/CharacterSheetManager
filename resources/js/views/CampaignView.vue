@@ -391,7 +391,12 @@
                             </div>
 
                             <div class="flex items-start gap-3 min-w-0">
-                                <div class="w-12 h-12 rounded-2xl bg-slate-950 border border-amber-500/30 overflow-hidden flex items-center justify-center shrink-0">
+                                <button
+                                    type="button"
+                                    @click="sheet.avatar_url ? openPortraitLightbox(sheet.avatar_url, sheet.name) : null"
+                                    class="w-12 h-12 rounded-2xl bg-slate-950 border border-amber-500/30 overflow-hidden flex items-center justify-center shrink-0"
+                                    :class="sheet.avatar_url ? 'cursor-zoom-in hover:border-amber-400 transition' : 'cursor-default'"
+                                >
                                     <img
                                         v-if="sheet.avatar_url"
                                         :src="sheet.avatar_url"
@@ -401,7 +406,7 @@
                                     <span v-else class="font-display text-lg font-bold text-amber-300 uppercase">
                                         {{ sheet.name?.charAt(0) || 'H' }}
                                     </span>
-                                </div>
+                                </button>
                                 <div class="min-w-0 flex-1">
                                     <h3
                                         class="font-display text-lg font-bold text-white transition truncate"
@@ -420,26 +425,41 @@
                                 </div>
                             </div>
 
-                            <!-- Live HP Bar & AC Shield (when viewable) -->
+                            <!-- Live HP Bar & AC Shield (respecting unified player_hp_visibility + players_can_view_sheets) -->
                             <div
                                 v-if="sheet.can_view !== false"
                                 class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center gap-3"
                             >
-                                <div class="flex-1 min-w-0 space-y-1.5">
+                                <div v-if="sheet.hp_visibility !== 'hidden' && sheet.hp_visibility !== 'status'" class="flex-1 min-w-0 space-y-1.5">
                                     <div class="flex items-center justify-between text-xs">
                                         <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
                                             <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
                                             <span>{{ t('campaign.hpShort') }}</span>
                                         </span>
                                         <span dir="ltr" class="font-mono font-bold tabular-nums inline-block text-slate-200">
-                                            {{ sheet.data?.hp?.current ?? 10 }} / {{ sheet.data?.hp?.max ?? 10 }}
+                                            {{ sheet.hp_current ?? sheet.data?.hp?.current ?? 10 }} / {{ sheet.hp_max ?? sheet.data?.hp?.max ?? 10 }}
                                         </span>
                                     </div>
                                     <HpBar
-                                        :current="sheet.data?.hp?.current ?? 10"
-                                        :max="sheet.data?.hp?.max ?? 10"
+                                        :current="sheet.hp_current ?? sheet.data?.hp?.current ?? 10"
+                                        :max="sheet.hp_max ?? sheet.data?.hp?.max ?? 10"
                                         compact
                                     />
+                                </div>
+                                <div v-else-if="sheet.hp_visibility === 'status'" class="flex-1 min-w-0 flex items-center justify-between gap-2">
+                                    <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                        <AppIcon name="heart" icon-class="w-3.5 h-3.5 text-rose-400/80 shrink-0" />
+                                        <span>{{ t('campaign.healthStatusLabel') }}</span>
+                                    </span>
+                                    <span
+                                        class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border"
+                                        :class="healthStatusMeta(sheet.health_status).class"
+                                    >
+                                        {{ healthStatusMeta(sheet.health_status).label }}
+                                    </span>
+                                </div>
+                                <div v-else class="flex-1 min-w-0 text-xs text-slate-500 italic">
+                                    {{ t('combat.hpHiddenLabel') }}
                                 </div>
 
                                 <div class="shrink-0 w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col items-center justify-center text-sky-300">
@@ -452,9 +472,29 @@
                                 </div>
                             </div>
 
-                            <!-- Generalized Status Badge (when hidden by DM) -->
+                            <!-- Locked Sheet HP Display (strictly follows combat_settings.player_hp_visibility; AC/sheet stay hidden) -->
                             <div
-                                v-else
+                                v-else-if="sheet.hp_visibility === 'exact' && sheet.hp_max !== null && sheet.hp_max !== undefined"
+                                class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 space-y-1.5"
+                            >
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="inline-flex items-center gap-1 text-rose-400 font-semibold">
+                                        <AppIcon name="heart" icon-class="w-3.5 h-3.5" />
+                                        <span>{{ t('campaign.hpShort') }}</span>
+                                    </span>
+                                    <span dir="ltr" class="font-mono font-bold tabular-nums inline-block text-slate-200">
+                                        {{ sheet.hp_current ?? 0 }} / {{ sheet.hp_max ?? 1 }}
+                                    </span>
+                                </div>
+                                <HpBar
+                                    :current="sheet.hp_current ?? 0"
+                                    :max="sheet.hp_max ?? 1"
+                                    compact
+                                />
+                            </div>
+
+                            <div
+                                v-else-if="sheet.hp_visibility !== 'hidden'"
                                 class="rounded-xl bg-slate-950/80 border border-slate-800/80 p-3 flex items-center justify-between gap-2"
                             >
                                 <span class="inline-flex items-center gap-1.5 text-xs text-slate-400">
@@ -730,6 +770,13 @@
             @started="onCombatStarted"
         />
 
+        <ImageLightboxModal
+            :open="portraitLightbox.open"
+            :src="portraitLightbox.src"
+            :title="portraitLightbox.title"
+            @close="portraitLightbox.open = false"
+        />
+
         <!-- Guided Character Creation Wizard -->
         <CharacterWizardModal
             :open="wizardOpen"
@@ -766,6 +813,7 @@ import HpBar from '../components/HpBar.vue';
 import CampaignItemModal from '../components/CampaignItemModal.vue';
 import CampaignMonsterModal from '../components/CampaignMonsterModal.vue';
 import StartCombatModal from '../components/StartCombatModal.vue';
+import ImageLightboxModal from '../components/ImageLightboxModal.vue';
 import CombatQueueStrip from '../components/CombatQueueStrip.vue';
 import CampaignRollFeed from '../components/CampaignRollFeed.vue';
 import CampaignMediaPanel from '../components/CampaignMediaPanel.vue';
@@ -887,6 +935,14 @@ const combatActive = ref(false);
 const combatRefreshNonce = ref(0);
 
 const combatEnabled = computed(() => campaign.value?.combat_settings?.enabled !== false);
+
+const portraitLightbox = reactive({ open: false, src: '', title: '' });
+const openPortraitLightbox = (src, title) => {
+    if (!src) return;
+    portraitLightbox.src = src;
+    portraitLightbox.title = title || '';
+    portraitLightbox.open = true;
+};
 
 const onCombatStateChange = ({ active }) => {
     combatActive.value = Boolean(active);

@@ -7,7 +7,7 @@
                     <span>{{ t('featsSystem.invocationsTitle') }}</span>
                 </h3>
                 <span dir="ltr" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-violet-200 inline-block">
-                    {{ t('featsSystem.invocationsKnownBadge', { used: invocations.length, max: maxInvocations }) }}
+                    {{ t('featsSystem.invocationsKnownBadge', { used: (invocations || []).length, max: maxInvocations }) }}
                 </span>
             </div>
 
@@ -40,7 +40,7 @@
         </div>
 
         <!-- Learned Invocations List -->
-        <div v-if="invocations.length > 0" class="space-y-2">
+        <div v-if="(invocations || []).length > 0" class="space-y-2">
             <div
                 v-for="inv in invocations"
                 :key="inv.uid"
@@ -205,7 +205,7 @@ const maxInvocations = computed(() => {
     return base + (props.hasEldritchAdept ? 1 : 0);
 });
 
-const alreadyOwned = (id) => props.invocations.some((i) => i.id === id);
+const alreadyOwned = (id) => (Array.isArray(props.invocations) ? props.invocations : []).some((i) => i.id === id);
 
 const isSpellKnown = (spellName) => {
     const norm = String(spellName || '').trim().toLowerCase();

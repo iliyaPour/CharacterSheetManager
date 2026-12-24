@@ -1114,6 +1114,7 @@
                     :data="form.data"
                     :spell-stats="spellStats"
                     :sorted-spells="sortedSpells"
+                    :total-level="Number(form.level) || 1"
                     :can-edit="canEdit"
                     :primary-action-locked="hasPrimaryActionDrafted"
                     @select-casting-ability="selectCastingAbility"
@@ -1267,29 +1268,12 @@
             @select="handleSelectFeat"
         />
         <!-- Portrait Lightbox Preview -->
-        <Teleport to="body">
-            <div
-                v-if="avatarPreviewOpen && avatarUrl"
-                class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/88 backdrop-blur-md"
-                @click.self="avatarPreviewOpen = false"
-            >
-                <div class="relative max-w-lg w-full flex flex-col items-center gap-3">
-                    <button
-                        type="button"
-                        @click="avatarPreviewOpen = false"
-                        class="self-end p-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-white cursor-pointer"
-                        :aria-label="t('media.lightboxClose')"
-                    >
-                        <AppIcon name="x" icon-class="w-4 h-4" />
-                    </button>
-                    <img
-                        :src="avatarUrl"
-                        :alt="form.name || 'Character portrait'"
-                        class="max-h-[80dvh] max-w-full rounded-2xl border border-amber-500/40 shadow-2xl object-contain"
-                    />
-                </div>
-            </div>
-        </Teleport>
+        <ImageLightboxModal
+            :open="avatarPreviewOpen && Boolean(avatarUrl)"
+            :src="avatarUrl || ''"
+            :title="form.name || ''"
+            @close="avatarPreviewOpen = false"
+        />
 
         <!-- Multi-Element Spell Damage Picker Modal (e.g. Chromatic Orb) -->
         <Teleport to="body">
@@ -1354,6 +1338,7 @@ import LevelUpModal from '../components/LevelUpModal.vue';
 import CharacterWizardModal from '../components/CharacterWizardModal.vue';
 import RaceBackgroundPickerModal from '../components/RaceBackgroundPickerModal.vue';
 import FeatsModal from '../components/FeatsModal.vue';
+import ImageLightboxModal from '../components/ImageLightboxModal.vue';
 import { applyFeatToSheetData } from '../utils/featEffects';
 import { YADOLLAH_SPELLS } from '../data/yadollahSpells';
 import { YADOLLAH_RACES } from '../data/yadollahRacesBackgrounds';
@@ -1370,6 +1355,7 @@ import {
     calculateSpellSlots,
 } from '../data/yadollahClasses';
 import {
+    parseClassStringToEntries,
     formatClassesSummaryString,
     getTotalClassLevel,
     getClassDisplayBadges,
@@ -1966,7 +1952,13 @@ const autoFillSpellSlots = () => {
 
 const syncSlotsFromClasses = () => {
     if (!canEdit.value || !form.data.spellbook) return;
-    const entries = form.data.classes || [];
+    let entries = Array.isArray(form.data.classes) ? form.data.classes : [];
+    if (entries.length === 0 && form.class) {
+        entries = parseClassStringToEntries(form.class, form.level);
+        if (entries.length > 0) {
+            form.data.classes = entries;
+        }
+    }
     if (entries.length === 0) {
         autoFillSpellSlots();
         return;
@@ -1978,6 +1970,26 @@ const syncSlotsFromClasses = () => {
     );
     form.data.spellbook.slots = synced.slots;
     form.data.spellbook.pact_magic = synced.pactMagic;
+
+    const hasStandard = Object.values(synced.slots || {}).some((s) => Number(s?.max) > 0);
+    if (synced.hasPactMagic && synced.pactMagic.max > 0) {
+        if (hasStandard) {
+            toast?.success(
+                t('spells.multiclassPactSyncedToast', {
+                    count: synced.pactMagic.max,
+                    level: synced.pactMagic.slot_level,
+                })
+            );
+        } else {
+            toast?.success(
+                t('spells.warlockPactSyncedToast', {
+                    count: synced.pactMagic.max,
+                    level: synced.pactMagic.slot_level,
+                })
+            );
+        }
+        return;
+    }
     toast?.success(t('classSystem.slotsSyncedToast'));
 };
 
@@ -2595,7 +2607,8 @@ const rollSpellDamage = async (payload) => {
     const spell = payload?.spell || payload;
     const castLevel = payload?.castLevel ?? spell?.level;
     const actionType = payload?.actionType || resolveSpellActionType(spell);
-    const effects = calculateSpellEffects(spell, spellStats.value, castLevel);
+    const totalLvl = Math.max(1, Number(form.level) || 1);
+    const effects = calculateSpellEffects(spell, spellStats.value, castLevel, totalLvl, form.data);
 
     const isPrimaryCombatAction = isMyCombatTurn.value && actionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
@@ -2745,6 +2758,8 @@ const castSpell = async (payload) => {
         }
     }
     const baseLevel = Math.max(0, Number(spell?.level) || 0);
+    const asRitual = Boolean(payload?.asRitual) && Boolean(spell?.ritual);
+    const isFree = baseLevel === 0 || Boolean(spell?.at_will) || Boolean(spell?.free_cast) || asRitual;
     const effectiveLevel =
         baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(payload?.castLevel ?? baseLevel) || baseLevel));
 
@@ -2752,13 +2767,36 @@ const castSpell = async (payload) => {
     const isPrimaryCombatAction = isMyCombatTurn.value && spellActionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    if (canEdit.value && !spell.at_will && effectiveLevel >= 1 && form.data.spellbook?.slots) {
-        const slot = form.data.spellbook.slots[String(effectiveLevel)];
-        if (slot && slot.max > 0 && slot.used < slot.max) {
-            slot.used += 1;
+    // Zero-slot cast guard for leveled spells (runs BEFORE dice roll, slot deduction, concentration, or combat draft)
+    let deductSource = null;
+    if (canEdit.value && !isFree && effectiveLevel >= 1) {
+        const stdSlot = form.data.spellbook?.slots?.[String(effectiveLevel)];
+        const stdLeft = stdSlot ? Math.max(0, (Number(stdSlot.max) || 0) - (Number(stdSlot.used) || 0)) : 0;
+        const pact = form.data.spellbook?.pact_magic;
+        const pactMax = Number(pact?.max) || 0;
+        const pactLvl = Number(pact?.slot_level) || 0;
+        const pactLeft = Math.max(0, pactMax - (Number(pact?.used) || 0));
+
+        if (payload?.usePactSlot && pactMax > 0 && effectiveLevel === pactLvl && pactLeft > 0) {
+            deductSource = 'pact';
+        } else if (stdLeft > 0) {
+            deductSource = 'standard';
+        } else if (pactMax > 0 && effectiveLevel === pactLvl && pactLeft > 0) {
+            deductSource = 'pact';
         } else {
-            toast?.warning(t('spells.noSlotsRemainingToast', { level: effectiveLevel }));
+            toast?.warning(t('spells.noSlotsWarningToast', { level: effectiveLevel }));
+            return;
         }
+    }
+
+    if (canEdit.value && deductSource === 'pact' && form.data.spellbook?.pact_magic) {
+        form.data.spellbook.pact_magic.used = Math.min(
+            Number(form.data.spellbook.pact_magic.max) || 0,
+            (Number(form.data.spellbook.pact_magic.used) || 0) + 1
+        );
+    } else if (canEdit.value && deductSource === 'standard' && form.data.spellbook?.slots) {
+        const slot = form.data.spellbook.slots[String(effectiveLevel)];
+        if (slot) slot.used += 1;
     }
 
     // Track active Concentration spell on sheet
@@ -2780,7 +2818,8 @@ const castSpell = async (payload) => {
         }
     }
 
-    const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel);
+    const totalLvl = Math.max(1, Number(form.level) || 1);
+    const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel, totalLvl, form.data);
 
     // 1. Spell Attack (+ optional paired damage rolled together in a single card)
     if (effects.hasAttackRoll) {

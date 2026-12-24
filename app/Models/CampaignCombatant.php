@@ -10,6 +10,8 @@ class CampaignCombatant extends Model
         'combat_id',
         'character_sheet_id',
         'monster_id',
+        'role',
+        'owner_sheet_id',
         'name',
         'is_monster',
         'is_boss',
@@ -25,6 +27,8 @@ class CampaignCombatant extends Model
         'notes',
         'avatar_url',
         'is_hidden',
+        'follow_owner_turn',
+        'skip_turn',
         'action_used',
         'bonus_used',
         'reaction_used',
@@ -40,6 +44,8 @@ class CampaignCombatant extends Model
         'hp_max' => 10,
         'ac' => 10,
         'is_hidden' => false,
+        'follow_owner_turn' => false,
+        'skip_turn' => false,
         'action_used' => false,
         'bonus_used' => false,
         'reaction_used' => false,
@@ -60,6 +66,8 @@ class CampaignCombatant extends Model
         'vulnerabilities' => 'array',
         'condition_immunities' => 'array',
         'is_hidden' => 'boolean',
+        'follow_owner_turn' => 'boolean',
+        'skip_turn' => 'boolean',
         'action_used' => 'boolean',
         'bonus_used' => 'boolean',
         'reaction_used' => 'boolean',
@@ -79,5 +87,10 @@ class CampaignCombatant extends Model
     public function monster()
     {
         return $this->belongsTo(CampaignMonster::class, 'monster_id');
+    }
+
+    public function ownerSheet()
+    {
+        return $this->belongsTo(CharacterSheet::class, 'owner_sheet_id');
     }
 }

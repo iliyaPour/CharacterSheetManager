@@ -7,7 +7,7 @@
                     <span>{{ t('featsSystem.infusionsTitle') }}</span>
                 </h3>
                 <span dir="ltr" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-300 inline-block">
-                    {{ t('featsSystem.infusionsKnownBadge', { used: infusions.length, max: maxKnown }) }}
+                    {{ t('featsSystem.infusionsKnownBadge', { used: (infusions || []).length, max: maxKnown }) }}
                 </span>
                 <span dir="ltr" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 inline-block">
                     {{ t('featsSystem.infusionsActiveBadge', { used: activeCount, max: maxActive }) }}
@@ -24,7 +24,7 @@
             </button>
         </div>
 
-        <div v-if="infusions.length > 0" class="space-y-2">
+        <div v-if="(infusions || []).length > 0" class="space-y-2">
             <div
                 v-for="item in infusions"
                 :key="item.uid"
@@ -258,7 +258,7 @@ const maxActive = computed(() => {
     const idx = Math.max(0, Math.min(19, (Number(props.artificerLevel) || 2) - 1));
     return Number(artificerCls?.class_resources?.infused_items?.[idx] ?? 2);
 });
-const activeCount = computed(() => props.infusions.filter((i) => i.active).length);
+const activeCount = computed(() => (Array.isArray(props.infusions) ? props.infusions : []).filter((i) => i.active).length);
 
 const availableReplicateTiers = computed(() =>
     ['2', '6', '10', '14']

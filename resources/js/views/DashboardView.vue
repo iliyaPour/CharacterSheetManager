@@ -351,7 +351,12 @@
 
                         <!-- Identity & Race/Class Tags -->
                         <div class="flex items-start gap-3 min-w-0">
-                            <div class="w-12 h-12 rounded-2xl bg-slate-950 border border-amber-500/30 overflow-hidden flex items-center justify-center shrink-0">
+                            <button
+                                type="button"
+                                @click.stop.prevent="sheet.avatar_url ? openPortraitLightbox(sheet.avatar_url, sheet.name) : null"
+                                class="w-12 h-12 rounded-2xl bg-slate-950 border border-amber-500/30 overflow-hidden flex items-center justify-center shrink-0"
+                                :class="sheet.avatar_url ? 'cursor-zoom-in hover:border-amber-400 transition' : 'cursor-default'"
+                            >
                                 <img
                                     v-if="sheet.avatar_url"
                                     :src="sheet.avatar_url"
@@ -361,7 +366,7 @@
                                 <span v-else class="font-display text-lg font-bold text-amber-300 uppercase">
                                     {{ sheet.name?.charAt(0) || 'H' }}
                                 </span>
-                            </div>
+                            </button>
                             <div class="min-w-0 flex-1">
                                 <h3 class="font-display font-bold text-lg text-white truncate">
                                     {{ sheet.name }}
@@ -428,6 +433,13 @@
             :open="wizardOpen"
             @close="wizardOpen = false"
         />
+
+        <ImageLightboxModal
+            :open="portraitLightbox.open"
+            :src="portraitLightbox.src"
+            :title="portraitLightbox.title"
+            @close="portraitLightbox.open = false"
+        />
     </div>
 </template>
 
@@ -438,6 +450,7 @@ import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
 import HpBar from '../components/HpBar.vue';
 import CharacterWizardModal from '../components/CharacterWizardModal.vue';
+import ImageLightboxModal from '../components/ImageLightboxModal.vue';
 import { useI18n } from '../composables/useI18n';
 import { useSessionHub, formatPlaytime } from '../composables/useSessionHub';
 
@@ -462,6 +475,13 @@ const joinError = ref('');
 
 const copiedCode = ref('');
 const wizardOpen = ref(false);
+const portraitLightbox = reactive({ open: false, src: '', title: '' });
+const openPortraitLightbox = (src, title) => {
+    if (!src) return;
+    portraitLightbox.src = src;
+    portraitLightbox.title = title || '';
+    portraitLightbox.open = true;
+};
 
 const formatPlayersCount = (count) => {
     const safeCount = Number(count) || 0;

@@ -24,36 +24,48 @@
                 </span>
             </div>
 
-            <!-- DM Turn & End Controls -->
-            <div v-if="isDm" class="flex flex-wrap items-center gap-2 shrink-0 ms-auto">
+            <!-- DM Turn & End Controls + Ally/Summon Button -->
+            <div class="flex flex-wrap items-center gap-2 shrink-0 ms-auto">
                 <button
+                    v-if="isDm || myOwnedPlayerSheets.length > 0"
                     type="button"
-                    @click="openAddEnemyModal"
-                    class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition cursor-pointer"
+                    @click="addAllyOpen = true"
+                    class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/45 text-teal-200 font-bold text-xs transition cursor-pointer"
                 >
-                    <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('combat.dmAddEnemyBtn') }}</span>
+                    <AppIcon name="shield" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('allies.addAllyBtn') }}</span>
                 </button>
 
-                <button
-                    type="button"
-                    :disabled="advancing"
-                    @click="advanceTurn"
-                    class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
-                >
-                    <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('combat.nextTurnBtn') }}</span>
-                </button>
+                <template v-if="isDm">
+                    <button
+                        type="button"
+                        @click="openAddEnemyModal"
+                        class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition cursor-pointer"
+                    >
+                        <AppIcon name="plus" icon-class="w-3.5 h-3.5" />
+                        <span>{{ t('combat.dmAddEnemyBtn') }}</span>
+                    </button>
 
-                <button
-                    type="button"
-                    :disabled="ending"
-                    @click="endCombat"
-                    class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
-                >
-                    <AppIcon name="stop" icon-class="w-3.5 h-3.5" />
-                    <span>{{ t('combat.endFightBtn') }}</span>
-                </button>
+                    <button
+                        type="button"
+                        :disabled="advancing"
+                        @click="advanceTurn"
+                        class="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                        <AppIcon name="arrow-right" icon-class="w-3.5 h-3.5" />
+                        <span>{{ t('combat.nextTurnBtn') }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        :disabled="ending"
+                        @click="endCombat"
+                        class="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500 border border-rose-500/45 text-rose-200 hover:text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                    >
+                        <AppIcon name="stop" icon-class="w-3.5 h-3.5" />
+                        <span>{{ t('combat.endFightBtn') }}</span>
+                    </button>
+                </template>
             </div>
         </div>
 
@@ -87,6 +99,12 @@
                             </span>
 
                             <div class="flex items-center gap-1">
+                                <span
+                                    v-if="unit.role === 'ally'"
+                                    class="inline-flex items-center gap-0.5 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/50 text-teal-200"
+                                >
+                                    {{ t('allies.badge') }}
+                                </span>
                                 <span
                                     v-if="unit.is_boss"
                                     class="inline-flex items-center gap-0.5 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-rose-500/25 border border-rose-500/50 text-rose-200"
@@ -135,21 +153,31 @@
                         </div>
 
                         <div class="flex items-center gap-2 min-w-0">
-                            <div
+                            <button
+                                type="button"
+                                @click.stop="unit.avatar_url ? openTokenLightbox(unit.avatar_url, displayName(unit)) : null"
                                 class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 border-2 shadow-sm"
-                                :class="
+                                :class="[
+                                    unit.avatar_url ? 'cursor-zoom-in' : 'cursor-default',
                                     unit.is_boss
                                         ? 'border-rose-400 bg-rose-950/60 text-rose-200'
-                                        : unit.is_monster
-                                          ? 'border-rose-500/50 bg-slate-900 text-rose-300'
-                                          : 'border-emerald-500/55 bg-emerald-950/50 text-emerald-200'
-                                "
+                                        : unit.role === 'ally'
+                                          ? 'border-teal-400/75 bg-teal-950/60 text-teal-200'
+                                          : unit.is_monster
+                                            ? 'border-rose-500/50 bg-slate-900 text-rose-300'
+                                            : 'border-emerald-500/55 bg-emerald-950/50 text-emerald-200',
+                                ]"
                             >
                                 <img
                                     v-if="unit.avatar_url"
                                     :src="unit.avatar_url"
                                     :alt="displayName(unit)"
                                     class="w-full h-full object-cover"
+                                />
+                                <AppIcon
+                                    v-else-if="unit.role === 'ally'"
+                                    name="shield"
+                                    icon-class="w-4 h-4 text-teal-300"
                                 />
                                 <AppIcon
                                     v-else-if="unit.is_monster"
@@ -159,7 +187,7 @@
                                 <span v-else class="text-xs font-bold uppercase">
                                     {{ displayName(unit).charAt(0) || 'H' }}
                                 </span>
-                            </div>
+                            </button>
                             <p class="text-xs font-bold text-white truncate min-w-0">
                                 {{ displayName(unit) }}
                             </p>
@@ -1114,6 +1142,22 @@
                 </div>
             </div>
         </Teleport>
+
+        <AddAllyModal
+            :open="addAllyOpen"
+            :owner-options="allyOwnerOptions"
+            :default-owner-sheet-id="myOwnedPlayerSheets[0]?.character_sheet_id || null"
+            :submitting="addingAlly"
+            @close="addAllyOpen = false"
+            @submit="submitAddAlly"
+        />
+
+        <ImageLightboxModal
+            :open="tokenLightbox.open"
+            :src="tokenLightbox.src"
+            :title="tokenLightbox.title"
+            @close="tokenLightbox.open = false"
+        />
     </section>
 </template>
 
@@ -1123,6 +1167,8 @@ import api from '../api';
 import AppIcon from './AppIcon.vue';
 import HpBar from './HpBar.vue';
 import TraitPicker from './TraitPicker.vue';
+import AddAllyModal from './AddAllyModal.vue';
+import ImageLightboxModal from './ImageLightboxModal.vue';
 import { useI18n } from '../composables/useI18n';
 import { randomDie, rollDiceExpression } from '../utils/rollHelpers';
 import { DAMAGE_TYPES, inferActionRollType } from '../utils/combatCalc';
@@ -1263,6 +1309,53 @@ const editForm = reactive({
 
 const addEnemyOpen = ref(false);
 const addingEnemy = ref(false);
+const addAllyOpen = ref(false);
+const addingAlly = ref(false);
+const tokenLightbox = reactive({ open: false, src: '', title: '' });
+
+const openTokenLightbox = (src, title) => {
+    if (!src) return;
+    tokenLightbox.src = src;
+    tokenLightbox.title = title || '';
+    tokenLightbox.open = true;
+};
+
+const myOwnedPlayerSheets = computed(() =>
+    combatants.value.filter(
+        (c) =>
+            c.role === 'player' &&
+            c.character_sheet_id &&
+            c.owner_user_id != null &&
+            currentUser.value?.id != null &&
+            Number(c.owner_user_id) === Number(currentUser.value.id)
+    )
+);
+
+const allyOwnerOptions = computed(() => {
+    const source = props.isDm
+        ? combatants.value.filter((c) => c.character_sheet_id && !c.is_monster)
+        : myOwnedPlayerSheets.value;
+    return source.map((c) => ({
+        id: c.character_sheet_id,
+        name: c.name,
+        level: 1,
+    }));
+});
+
+const submitAddAlly = async (payload) => {
+    if (addingAlly.value) return;
+    addingAlly.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/combatants`, payload);
+        applyPayload(data);
+        addAllyOpen.value = false;
+        toast?.success(t('allies.addedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.dmCombatantError'));
+    } finally {
+        addingAlly.value = false;
+    }
+};
 const addEnemyForm = reactive({
     mode: 'bestiary',
     monster_id: null,

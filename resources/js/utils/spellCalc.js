@@ -266,13 +266,88 @@ export const calculateSpellcastingStats = (sheet) => {
     };
 };
 
-export const getEffectiveSpellDice = (spell, castLevel = null) => {
+const SCALING_CANTRIP_DICE = {
+    'acid-splash': { sides: 6, type: 'acid' },
+    'chill-touch': { sides: 8, type: 'necrotic' },
+    'fire-bolt': { sides: 10, type: 'fire' },
+    'poison-spray': { sides: 12, type: 'poison' },
+    'produce-flame': { sides: 8, type: 'fire' },
+    'ray-of-frost': { sides: 8, type: 'cold' },
+    'sacred-flame': { sides: 8, type: 'radiant' },
+    'shocking-grasp': { sides: 8, type: 'lightning' },
+    'thorn-whip': { sides: 6, type: 'piercing' },
+    'vicious-mockery': { sides: 4, type: 'psychic' },
+};
+
+export const getCantripTier = (totalLevel = 1) => {
+    const lvl = Math.max(1, Math.min(20, Number(totalLevel) || 1));
+    if (lvl >= 17) return 4;
+    if (lvl >= 11) return 3;
+    if (lvl >= 5) return 2;
+    return 1;
+};
+
+export const getScaledCantripDetails = (spell, totalLevel = 1, sheetData = null) => {
+    if (!spell || Number(spell.level) !== 0) {
+        return { isScaled: false, tier: 1, beamCount: 1, damageDice: spell?.damage_dice || '', perBeamMod: 0, ignoresCover: false };
+    }
+    const slug = String(spell.id || spell.name || '').trim().toLowerCase().replace(/\s+/g, '-');
+    const tier = getCantripTier(totalLevel);
+
+    if (slug === 'eldritch-blast') {
+        const hasAgonizing = Array.isArray(sheetData?.invocations)
+            && sheetData.invocations.some((inv) => {
+                const key = String(inv?.id || inv?.name || inv || '').toLowerCase();
+                return key === 'agonizing-blast' || key.includes('agonizing blast');
+            });
+        const chaMod = hasAgonizing ? getAbilityMod(sheetData?.stats?.cha) : 0;
+        return {
+            isScaled: tier > 1 || hasAgonizing,
+            tier,
+            beamCount: tier,
+            damageDice: '1d10',
+            perBeamMod: chaMod,
+            ignoresCover: false,
+            isEldritchBlast: true,
+            hasAgonizing,
+        };
+    }
+
+    const meta = SCALING_CANTRIP_DICE[slug];
+    if (meta) {
+        return {
+            isScaled: tier > 1,
+            tier,
+            beamCount: 1,
+            damageDice: `${tier}d${meta.sides}`,
+            perBeamMod: 0,
+            ignoresCover: slug === 'sacred-flame',
+            isEldritchBlast: false,
+            hasAgonizing: false,
+        };
+    }
+
+    return {
+        isScaled: false,
+        tier,
+        beamCount: 1,
+        damageDice: spell?.damage_dice || '',
+        perBeamMod: 0,
+        ignoresCover: false,
+        isEldritchBlast: false,
+        hasAgonizing: false,
+    };
+};
+
+export const getEffectiveSpellDice = (spell, castLevel = null, totalLevel = 1, sheetData = null) => {
     const baseLevel = Math.max(0, Number(spell?.level) || 0);
     const effectiveLevel =
         baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(castLevel ?? baseLevel) || baseLevel));
     const levelsAbove = baseLevel === 0 ? 0 : Math.max(0, effectiveLevel - baseLevel);
 
-    const baseParsed = parseDiceExpression(spell?.damage_dice || '');
+    const cantrip = baseLevel === 0 ? getScaledCantripDetails(spell, totalLevel, sheetData) : null;
+    const rawDiceExpr = cantrip?.damageDice || spell?.damage_dice || '';
+    const baseParsed = parseDiceExpression(rawDiceExpr);
     const upcastParsed = parseDiceExpression(spell?.upcast_dice || '');
 
     if (!baseParsed) {
@@ -281,6 +356,7 @@ export const getEffectiveSpellDice = (spell, castLevel = null) => {
             extraUpcastParsed: null,
             levelsAbove,
             effectiveLevel,
+            cantrip,
         };
     }
 
@@ -295,6 +371,7 @@ export const getEffectiveSpellDice = (spell, castLevel = null) => {
                 extraUpcastParsed: null,
                 levelsAbove,
                 effectiveLevel,
+                cantrip,
             };
         }
 
@@ -307,6 +384,7 @@ export const getEffectiveSpellDice = (spell, castLevel = null) => {
             },
             levelsAbove,
             effectiveLevel,
+            cantrip,
         };
     }
 
@@ -315,13 +393,16 @@ export const getEffectiveSpellDice = (spell, castLevel = null) => {
         extraUpcastParsed: null,
         levelsAbove,
         effectiveLevel,
+        cantrip,
     };
 };
 
-export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
-    const { parsedDice, extraUpcastParsed, levelsAbove, effectiveLevel } = getEffectiveSpellDice(
+export const calculateSpellEffects = (spell, spellStats, castLevel = null, totalLevel = 1, sheetData = null) => {
+    const { parsedDice, extraUpcastParsed, levelsAbove, effectiveLevel, cantrip } = getEffectiveSpellDice(
         spell,
-        castLevel
+        castLevel,
+        totalLevel,
+        sheetData
     );
     const usesSpellMod = Boolean(spell?.add_casting_mod || spell?.add_spell_mod);
     const modAdd = usesSpellMod ? (Number(spellStats?.castingMod) || 0) : 0;
@@ -338,9 +419,11 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
     const isFixedHeal = isFixedHealFull || fixedHealAmount !== null;
 
     const baseDarts = Number(spell?.dart_count ?? spell?.base_darts) || 0;
-    const dartCount = baseDarts > 0
-        ? baseDarts + (Number(spell?.upcast_darts) || 0) * levelsAbove
-        : 1;
+    const dartCount = cantrip?.isEldritchBlast
+        ? cantrip.beamCount
+        : baseDarts > 0
+          ? baseDarts + (Number(spell?.upcast_darts) || 0) * levelsAbove
+          : 1;
 
     let baseDice = '';
     let totalFlatBonus = modAdd;
@@ -351,18 +434,21 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
         const extraDice = extraUpcastParsed
             ? ` + ${extraUpcastParsed.count}d${extraUpcastParsed.sides}`
             : '';
+        const perBeamFlat = cantrip?.isEldritchBlast ? cantrip.perBeamMod : parsedDice.flatBonus;
         totalFlatBonus =
             parsedDice.flatBonus + (extraUpcastParsed ? extraUpcastParsed.flatBonus : 0) + modAdd;
         if (dartCount > 1) {
-            const perDartFlat = parsedDice.flatBonus;
             const dartExpr =
-                perDartFlat > 0
-                    ? `${baseDice}+${perDartFlat}`
-                    : perDartFlat < 0
-                      ? `${baseDice}-${Math.abs(perDartFlat)}`
+                perBeamFlat > 0
+                    ? `${baseDice}+${perBeamFlat}`
+                    : perBeamFlat < 0
+                      ? `${baseDice}-${Math.abs(perBeamFlat)}`
                       : baseDice;
             diceFormula = `${dartCount} × (${dartExpr})`;
-            totalFlatBonus = perDartFlat * dartCount + modAdd;
+            totalFlatBonus = perBeamFlat * dartCount + modAdd;
+        } else if (cantrip?.isEldritchBlast && perBeamFlat !== 0) {
+            diceFormula = `${baseDice}${perBeamFlat > 0 ? ` + ${perBeamFlat}` : ` - ${Math.abs(perBeamFlat)}`}`;
+            totalFlatBonus = perBeamFlat;
         } else if (totalFlatBonus > 0) {
             diceFormula = `${baseDice}${extraDice} + ${totalFlatBonus}`;
         } else if (totalFlatBonus < 0) {
@@ -387,6 +473,7 @@ export const calculateSpellEffects = (spell, spellStats, castLevel = null) => {
         totalFlatBonus,
         diceFormula,
         dartCount,
+        cantrip,
         isFixedHeal,
         isFixedHealFull,
         isFixedHealPool,

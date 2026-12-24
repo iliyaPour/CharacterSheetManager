@@ -267,41 +267,121 @@
             </button>
         </div>
 
-        <!-- Cantrips & Leveled Spells Sections -->
+        <!-- Grouped Spells by Level with Quick Filter Bar -->
         <template v-if="sortedSpells.length > 0">
-            <section v-if="cantrips.length > 0" class="space-y-2.5">
-                <h4 class="text-xs font-bold uppercase tracking-widest text-amber-300">
-                    {{ t('spells.cantripsTitle') }}
-                </h4>
-                <div class="space-y-2.5">
-                    <SpellCard
-                        v-for="spell in cantrips"
-                        :key="spell.uid"
-                        :spell="spell"
-                        :spell-stats="spellStats"
-                        :slot-info="null"
-                        :slots-map="data.spellbook?.slots || null"
-                        :can-edit="canEdit"
-                        :primary-action-locked="primaryActionLocked"
-                        :is-active-concentration="isConcentratingOn(spell)"
-                        @cast="$emit('castSpell', $event)"
-                        @remove="$emit('removeSpell', $event)"
-                    />
+            <!-- Quick Filter Pill Bar -->
+            <div class="rounded-2xl bg-slate-950/60 border border-slate-800/90 p-3 space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div class="relative flex-1">
+                        <AppIcon
+                            name="search"
+                            icon-class="w-3.5 h-3.5 text-slate-500 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none"
+                        />
+                        <input
+                            v-model.trim="spellSearch"
+                            type="text"
+                            :placeholder="t('spells.searchPlaceholder')"
+                            class="fantasy-input w-full ps-8 pe-3 py-1.5 rounded-xl text-xs"
+                        />
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="tag in quickTagFilters"
+                            :key="tag.key"
+                            type="button"
+                            @click="toggleTagFilter(tag.key)"
+                            class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer"
+                            :class="
+                                activeTagFilters.includes(tag.key)
+                                    ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                    : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                            "
+                        >
+                            {{ tag.label }}
+                        </button>
+                    </div>
                 </div>
-            </section>
 
-            <section v-if="leveledSpells.length > 0" class="space-y-2.5">
-                <h4 class="text-xs font-bold uppercase tracking-widest text-amber-300">
-                    {{ t('spells.leveledSpellsTitle') }}
-                </h4>
-                <div class="space-y-2.5">
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        type="button"
+                        @click="selectedLevelFilter = 'all'"
+                        class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
+                        :class="
+                            selectedLevelFilter === 'all'
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        "
+                    >
+                        {{ t('spells.allLevelsFilter') }}
+                    </button>
+                    <button
+                        v-for="lvl in ownedLevels"
+                        :key="'filter-lvl-' + lvl"
+                        type="button"
+                        @click="selectedLevelFilter = lvl"
+                        class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
+                        :class="
+                            selectedLevelFilter === lvl
+                                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                        "
+                    >
+                        {{ lvl === 0 ? t('spells.cantripLabel') : `L${lvl}` }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Collapsible Level Sections -->
+            <section
+                v-for="group in groupedSpellSections"
+                :key="'grp-lvl-' + group.level"
+                class="space-y-2.5 border-s-4 ps-3"
+                :class="levelAccentClass(group.level)"
+            >
+                <button
+                    type="button"
+                    @click="toggleGroupCollapse(group.level)"
+                    class="w-full flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80 text-start cursor-pointer group"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h4 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-300 group-hover:text-amber-200">
+                            {{ group.level === 0 ? t('spells.cantripsTitle') : t('spells.levelTag', { level: group.level }) }}
+                        </h4>
+                        <span
+                            dir="ltr"
+                            class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-300 inline-block tabular-nums"
+                        >
+                            {{ group.spells.length }}
+                        </span>
+                        <span
+                            v-if="group.slotBadge"
+                            dir="ltr"
+                            class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border inline-block tabular-nums"
+                            :class="group.slotBadge.cls"
+                        >
+                            {{ group.slotBadge.text }}
+                        </span>
+                    </div>
+
+                    <AppIcon
+                        name="chevron-down"
+                        icon-class="w-4 h-4 text-slate-400 transition-transform"
+                        :class="collapsedLevels[group.level] ? '-rotate-90 rtl:rotate-90' : ''"
+                    />
+                </button>
+
+                <div v-if="!collapsedLevels[group.level]" class="space-y-2.5">
                     <SpellCard
-                        v-for="spell in leveledSpells"
+                        v-for="spell in group.spells"
                         :key="spell.uid"
                         :spell="spell"
                         :spell-stats="spellStats"
-                        :slot-info="getSlot(Number(spell.level))"
+                        :slot-info="group.level === 0 ? null : getSlot(group.level)"
                         :slots-map="data.spellbook?.slots || null"
+                        :pact-magic="pactSlotState"
+                        :total-level="totalLevel"
+                        :sheet-data="data"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
                         :is-active-concentration="isConcentratingOn(spell)"
@@ -333,7 +413,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
 import SpellCard from './SpellCard.vue';
 import { useI18n } from '../composables/useI18n';
@@ -362,6 +442,10 @@ const props = defineProps({
     primaryActionLocked: {
         type: Boolean,
         default: false,
+    },
+    totalLevel: {
+        type: Number,
+        default: 1,
     },
 });
 
@@ -416,11 +500,105 @@ const getSlot = (lvl) => {
     return props.data.spellbook?.slots?.[key] || { max: 0, used: 0 };
 };
 
-const cantrips = computed(() =>
-    props.sortedSpells.filter((sp) => (Number(sp.level) || 0) === 0)
-);
+const spellSearch = ref('');
+const selectedLevelFilter = ref('all');
+const activeTagFilters = ref([]);
+const collapsedLevels = reactive({});
 
-const leveledSpells = computed(() =>
-    props.sortedSpells.filter((sp) => (Number(sp.level) || 0) >= 1)
-);
+const quickTagFilters = computed(() => [
+    { key: 'bonus', label: t('spells.actionTypeBonus') },
+    { key: 'reaction', label: t('spells.actionTypeReaction') },
+    { key: 'concentration', label: t('spells.concentrationBadge') },
+    { key: 'ritual', label: t('spells.ritualBadge') },
+]);
+
+const toggleTagFilter = (key) => {
+    const idx = activeTagFilters.value.indexOf(key);
+    if (idx >= 0) activeTagFilters.value.splice(idx, 1);
+    else activeTagFilters.value.push(key);
+};
+
+const toggleGroupCollapse = (lvl) => {
+    collapsedLevels[lvl] = !collapsedLevels[lvl];
+};
+
+const ownedLevels = computed(() => {
+    const set = new Set(props.sortedSpells.map((sp) => Math.max(0, Math.min(9, Number(sp.level) || 0))));
+    return [...set].sort((a, b) => a - b);
+});
+
+const levelAccentClass = (lvl) => {
+    if (lvl === 0) return 'border-slate-500/60';
+    if (lvl <= 2) return 'border-emerald-500/50';
+    if (lvl <= 4) return 'border-sky-500/55';
+    if (lvl <= 6) return 'border-violet-500/55';
+    return 'border-amber-400/65';
+};
+
+const slotBadgeForLevel = (lvl) => {
+    if (lvl <= 0) return null;
+    const slot = getSlot(lvl);
+    const stdMax = Number(slot.max) || 0;
+    const stdLeft = Math.max(0, stdMax - (Number(slot.used) || 0));
+    const pact = pactSlotState.value;
+
+    if (stdMax > 0) {
+        return {
+            text: `${stdLeft} / ${stdMax}`,
+            cls:
+                stdLeft <= 0
+                    ? 'bg-rose-500/15 border-rose-500/45 text-rose-300'
+                    : 'bg-amber-500/15 border-amber-500/40 text-amber-200',
+        };
+    }
+    if (pact.max > 0 && lvl <= pact.slot_level) {
+        const pactLeft = Math.max(0, pact.max - pact.used);
+        return {
+            text: `${t('spells.pactTag')} L${pact.slot_level} (${pactLeft}/${pact.max})`,
+            cls:
+                pactLeft <= 0
+                    ? 'bg-rose-500/15 border-rose-500/45 text-rose-300'
+                    : 'bg-violet-500/20 border-violet-400/45 text-violet-200',
+        };
+    }
+    return null;
+};
+
+const filteredSortedSpells = computed(() => {
+    const q = spellSearch.value.trim().toLowerCase();
+    return props.sortedSpells.filter((sp) => {
+        const lvl = Math.max(0, Math.min(9, Number(sp.level) || 0));
+        if (selectedLevelFilter.value !== 'all' && lvl !== selectedLevelFilter.value) return false;
+        for (const tag of activeTagFilters.value) {
+            if (tag === 'bonus' && sp.action_type !== 'bonus') return false;
+            if (tag === 'reaction' && sp.action_type !== 'reaction') return false;
+            if (tag === 'concentration' && !sp.concentration) return false;
+            if (tag === 'ritual' && !sp.ritual) return false;
+        }
+        if (!q) return true;
+        return (
+            String(sp.name || '').toLowerCase().includes(q) ||
+            String(sp.name_fa || '').toLowerCase().includes(q) ||
+            String(sp.description || '').toLowerCase().includes(q) ||
+            String(sp.description_fa || '').toLowerCase().includes(q) ||
+            String(sp.school || '').toLowerCase().includes(q)
+        );
+    });
+});
+
+const groupedSpellSections = computed(() => {
+    const map = new Map();
+    for (const sp of filteredSortedSpells.value) {
+        const lvl = Math.max(0, Math.min(9, Number(sp.level) || 0));
+        if (!map.has(lvl)) map.set(lvl, []);
+        map.get(lvl).push(sp);
+    }
+    return [...map.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([level, spells]) => ({
+            level,
+            spells,
+            slotBadge: slotBadgeForLevel(level),
+        }));
+});
 </script>

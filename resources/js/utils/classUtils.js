@@ -369,4 +369,227 @@ export function buildClassResources(classEntries = [], stats = {}) {
     return resources;
 }
 
+export function computeDerivedClassStats(sheet = {}) {
+    const data = sheet?.data && typeof sheet.data === 'object' ? sheet.data : sheet || {};
+    const classEntries = normalizeClassEntries(
+        data.classes,
+        sheet?.class || data.class || '',
+        sheet?.level || data.level || 1
+    );
+    const totalLevel = getTotalClassLevel(classEntries, sheet?.level || data.level || 1);
+    const profBonus = getProficiencyBonus(totalLevel);
+    const stats = data.stats && typeof data.stats === 'object' ? data.stats : {};
+    const conditions = Array.isArray(data.conditions)
+        ? data.conditions.map((c) => String(c).toLowerCase())
+        : [];
+    const feats = Array.isArray(data.feats) ? data.feats : [];
+    const infusions = Array.isArray(data.infusions) ? data.infusions : [];
+    const items = Array.isArray(data.equipment_items) ? data.equipment_items : [];
+    const hasEquippedArmor = items.some((i) => i?.equipped && i?.type === 'armor' && String(i?.armor_category || '').toLowerCase() !== 'shield');
+    const hasHeavyArmor = items.some((i) => i?.equipped && i?.type === 'armor' && /heavy/i.test(String(i?.armor_category || '')));
+    const hasEquippedShield = items.some((i) => i?.equipped && (i?.type === 'shield' || /shield/i.test(String(i?.armor_category || '')) || /\bshield\b/i.test(String(i?.name || ''))));
+
+    const classLevel = (id) => {
+        const entry = classEntries.find((e) => e.classId === id);
+        return entry ? clampLevel(entry.level) : 0;
+    };
+    const subclassOf = (id) => classEntries.find((e) => e.classId === id)?.subclassId || null;
+
+    const baseSpeedRaw = parseInt(String(data.speed_base ?? data.speed ?? 30).replace(/[^\d-]/g, ''), 10);
+    const baseSpeed = Number.isFinite(baseSpeedRaw) && baseSpeedRaw > 0 ? baseSpeedRaw : 30;
+    const speedBreakdown = [{ source: 'base', label: 'Base', value: baseSpeed }];
+    let speedBonus = 0;
+    const mobilityBadges = [];
+    const passiveResistances = [];
+    const passiveImmunities = [];
+    const passiveConditionImmunities = [];
+    const saveProficiencies = [];
+    let allSavesBonus = 0;
+    let initiativeBonus = 0;
+    const initiativeAdvantageSources = [];
+    let acBonus = 0;
+    let draconicMaxHpBonus = 0;
+    let attunementCap = 3;
+
+    const monkLvl = classLevel('monk');
+    if (monkLvl >= 2 && !hasEquippedArmor && !hasEquippedShield) {
+        const monkMove = monkLvl >= 18 ? 30 : monkLvl >= 14 ? 25 : monkLvl >= 10 ? 20 : monkLvl >= 6 ? 15 : 10;
+        speedBonus += monkMove;
+        speedBreakdown.push({ source: 'monk_unarmored', label: 'Monk Unarmored Movement', value: monkMove });
+    }
+    if (monkLvl >= 9) mobilityBadges.push('vertical_liquid');
+    if (monkLvl >= 10) passiveImmunities.push('poison');
+    if (monkLvl >= 14) saveProficiencies.push('str', 'dex', 'con', 'int', 'wis', 'cha');
+
+    const barbLvl = classLevel('barbarian');
+    if (barbLvl >= 5 && !hasHeavyArmor) {
+        speedBonus += 10;
+        speedBreakdown.push({ source: 'barbarian_fast', label: 'Barbarian Fast Movement', value: 10 });
+    }
+    if (barbLvl >= 7) initiativeAdvantageSources.push('Feral Instinct');
+    if (barbLvl >= 3 && subclassOf('barbarian') === 'totem-warrior' && data.movement_toggles?.elk_rage && !hasHeavyArmor) {
+        speedBonus += 15;
+        speedBreakdown.push({ source: 'elk_rage', label: 'Totem: Elk (Rage)', value: 15 });
+    }
+    if (barbLvl >= 6 && subclassOf('barbarian') === 'storm-herald') {
+        const aura = String(data.storm_aura || '').toLowerCase();
+        if (aura === 'desert') passiveResistances.push('fire');
+        else if (aura === 'sea') passiveResistances.push('lightning');
+        else if (aura === 'tundra') passiveResistances.push('cold');
+    }
+
+    const rogueLvl = classLevel('rogue');
+    if (rogueLvl >= 9 && subclassOf('rogue') === 'scout') {
+        speedBonus += 10;
+        speedBreakdown.push({ source: 'scout_mobility', label: 'Scout Superior Mobility', value: 10 });
+    }
+    if (rogueLvl >= 13 && subclassOf('rogue') === 'scout') initiativeAdvantageSources.push('Ambush Master');
+    if (rogueLvl >= 15) saveProficiencies.push('wis');
+    if (rogueLvl >= 3 && subclassOf('rogue') === 'swashbuckler') {
+        initiativeBonus += getAbilityModifier(stats.cha);
+    }
+
+    const bardLvl = classLevel('bard');
+    if (bardLvl >= 2) initiativeBonus += Math.floor(profBonus / 2);
+
+    const fighterLvl = classLevel('fighter');
+    if (fighterLvl >= 7 && subclassOf('fighter') === 'champion') {
+        initiativeBonus += Math.ceil(profBonus / 2);
+    }
+    if (fighterLvl >= 7 && subclassOf('fighter') === 'samurai') {
+        saveProficiencies.push('wis');
+    }
+
+    const rangerLvl = classLevel('ranger');
+    if (rangerLvl >= 3 && subclassOf('ranger') === 'gloom-stalker') {
+        initiativeBonus += getAbilityModifier(stats.wis);
+    }
+    if (rangerLvl >= 7 && subclassOf('ranger') === 'gloom-stalker') {
+        saveProficiencies.push('wis');
+    }
+
+    const paladinLvl = classLevel('paladin');
+    if (paladinLvl >= 6) {
+        allSavesBonus += Math.max(1, getAbilityModifier(stats.cha));
+    }
+    if (paladinLvl >= 10) passiveConditionImmunities.push('frightened');
+    if (paladinLvl >= 15 && subclassOf('paladin') === 'oathbreaker') {
+        passiveResistances.push('bludgeoning_nonmagical', 'piercing_nonmagical', 'slashing_nonmagical');
+    }
+
+    const clericLvl = classLevel('cleric');
+    if (clericLvl >= 6 && subclassOf('cleric') === 'forge') {
+        passiveResistances.push('fire');
+        if (hasHeavyArmor) acBonus += 1;
+    }
+    if (clericLvl >= 17 && subclassOf('cleric') === 'forge') {
+        passiveImmunities.push('fire');
+        if (hasHeavyArmor) {
+            passiveResistances.push('bludgeoning_nonmagical', 'piercing_nonmagical', 'slashing_nonmagical');
+        }
+    }
+    if (clericLvl >= 17 && subclassOf('cleric') === 'tempest') mobilityBadges.push('fly_outdoors');
+
+    const druidLvl = classLevel('druid');
+    if (druidLvl >= 10 && subclassOf('druid') === 'land') {
+        passiveImmunities.push('poison');
+    }
+
+    const sorcLvl = classLevel('sorcerer');
+    if (sorcLvl >= 1 && subclassOf('sorcerer') === 'draconic-bloodline') {
+        draconicMaxHpBonus = sorcLvl;
+    }
+    if (sorcLvl >= 14 && subclassOf('sorcerer') === 'draconic-bloodline') mobilityBadges.push('dragon_wings');
+    if (sorcLvl >= 18 && subclassOf('sorcerer') === 'storm-sorcery') {
+        passiveImmunities.push('lightning', 'thunder');
+        mobilityBadges.push('wind_soul_fly');
+    }
+
+    const warlockLvl = classLevel('warlock');
+    if (warlockLvl >= 10 && subclassOf('warlock') === 'great-old-one') {
+        passiveResistances.push('psychic');
+    }
+    if (warlockLvl >= 5 && (data.invocations || []).some((i) => String(i?.id || i || '').toLowerCase() === 'gift-of-the-depths')) {
+        mobilityBadges.push('swim_walk');
+    }
+
+    const wizLvl = classLevel('wizard');
+    if (wizLvl >= 2 && subclassOf('wizard') === 'bladesinging' && data.movement_toggles?.bladesong) {
+        speedBonus += 10;
+        speedBreakdown.push({ source: 'bladesong', label: 'Bladesong', value: 10 });
+    }
+    if (wizLvl >= 6 && subclassOf('wizard') === 'transmutation' && data.movement_toggles?.transmuter_stone) {
+        speedBonus += 10;
+        speedBreakdown.push({ source: 'transmuter_stone', label: "Transmuter's Stone", value: 10 });
+    }
+    if (wizLvl >= 2 && ['war-magic', 'chronurgy'].includes(subclassOf('wizard'))) {
+        initiativeBonus += getAbilityModifier(stats.int);
+    }
+    if (wizLvl >= 10 && subclassOf('wizard') === 'necromancy') {
+        passiveResistances.push('necrotic');
+    }
+
+    const artLvl = classLevel('artificer');
+    if (artLvl >= 18) attunementCap = 6;
+    else if (artLvl >= 14) attunementCap = 5;
+    else if (artLvl >= 10) attunementCap = 4;
+
+    if (artLvl >= 3 && subclassOf('artificer') === 'armorer' && data.movement_toggles?.infiltrator_armor) {
+        speedBonus += 5;
+        speedBreakdown.push({ source: 'powered_steps', label: 'Powered Steps', value: 5 });
+    }
+    if (artLvl >= 14 && infusions.some((inf) => inf?.active && String(inf?.id || '').toLowerCase() === 'arcane-propulsion-armor')) {
+        speedBonus += 5;
+        speedBreakdown.push({ source: 'propulsion_armor', label: 'Arcane Propulsion Armor', value: 5 });
+    }
+    if (artLvl >= 15 && subclassOf('artificer') === 'alchemist') {
+        passiveResistances.push('acid', 'poison');
+        passiveConditionImmunities.push('poisoned');
+    }
+
+    // Feats stacking
+    if (feats.some((f) => String(f?.id || f || '').toLowerCase() === 'mobile')) {
+        speedBonus += 10;
+        speedBreakdown.push({ source: 'mobile_feat', label: 'Mobile Feat', value: 10 });
+    }
+    if (feats.some((f) => String(f?.id || f || '').toLowerCase() === 'squat-nimbleness')) {
+        speedBonus += 5;
+        speedBreakdown.push({ source: 'squat_nimbleness', label: 'Squat Nimbleness', value: 5 });
+    }
+
+    const miscSpeed = Number(data.speed_misc_bonus) || 0;
+    if (miscSpeed !== 0) {
+        speedBonus += miscSpeed;
+        speedBreakdown.push({ source: 'misc', label: 'Misc', value: miscSpeed });
+    }
+
+    let effectiveSpeed = Math.max(0, baseSpeed + speedBonus);
+    const exhaustion = Math.max(0, Math.min(6, Number(data.exhaustion_level) || 0));
+    if (conditions.includes('grappled') || conditions.includes('restrained') || exhaustion >= 5) {
+        effectiveSpeed = 0;
+    } else if (exhaustion >= 2) {
+        effectiveSpeed = Math.floor(effectiveSpeed / 2);
+    }
+
+    return {
+        baseSpeed,
+        speedBonus,
+        effectiveSpeed,
+        speedBreakdown,
+        mobilityBadges: [...new Set(mobilityBadges)],
+        passiveResistances: [...new Set(passiveResistances)],
+        passiveImmunities: [...new Set(passiveImmunities)],
+        passiveConditionImmunities: [...new Set(passiveConditionImmunities)],
+        saveProficiencies: [...new Set(saveProficiencies)],
+        allSavesBonus,
+        initiativeBonus,
+        initiativeAdvantageSources,
+        acBonus,
+        draconicMaxHpBonus,
+        attunementCap,
+        totalLevel,
+        profBonus,
+    };
+}
+
 export { getProficiencyBonus, calculateHitDiceAndHp, calculateSpellSlots };

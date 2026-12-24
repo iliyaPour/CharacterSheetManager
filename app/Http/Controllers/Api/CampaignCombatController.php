@@ -65,6 +65,10 @@ class CampaignCombatController extends Controller
             'monsters.*.count' => ['nullable', 'integer', 'min:1', 'max:20'],
             'monsters.*.is_hidden' => ['sometimes', 'boolean'],
             'monsters.*.save_to_bestiary' => ['sometimes', 'boolean'],
+            'monsters.*.role' => ['sometimes', Rule::in(['monster', 'ally'])],
+            'monsters.*.owner_sheet_id' => ['nullable', 'integer'],
+            'monsters.*.follow_owner_turn' => ['sometimes', 'boolean'],
+            'monsters.*.skip_turn' => ['sometimes', 'boolean'],
             'monsters.*.name' => ['nullable', 'string', 'max:255'],
             'monsters.*.hp_max' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'monsters.*.ac' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -120,6 +124,8 @@ class CampaignCombatController extends Controller
                 $combat->combatants()->create([
                     'character_sheet_id' => $sheet->id,
                     'monster_id' => null,
+                    'role' => 'player',
+                    'owner_sheet_id' => null,
                     'name' => $sheet->name,
                     'is_monster' => false,
                     'is_boss' => false,
@@ -134,6 +140,8 @@ class CampaignCombatController extends Controller
                     'condition_immunities' => $traits['condition_immunities'],
                     'avatar_url' => $sheet->avatar_url,
                     'is_hidden' => false,
+                    'follow_owner_turn' => false,
+                    'skip_turn' => false,
                     'active_cover' => $activeCover,
                 ]);
             }
@@ -207,20 +215,40 @@ class CampaignCombatController extends Controller
                     continue;
                 }
 
+                $entryRole = ($entry['role'] ?? 'monster') === 'ally' ? 'ally' : 'monster';
+                $entryIsMonster = $entryRole !== 'ally';
+                $entryOwnerSheetId = $entryRole === 'ally' && ! empty($entry['owner_sheet_id'])
+                    ? (int) $entry['owner_sheet_id']
+                    : null;
+                $entryFollowOwner = $entryRole === 'ally' && ! empty($entry['follow_owner_turn']);
+                $entrySkipTurn = (bool) ($entry['skip_turn'] ?? false);
+
+                $ownerInitiative = null;
+                if ($entryFollowOwner && $entryOwnerSheetId !== null) {
+                    $ownerRow = $combat->combatants()->where('character_sheet_id', $entryOwnerSheetId)->first();
+                    if ($ownerRow) {
+                        $ownerInitiative = (int) $ownerRow->initiative;
+                    }
+                }
+
                 for ($i = 1; $i <= $count; $i++) {
                     $displayName = $count > 1 ? "{$baseName} #{$i}" : $baseName;
-                    $initiative = $autoRoll
-                        ? (random_int(1, 20) + $initBonus)
-                        : (array_key_exists('initiative', $entry) && $entry['initiative'] !== null
-                            ? (int) $entry['initiative']
-                            : $initBonus);
+                    $initiative = $ownerInitiative !== null
+                        ? $ownerInitiative
+                        : ($autoRoll
+                            ? (random_int(1, 20) + $initBonus)
+                            : (array_key_exists('initiative', $entry) && $entry['initiative'] !== null
+                                ? (int) $entry['initiative']
+                                : $initBonus));
 
                     $combat->combatants()->create([
                         'character_sheet_id' => null,
                         'monster_id' => $monsterId,
+                        'role' => $entryRole,
+                        'owner_sheet_id' => $entryOwnerSheetId,
                         'name' => $displayName,
-                        'is_monster' => true,
-                        'is_boss' => $isBoss,
+                        'is_monster' => $entryIsMonster,
+                        'is_boss' => $entryIsMonster ? $isBoss : false,
                         'initiative' => $initiative,
                         'hp_current' => $hpMax,
                         'hp_max' => $hpMax,
@@ -233,6 +261,8 @@ class CampaignCombatController extends Controller
                         'notes' => $notes,
                         'avatar_url' => $avatarUrl,
                         'is_hidden' => $isHidden,
+                        'follow_owner_turn' => $entryFollowOwner,
+                        'skip_turn' => $entrySkipTurn,
                     ]);
                 }
             }
@@ -745,9 +775,10 @@ class CampaignCombatController extends Controller
     public function storeCombatant(Request $request, Campaign $campaign)
     {
         $user = $request->user();
+        $isDm = $campaign->dm_id === $user->id;
 
-        if ($campaign->dm_id !== $user->id) {
-            return response()->json(['message' => 'Only the DM can add combatants to combat.'], 403);
+        if (! $campaign->isMember($user)) {
+            return response()->json(['message' => 'You are not a member of this campaign.'], 403);
         }
 
         $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
@@ -757,6 +788,10 @@ class CampaignCombatController extends Controller
 
         $validated = $request->validate(array_merge([
             'monster_id' => ['nullable', 'integer'],
+            'role' => ['sometimes', Rule::in(['monster', 'ally'])],
+            'owner_sheet_id' => ['nullable', 'integer'],
+            'follow_owner_turn' => ['sometimes', 'boolean'],
+            'skip_turn' => ['sometimes', 'boolean'],
             'count' => ['nullable', 'integer', 'min:1', 'max:20'],
             'auto_roll' => ['sometimes', 'boolean'],
             'name' => ['required_without:monster_id', 'nullable', 'string', 'max:255'],
@@ -777,15 +812,47 @@ class CampaignCombatController extends Controller
             'condition_immunities.*' => ['string', 'max:40'],
         ], $this->monsterActionRules('actions')));
 
+        $role = ($validated['role'] ?? 'monster') === 'ally' ? 'ally' : 'monster';
+        $ownerSheetId = ! empty($validated['owner_sheet_id']) ? (int) $validated['owner_sheet_id'] : null;
+
+        if (! $isDm) {
+            if ($role !== 'ally' || $ownerSheetId === null) {
+                return response()->json(['message' => 'Players may only add ally summons linked to their own character sheet.'], 403);
+            }
+            $ownsSheet = $campaign->characterSheets()
+                ->where('id', $ownerSheetId)
+                ->where('user_id', $user->id)
+                ->exists();
+            if (! $ownsSheet) {
+                return response()->json(['message' => 'You can only attach summons to your own character sheet.'], 403);
+            }
+        } elseif ($ownerSheetId !== null) {
+            $sheetInCampaign = $campaign->characterSheets()->where('id', $ownerSheetId)->exists();
+            if (! $sheetInCampaign) {
+                $ownerSheetId = null;
+            }
+        }
+
         $autoRoll = array_key_exists('auto_roll', $validated)
             ? (bool) $validated['auto_roll']
             : (($campaign->combat_settings['initiative_mode'] ?? 'manual') === 'auto');
 
         $activeId = $this->resolveActiveCombatant($combat)?->id;
 
-        DB::transaction(function () use ($campaign, $combat, $validated, $autoRoll, $activeId) {
+        DB::transaction(function () use ($campaign, $combat, $validated, $autoRoll, $activeId, $role, $ownerSheetId) {
             $count = max(1, min(20, (int) ($validated['count'] ?? 1)));
             $isHidden = (bool) ($validated['is_hidden'] ?? false);
+            $isMonster = $role !== 'ally';
+            $followOwner = $role === 'ally' && ! empty($validated['follow_owner_turn']);
+            $skipTurn = (bool) ($validated['skip_turn'] ?? false);
+
+            $ownerInitiative = null;
+            if ($followOwner && $ownerSheetId !== null) {
+                $ownerRow = $combat->combatants()->where('character_sheet_id', $ownerSheetId)->first();
+                if ($ownerRow) {
+                    $ownerInitiative = (int) $ownerRow->initiative;
+                }
+            }
 
             if (! empty($validated['monster_id'])) {
                 $monster = CampaignMonster::where('campaign_id', $campaign->id)
@@ -795,7 +862,7 @@ class CampaignCombatController extends Controller
                 $hpMax = max(1, (int) $monster->hp_max);
                 $ac = (int) $monster->ac;
                 $initBonus = (int) $monster->initiative_bonus;
-                $isBoss = (bool) $monster->is_boss;
+                $isBoss = $isMonster ? (bool) $monster->is_boss : false;
                 $actions = is_array($monster->actions) ? $monster->actions : [];
                 $resistances = DamageTraitService::normalizeDamageTraits($monster->resistances ?? []);
                 $immunities = DamageTraitService::normalizeDamageTraits($monster->immunities ?? []);
@@ -809,7 +876,7 @@ class CampaignCombatController extends Controller
                 $hpMax = max(1, (int) ($validated['hp_max'] ?? 10));
                 $ac = (int) ($validated['ac'] ?? 10);
                 $initBonus = (int) ($validated['initiative_bonus'] ?? 0);
-                $isBoss = (bool) ($validated['is_boss'] ?? false);
+                $isBoss = $isMonster ? (bool) ($validated['is_boss'] ?? false) : false;
                 $actions = is_array($validated['actions'] ?? null)
                     ? $this->normalizeMonsterActions($validated['actions'])
                     : [];
@@ -824,15 +891,19 @@ class CampaignCombatController extends Controller
 
             for ($i = 1; $i <= $count; $i++) {
                 $displayName = $count > 1 ? "{$baseName} #{$i}" : $baseName;
-                $initiative = array_key_exists('initiative', $validated) && $validated['initiative'] !== null
-                    ? (int) $validated['initiative']
-                    : ($autoRoll ? (random_int(1, 20) + $initBonus) : $initBonus);
+                $initiative = $ownerInitiative !== null
+                    ? $ownerInitiative
+                    : (array_key_exists('initiative', $validated) && $validated['initiative'] !== null
+                        ? (int) $validated['initiative']
+                        : ($autoRoll ? (random_int(1, 20) + $initBonus) : $initBonus));
 
                 $combat->combatants()->create([
                     'character_sheet_id' => null,
                     'monster_id' => $monsterId,
+                    'role' => $role,
+                    'owner_sheet_id' => $role === 'ally' ? $ownerSheetId : null,
                     'name' => $displayName,
-                    'is_monster' => true,
+                    'is_monster' => $isMonster,
                     'is_boss' => $isBoss,
                     'initiative' => $initiative,
                     'hp_current' => $hpMax,
@@ -846,6 +917,8 @@ class CampaignCombatController extends Controller
                     'notes' => $notes,
                     'avatar_url' => $avatarUrl,
                     'is_hidden' => $isHidden,
+                    'follow_owner_turn' => $followOwner,
+                    'skip_turn' => $skipTurn,
                 ]);
             }
 
@@ -868,14 +941,15 @@ class CampaignCombatController extends Controller
 
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
 
-        $combatant->loadMissing('characterSheet');
+        $combatant->loadMissing(['characterSheet', 'ownerSheet:id,user_id']);
         $isDm = $campaign->dm_id === $user->id;
-        $isOwner = $combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id;
+        $isAllyOwner = $combatant->role === 'ally' && $combatant->ownerSheet && (int) $combatant->ownerSheet->user_id === (int) $user->id;
+        $isOwner = $isAllyOwner || ($combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id);
         $requestKeys = array_keys($request->all());
         $isCoverOnlyRequest = count($requestKeys) === 1 && $requestKeys[0] === 'active_cover';
 
-        if (! $isDm && ! ($isOwner && $isCoverOnlyRequest)) {
-            return response()->json(['message' => 'Only the DM can edit combatants in combat.'], 403);
+        if (! $isDm && ! $isAllyOwner && ! ($isOwner && $isCoverOnlyRequest)) {
+            return response()->json(['message' => 'Only the DM or ally owner can edit combatants in combat.'], 403);
         }
 
         $validated = $request->validate(array_merge([
@@ -888,6 +962,8 @@ class CampaignCombatController extends Controller
             'initiative' => ['sometimes', 'required', 'integer', 'min:-20', 'max:50'],
             'is_boss' => ['sometimes', 'required', 'boolean'],
             'is_hidden' => ['sometimes', 'required', 'boolean'],
+            'follow_owner_turn' => ['sometimes', 'required', 'boolean'],
+            'skip_turn' => ['sometimes', 'required', 'boolean'],
             'active_cover' => ['sometimes', 'required', Rule::in(['none', 'half', 'three-quarters', 'full'])],
             'resistances' => ['sometimes', 'nullable', 'array', 'max:25'],
             'resistances.*' => ['string', 'max:40'],
@@ -926,7 +1002,7 @@ class CampaignCombatController extends Controller
 
             $updates = [];
 
-            foreach (['name', 'notes', 'ac', 'initiative', 'is_boss', 'is_hidden', 'active_cover'] as $field) {
+            foreach (['name', 'notes', 'ac', 'initiative', 'is_boss', 'is_hidden', 'follow_owner_turn', 'skip_turn', 'active_cover'] as $field) {
                 if (array_key_exists($field, $validated)) {
                     $updates[$field] = $validated[$field];
                 }
@@ -1013,9 +1089,9 @@ class CampaignCombatController extends Controller
 
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
 
-        $combatant->loadMissing('characterSheet:id,user_id');
+        $combatant->loadMissing(['characterSheet:id,user_id', 'ownerSheet:id,user_id']);
         $isDm = $campaign->dm_id === $user->id;
-        $isOwner = $combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id;
+        $isOwner = $this->isOwnerOfCombatant($combatant, $user);
 
         if (! $isDm && ! $isOwner) {
             return response()->json(['message' => 'Only the DM or combatant owner can toggle turn economy.'], 403);
@@ -1038,10 +1114,7 @@ class CampaignCombatController extends Controller
     public function destroyCombatant(Request $request, Campaign $campaign, CampaignCombatant $combatant)
     {
         $user = $request->user();
-
-        if ($campaign->dm_id !== $user->id) {
-            return response()->json(['message' => 'Only the DM can remove combatants from combat.'], 403);
-        }
+        $isDm = $campaign->dm_id === $user->id;
 
         $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
         if (! $combat) {
@@ -1049,6 +1122,11 @@ class CampaignCombatController extends Controller
         }
 
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
+
+        $isAllyOwner = $combatant->role === 'ally' && $this->isOwnerOfCombatant($combatant, $user);
+        if (! $isDm && ! $isAllyOwner) {
+            return response()->json(['message' => 'Only the DM or ally owner can remove combatants from combat.'], 403);
+        }
 
         $activeId = $this->resolveActiveCombatant($combat)?->id;
         $removingActive = $activeId !== null && (int) $activeId === (int) $combatant->id;
@@ -1136,17 +1214,15 @@ class CampaignCombatController extends Controller
             ];
         }
 
-        $allSorted = $combat->combatants()
-            ->with(['characterSheet:id,user_id', 'monster:id,name_fa'])
-            ->orderByDesc('initiative')
-            ->orderBy('is_monster')
-            ->orderBy('id')
+        $allRaw = $combat->combatants()
+            ->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id', 'monster:id,name_fa'])
             ->get();
+        $allSorted = $this->sortCombatants($allRaw);
 
         $activeCombatant = null;
         if ($allSorted->isNotEmpty()) {
             $safeIndex = min($combat->current_turn_index, $allSorted->count() - 1);
-            $activeCombatant = $allSorted->values()->get($safeIndex);
+            $activeCombatant = $allSorted->get($safeIndex);
         }
 
         $hpVisibility = $combatSettings['monster_hp_visibility'] ?? 'status';
@@ -1158,20 +1234,26 @@ class CampaignCombatController extends Controller
             ->values()
             ->map(function (CampaignCombatant $c) use ($isDm, $user, $campaign, $hpVisibility, $playerHpVisibility, $showMonsterAc) {
                 $healthStatus = $this->resolveHealthStatus($c->hp_current, $c->hp_max);
-                $isOwner = $c->characterSheet && $c->characterSheet->user_id === $user->id;
+                $role = $c->role ?: ($c->is_monster ? 'monster' : 'player');
+                $ownerUserId = $c->characterSheet?->user_id ?? ($role === 'ally' ? $c->ownerSheet?->user_id : null);
+                $isOwner = $ownerUserId !== null && (int) $ownerUserId === (int) $user->id;
 
                 $payload = [
                     'id' => $c->id,
                     'combat_id' => $c->combat_id,
                     'character_sheet_id' => $c->character_sheet_id,
-                    'owner_user_id' => $c->characterSheet?->user_id,
+                    'owner_sheet_id' => $c->owner_sheet_id,
+                    'owner_user_id' => $ownerUserId,
                     'monster_id' => $c->monster_id,
+                    'role' => $role,
                     'name' => $c->name,
                     'name_fa' => $c->monster?->name_fa,
                     'is_monster' => $c->is_monster,
                     'is_boss' => $c->is_boss,
                     'initiative' => $c->initiative,
                     'is_hidden' => $c->is_hidden,
+                    'follow_owner_turn' => (bool) $c->follow_owner_turn,
+                    'skip_turn' => (bool) $c->skip_turn,
                     'action_used' => (bool) $c->action_used,
                     'bonus_used' => (bool) $c->bonus_used,
                     'reaction_used' => (bool) $c->reaction_used,
@@ -1181,8 +1263,8 @@ class CampaignCombatController extends Controller
                     'hp_current' => $c->hp_current,
                     'hp_max' => $c->hp_max,
                     'ac' => $c->ac,
-                    'actions' => $isDm ? ($c->actions ?? []) : [],
-                    'notes' => $isDm ? $c->notes : null,
+                    'actions' => ($isDm || ($role === 'ally' && $isOwner)) ? ($c->actions ?? []) : [],
+                    'notes' => ($isDm || ($role === 'ally' && $isOwner)) ? $c->notes : null,
                     'avatar_url' => $c->avatar_url,
                 ];
 
@@ -1546,15 +1628,67 @@ class CampaignCombatController extends Controller
         return 'healthy';
     }
 
+    private function sortCombatants($rows)
+    {
+        $base = collect($rows)->sort(function ($a, $b) {
+            if ((int) $a->initiative !== (int) $b->initiative) {
+                return (int) $b->initiative <=> (int) $a->initiative;
+            }
+            if ((bool) $a->is_monster !== (bool) $b->is_monster) {
+                return ((int) $a->is_monster) <=> ((int) $b->is_monster);
+            }
+
+            return (int) $a->id <=> (int) $b->id;
+        })->values();
+
+        $followers = $base->filter(
+            fn (CampaignCombatant $c) => $c->role === 'ally' && $c->follow_owner_turn && $c->owner_sheet_id
+        );
+        if ($followers->isEmpty()) {
+            return $base;
+        }
+
+        $followerIds = $followers->pluck('id')->all();
+        $main = $base->reject(fn (CampaignCombatant $c) => in_array($c->id, $followerIds, true))->values();
+        $result = collect();
+        $placed = [];
+
+        foreach ($main as $unit) {
+            $result->push($unit);
+            if ($unit->character_sheet_id) {
+                foreach ($followers->where('owner_sheet_id', $unit->character_sheet_id) as $follower) {
+                    $result->push($follower);
+                    $placed[] = $follower->id;
+                }
+            }
+        }
+
+        foreach ($followers as $follower) {
+            if (! in_array($follower->id, $placed, true)) {
+                $result->push($follower);
+            }
+        }
+
+        return $result->values();
+    }
+
+    private function isOwnerOfCombatant(CampaignCombatant $combatant, User $user): bool
+    {
+        $combatant->loadMissing(['characterSheet:id,user_id', 'ownerSheet:id,user_id']);
+        if ($combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id) {
+            return true;
+        }
+
+        return $combatant->role === 'ally'
+            && $combatant->ownerSheet
+            && (int) $combatant->ownerSheet->user_id === (int) $user->id;
+    }
+
     private function resolveActiveCombatant(CampaignCombat $combat): ?CampaignCombatant
     {
-        $allSorted = $combat->combatants()
-            ->with('characterSheet:id,user_id')
-            ->orderByDesc('initiative')
-            ->orderBy('is_monster')
-            ->orderBy('id')
-            ->get()
-            ->values();
+        $allSorted = $this->sortCombatants(
+            $combat->combatants()->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id'])->get()
+        );
 
         if ($allSorted->isEmpty()) {
             return null;
@@ -1571,22 +1705,31 @@ class CampaignCombatController extends Controller
             return true;
         }
 
-        return $activeCombatant !== null
-            && $activeCombatant->characterSheet !== null
-            && $activeCombatant->characterSheet->user_id === $user->id;
+        return $activeCombatant !== null && $this->isOwnerOfCombatant($activeCombatant, $user);
     }
 
     private function advanceCombatCursor(CampaignCombat $combat): void
     {
-        $count = $combat->combatants()->count();
+        $allSorted = $this->sortCombatants(
+            $combat->combatants()->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id'])->get()
+        );
+        $count = $allSorted->count();
+
         if ($count > 0) {
-            $nextIndex = $combat->current_turn_index + 1;
-            if ($nextIndex >= $count) {
-                $combat->current_turn_index = 0;
-                $combat->round = $combat->round + 1;
-            } else {
-                $combat->current_turn_index = $nextIndex;
+            $cursor = $combat->current_turn_index;
+            $round = $combat->round;
+            for ($step = 0; $step < $count; $step++) {
+                $cursor++;
+                if ($cursor >= $count) {
+                    $cursor = 0;
+                    $round++;
+                }
+                if (! (bool) $allSorted->get($cursor)?->skip_turn) {
+                    break;
+                }
             }
+            $combat->current_turn_index = $cursor;
+            $combat->round = $round;
         } else {
             $combat->current_turn_index = 0;
         }
@@ -1609,12 +1752,9 @@ class CampaignCombatController extends Controller
 
     private function preserveActiveTurnIndex(CampaignCombat $combat, int $activeCombatantId): void
     {
-        $allSorted = $combat->combatants()
-            ->orderByDesc('initiative')
-            ->orderBy('is_monster')
-            ->orderBy('id')
-            ->pluck('id')
-            ->values();
+        $allSorted = $this->sortCombatants(
+            $combat->combatants()->get()
+        )->pluck('id')->values();
 
         $idx = $allSorted->search(fn ($id) => (int) $id === $activeCombatantId);
         if ($idx !== false) {

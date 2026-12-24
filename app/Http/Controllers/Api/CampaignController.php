@@ -105,19 +105,54 @@ class CampaignController extends Controller
 
         $campaign->load($relations);
 
+        $playerHpVisibility = (string) ($campaign->combat_settings['player_hp_visibility'] ?? 'exact');
+
         $campaign->setRelation(
             'characterSheets',
-            $campaign->characterSheets->map(function ($sheet) use ($isDm, $user, $campaign) {
+            $campaign->characterSheets->map(function ($sheet) use ($isDm, $user, $campaign, $playerHpVisibility) {
+                $isOwner = $sheet->user_id === $user->id;
                 $canView = $isDm
-                    || $sheet->user_id === $user->id
+                    || $isOwner
                     || (bool) $campaign->players_can_view_sheets;
 
                 $rawData = is_array($sheet->data) ? $sheet->data : [];
-                $sheet->setAttribute('health_status', $this->resolveHealthStatus($rawData));
+                $hpCurrent = max(0, (int) data_get($rawData, 'hp.current', 10));
+                $hpMax = max(1, (int) data_get($rawData, 'hp.max', 10));
+                $status = $this->resolveHealthStatus($rawData);
+
                 $sheet->setAttribute('can_view', $canView);
+
+                if ($isDm || $isOwner) {
+                    $sheet->setAttribute('health_status', $status);
+                    $sheet->setAttribute('hp_visibility', 'exact');
+                    $sheet->setAttribute('hp_current', $hpCurrent);
+                    $sheet->setAttribute('hp_max', $hpMax);
+                } else {
+                    $sheet->setAttribute('hp_visibility', $playerHpVisibility);
+                    if ($playerHpVisibility === 'exact') {
+                        $sheet->setAttribute('health_status', $status);
+                        $sheet->setAttribute('hp_current', $hpCurrent);
+                        $sheet->setAttribute('hp_max', $hpMax);
+                    } elseif ($playerHpVisibility === 'status') {
+                        $sheet->setAttribute('health_status', $status);
+                        $sheet->setAttribute('hp_current', null);
+                        $sheet->setAttribute('hp_max', null);
+                    } else {
+                        $sheet->setAttribute('health_status', 'hidden');
+                        $sheet->setAttribute('hp_current', null);
+                        $sheet->setAttribute('hp_max', null);
+                    }
+                }
 
                 if (! $canView) {
                     $sheet->setAttribute('data', null);
+                } elseif (! $isDm && ! $isOwner && $playerHpVisibility !== 'exact' && is_array($rawData)) {
+                    $masked = $rawData;
+                    if (isset($masked['hp']) && is_array($masked['hp'])) {
+                        $masked['hp']['current'] = null;
+                        $masked['hp']['max'] = null;
+                    }
+                    $sheet->setAttribute('data', $masked);
                 }
 
                 return $sheet;
