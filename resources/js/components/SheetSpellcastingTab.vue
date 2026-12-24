@@ -302,7 +302,28 @@
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button
+                        v-if="newBookSpellCount > 0"
+                        type="button"
+                        @click="onlyNewSpells = !onlyNewSpells"
+                        class="px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
+                        :class="
+                            onlyNewSpells
+                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                        "
+                    >
+                        <span dir="ltr" class="inline-block font-mono">{{ t('unlocks.newFilterPill', { count: newBookSpellCount }) }}</span>
+                    </button>
+                    <button
+                        v-if="newBookSpellCount > 0 && canEdit"
+                        type="button"
+                        @click="$emit('clearUnlockCategory', 'spells'); onlyNewSpells = false"
+                        class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer"
+                    >
+                        {{ t('unlocks.clearNewBtn') }}
+                    </button>
                     <button
                         type="button"
                         @click="selectedLevelFilter = 'all'"
@@ -354,6 +375,10 @@
                         >
                             {{ group.spells.length }}
                         </span>
+                        <NewUnlockBadge
+                            v-if="group.newCount > 0"
+                            :count="group.newCount"
+                        />
                         <span
                             v-if="group.slotBadge"
                             dir="ltr"
@@ -385,8 +410,10 @@
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
                         :is-active-concentration="isConcentratingOn(spell)"
+                        :is-new="isBookSpellNew(spell)"
                         @cast="$emit('castSpell', $event)"
                         @remove="$emit('removeSpell', $event)"
+                        @dismiss-new="$emit('dismissUnlock', { category: 'spell', id: $event })"
                     />
                 </div>
             </section>
@@ -416,7 +443,9 @@
 import { ref, reactive, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
 import SpellCard from './SpellCard.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
+import { isSpellNew } from '../utils/newUnlocks';
 import { CASTING_ABILITIES } from '../utils/spellCalc';
 import { calculateSpellSlots } from '../data/yadollahClasses';
 
@@ -447,6 +476,10 @@ const props = defineProps({
         type: Number,
         default: 1,
     },
+    sheetProxy: {
+        type: Object,
+        default: null,
+    },
 });
 
 defineEmits([
@@ -461,6 +494,8 @@ defineEmits([
     'castSpell',
     'removeSpell',
     'dropConcentration',
+    'dismissUnlock',
+    'clearUnlockCategory',
 ]);
 
 const casterMeta = computed(() => {
@@ -503,7 +538,15 @@ const getSlot = (lvl) => {
 const spellSearch = ref('');
 const selectedLevelFilter = ref('all');
 const activeTagFilters = ref([]);
+const onlyNewSpells = ref(false);
 const collapsedLevels = reactive({});
+
+const isBookSpellNew = (sp) =>
+    props.sheetProxy ? isSpellNew(props.sheetProxy, sp) : false;
+
+const newBookSpellCount = computed(() =>
+    props.sortedSpells.filter((sp) => isBookSpellNew(sp)).length
+);
 
 const quickTagFilters = computed(() => [
     { key: 'bonus', label: t('spells.actionTypeBonus') },
@@ -567,6 +610,7 @@ const slotBadgeForLevel = (lvl) => {
 const filteredSortedSpells = computed(() => {
     const q = spellSearch.value.trim().toLowerCase();
     return props.sortedSpells.filter((sp) => {
+        if (onlyNewSpells.value && !isBookSpellNew(sp)) return false;
         const lvl = Math.max(0, Math.min(9, Number(sp.level) || 0));
         if (selectedLevelFilter.value !== 'all' && lvl !== selectedLevelFilter.value) return false;
         for (const tag of activeTagFilters.value) {
@@ -598,6 +642,7 @@ const groupedSpellSections = computed(() => {
         .map(([level, spells]) => ({
             level,
             spells,
+            newCount: spells.filter((sp) => isBookSpellNew(sp)).length,
             slotBadge: slotBadgeForLevel(level),
         }));
 });

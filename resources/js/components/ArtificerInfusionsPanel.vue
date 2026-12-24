@@ -12,6 +12,11 @@
                 <span dir="ltr" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-300 inline-block">
                     {{ t('featsSystem.infusionsActiveBadge', { used: activeCount, max: maxActive }) }}
                 </span>
+                <NewUnlockBadge
+                    v-if="newInfusionTierCount > 0"
+                    :count="newInfusionTierCount"
+                    :pulse="true"
+                />
             </div>
 
             <button
@@ -129,24 +134,54 @@
                     </div>
 
                     <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-3 text-start">
-                        <input
-                            v-model.trim="searchQuery"
-                            type="text"
-                            :placeholder="t('featsSystem.infusionSearchPlaceholder')"
-                            class="fantasy-input w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm"
-                        />
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input
+                                v-model.trim="searchQuery"
+                                type="text"
+                                :placeholder="t('featsSystem.infusionSearchPlaceholder')"
+                                class="fantasy-input flex-1 px-3.5 py-2 rounded-xl text-xs sm:text-sm"
+                            />
+                            <button
+                                v-if="newInfusionTierCount > 0"
+                                type="button"
+                                @click="onlyNew = !onlyNew"
+                                class="px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0"
+                                :class="
+                                    onlyNew
+                                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                        : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                                "
+                            >
+                                <span dir="ltr" class="font-mono inline-block">{{ t('unlocks.newOnlyBtn', { count: newInfusionTierCount }) }}</span>
+                            </button>
+                            <button
+                                v-if="newInfusionTierCount > 0 && canEdit"
+                                type="button"
+                                @click="$emit('clearUnlockCategory', 'infusions'); onlyNew = false"
+                                class="px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer shrink-0"
+                            >
+                                {{ t('unlocks.markAllSeenBtn') }}
+                            </button>
+                        </div>
 
                         <div class="space-y-2.5">
                             <div
                                 v-for="entry in filteredInfusions"
                                 :key="entry.inf.id"
                                 class="rounded-2xl bg-slate-950/75 border p-3.5 space-y-2.5"
-                                :class="entry.prereq.eligible ? 'border-slate-800' : 'border-amber-500/30 opacity-75'"
+                                :class="
+                                    isInfNew(entry.inf)
+                                        ? 'border-emerald-400/55 shadow-[0_0_16px_-10px_rgba(52,211,153,0.6)]'
+                                        : entry.prereq.eligible
+                                          ? 'border-slate-800'
+                                          : 'border-amber-500/30 opacity-75'
+                                "
                             >
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="min-w-0 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             <strong class="text-sm text-white">{{ entry.inf.name }}</strong>
+                                            <NewUnlockBadge v-if="isInfNew(entry.inf)" />
                                             <span
                                                 v-if="entry.inf.requires_attunement"
                                                 class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-semibold"
@@ -201,7 +236,7 @@
                                                 :key="ri.name"
                                                 :value="ri.name"
                                             >
-                                                {{ ri.name }}{{ ri.attunement ? ` (${t('featsSystem.attunementBadge')})` : '' }}
+                                                {{ isReplicateTierNew(tier.level) ? '★ ' : '' }}{{ ri.name }}{{ ri.attunement ? ` (${t('featsSystem.attunementBadge')})` : '' }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -226,7 +261,9 @@
 <script setup>
 import { ref, computed, inject } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
+import { isInfusionNew } from '../utils/newUnlocks';
 import { findClassByIdOrName } from '../data/yadollahClasses';
 import {
     ARTIFICER_INFUSIONS,
@@ -241,12 +278,14 @@ const props = defineProps({
     artificerLevel: { type: Number, default: 2 },
     infusions: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
+    sheetProxy: { type: Object, default: null },
 });
 
-const emit = defineEmits(['add', 'remove', 'toggleActive', 'updateTarget']);
+const emit = defineEmits(['add', 'remove', 'toggleActive', 'updateTarget', 'clearUnlockCategory']);
 
 const pickerOpen = ref(false);
 const searchQuery = ref('');
+const onlyNew = ref(false);
 const selectedReplicateName = ref('Bag of Holding');
 
 const artificerCls = findClassByIdOrName('artificer');
@@ -277,12 +316,31 @@ const selectedReplicateItemObj = computed(() => {
     return null;
 });
 
+const isInfNew = (inf) => (props.sheetProxy ? isInfusionNew(props.sheetProxy, inf) : false);
+
+const isReplicateTierNew = (tierLevel) =>
+    props.sheetProxy ? isInfusionNew(props.sheetProxy, { min_level: tierLevel }) : false;
+
+const newInfusionTierCount = computed(() => {
+    if (!props.sheetProxy) return 0;
+    const newTiers = props.sheetProxy?.data?.level_up_highlights?.new_infusion_tiers || [];
+    if (!Array.isArray(newTiers) || newTiers.length === 0) return 0;
+    let count = ARTIFICER_INFUSIONS.filter((inf) => isInfNew(inf)).length;
+    for (const tier of newTiers) {
+        count += (REPLICATE_MAGIC_ITEMS[String(tier)] || []).length;
+    }
+    return count;
+});
+
 const filteredInfusions = computed(() => {
     const q = searchQuery.value.toLowerCase();
     return ARTIFICER_INFUSIONS.map((inf) => ({
         inf,
         prereq: checkInfusionPrerequisite(inf, props.artificerLevel),
     })).filter(({ inf }) => {
+        if (onlyNew.value && !isInfNew(inf) && !(inf.id === 'replicate-magic-item' && (props.sheetProxy?.data?.level_up_highlights?.new_infusion_tiers || []).length > 0)) {
+            return false;
+        }
         if (!q) return true;
         return (
             inf.name.toLowerCase().includes(q) ||

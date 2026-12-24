@@ -79,7 +79,28 @@
                             </label>
                         </div>
 
-                        <div class="flex flex-wrap gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                v-if="newEligibleCount > 0"
+                                type="button"
+                                @click="onlyNew = !onlyNew"
+                                class="px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer"
+                                :class="
+                                    onlyNew
+                                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                        : 'bg-slate-900/70 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                                "
+                            >
+                                <span dir="ltr" class="font-mono inline-block">{{ t('unlocks.newOnlyBtn', { count: newEligibleCount }) }}</span>
+                            </button>
+                            <button
+                                v-if="newEligibleCount > 0"
+                                type="button"
+                                @click="$emit('clearUnlockCategory', 'feats'); onlyNew = false"
+                                class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer"
+                            >
+                                {{ t('unlocks.markAllSeenBtn') }}
+                            </button>
                             <button
                                 v-for="cat in FEAT_CATEGORIES"
                                 :key="cat.id"
@@ -120,8 +141,14 @@
                                 <div class="space-y-2">
                                     <div class="flex flex-wrap items-start justify-between gap-2">
                                         <div class="min-w-0">
-                                            <h4 class="text-sm font-bold text-white leading-snug">
+                                            <h4 class="text-sm font-bold text-white leading-snug inline-flex flex-wrap items-center gap-1.5">
                                                 <span dir="ltr" class="inline-block">{{ entry.feat.name }}</span>
+                                                <NewUnlockBadge
+                                                    v-if="isFeatNew(entry.feat)"
+                                                    :label="t('unlocks.newlyUnlockedBadge')"
+                                                    :dismissible="true"
+                                                    @dismiss="$emit('dismissUnlock', { category: 'feat', id: entry.feat.id })"
+                                                />
                                             </h4>
                                             <p
                                                 v-if="isRtl && entry.feat.name_fa"
@@ -237,7 +264,9 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
+import { isFeatNewlyEligible } from '../utils/newUnlocks';
 import {
     FEAT_CATEGORIES,
     YADOLLAH_FEATS,
@@ -252,13 +281,15 @@ const props = defineProps({
     existingFeatIds: { type: Array, default: () => [] },
     totalLevel: { type: Number, default: 1 },
     statsLocked: { type: Boolean, default: false },
+    sheetProxy: { type: Object, default: null },
 });
 
-const emit = defineEmits(['close', 'select']);
+const emit = defineEmits(['close', 'select', 'dismissUnlock', 'clearUnlockCategory']);
 
 const searchQuery = ref('');
 const selectedCategory = ref('all');
 const onlyEligible = ref(false);
+const onlyNew = ref(false);
 const overridePrereqs = ref(false);
 const asiChoiceMap = reactive({});
 const hookEnabledMap = reactive({});
@@ -272,6 +303,7 @@ watch(
         searchQuery.value = '';
         selectedCategory.value = 'all';
         onlyEligible.value = false;
+        onlyNew.value = false;
         overridePrereqs.value = false;
         for (const id of HOOK_FEAT_IDS) {
             if (hookEnabledMap[id] === undefined) hookEnabledMap[id] = true;
@@ -307,12 +339,19 @@ const hookDescription = (feat) => {
 const alreadyOwned = (featId) =>
     featId !== 'elemental-adept' && props.existingFeatIds.includes(featId);
 
+const isFeatNew = (feat) => (props.sheetProxy ? isFeatNewlyEligible(props.sheetProxy, feat) : false);
+
+const newEligibleCount = computed(() =>
+    props.sheetProxy ? YADOLLAH_FEATS.filter((f) => isFeatNew(f)).length : 0
+);
+
 const filteredFeats = computed(() => {
     const q = searchQuery.value.toLowerCase();
     return YADOLLAH_FEATS.map((feat) => ({
         feat,
         prereq: checkFeatPrerequisite(feat, props.featContext || {}),
     })).filter(({ feat, prereq }) => {
+        if (onlyNew.value && !isFeatNew(feat)) return false;
         if (selectedCategory.value !== 'all' && feat.category !== selectedCategory.value) {
             return false;
         }

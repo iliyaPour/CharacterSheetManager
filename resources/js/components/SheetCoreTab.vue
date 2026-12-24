@@ -1620,10 +1620,12 @@
                 :artificer-level="artificerLevel"
                 :infusions="data.infusions || []"
                 :can-edit="canEdit"
+                :sheet-proxy="sheetProxy"
                 @add="$emit('addInfusion', $event)"
                 @remove="$emit('removeInfusion', $event)"
                 @toggle-active="$emit('toggleInfusionActive', $event)"
                 @update-target="$emit('updateInfusionTarget', $event)"
+                @clear-unlock-category="$emit('clearUnlockCategory', $event)"
             />
 
             <!-- Warlock Eldritch Invocations Manager (Warlock Lvl >= 2 or Eldritch Adept) -->
@@ -1635,10 +1637,12 @@
                 :invocations="data.invocations || []"
                 :known-spell-names="knownSpellNames"
                 :can-edit="canEdit"
+                :sheet-proxy="sheetProxy"
                 @update-pact-boon="$emit('updatePactBoon', $event)"
                 @add="$emit('addInvocation', $event)"
                 @remove="$emit('removeInvocation', $event)"
                 @add-at-will-spell="$emit('addAtWillSpell', $event)"
+                @clear-unlock-category="$emit('clearUnlockCategory', $event)"
             />
 
             <!-- Features & Traits (Structured, Rollable, Bilingual Cards) -->
@@ -1647,8 +1651,11 @@
                 :level="level"
                 :race="race"
                 :can-edit="canEdit"
+                :sheet-proxy="sheetProxy"
                 @roll-feature="$emit('rollFeature', $event)"
                 @open-class-manager="$emit('openClassManager')"
+                @dismiss-unlock="$emit('dismissUnlock', $event)"
+                @clear-unlock-category="$emit('clearUnlockCategory', $event)"
             />
         </div>
     </div>
@@ -1716,6 +1723,10 @@ const props = defineProps({
         type: String,
         default: '',
     },
+    sheetProxy: {
+        type: Object,
+        default: null,
+    },
     inActiveCombat: {
         type: Boolean,
         default: false,
@@ -1754,6 +1765,8 @@ defineEmits([
     'removeFeat',
     'rollFeature',
     'openClassManager',
+    'dismissUnlock',
+    'clearUnlockCategory',
     'addInfusion',
     'removeInfusion',
     'toggleInfusionActive',

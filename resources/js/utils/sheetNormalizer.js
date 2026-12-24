@@ -170,6 +170,7 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         class_resources_used: {},
         feats: [],
         custom_features: [],
+        level_up_highlights: null,
         infusions: [],
         invocations: [],
         pact_boon: null,
@@ -402,6 +403,10 @@ export const normalizeSheetData = (
                   uid: cf?.uid || `cf-loaded-${idx}-${Date.now()}`,
               }))
             : [],
+        level_up_highlights:
+            incoming.level_up_highlights && typeof incoming.level_up_highlights === 'object'
+                ? incoming.level_up_highlights
+                : null,
         infusions: Array.isArray(incoming.infusions)
             ? incoming.infusions.map((inf, idx) => ({
                   ...inf,

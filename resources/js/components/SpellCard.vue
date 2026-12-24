@@ -8,7 +8,9 @@
                   ? 'bg-slate-950/40 border-slate-800/60 opacity-50'
                   : isActiveConcentration
                     ? 'bg-sky-950/15 border-sky-400/60 shadow-[0_0_20px_-8px_rgba(56,189,248,0.45)]'
-                    : 'bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35'
+                    : isNew
+                      ? 'bg-slate-950/75 border-emerald-400/55 shadow-[0_0_16px_-10px_rgba(52,211,153,0.65)]'
+                      : 'bg-slate-950/75 border-slate-800/90 hover:border-amber-500/35'
         "
     >
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
@@ -24,6 +26,12 @@
                             · {{ spell.name_fa }}
                         </span>
                     </h4>
+
+                    <NewUnlockBadge
+                        v-if="isNew"
+                        :dismissible="canEdit"
+                        @dismiss="$emit('dismissNew', spell.id || spell.name)"
+                    />
 
                     <span
                         class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0"
@@ -210,7 +218,7 @@
                 <div v-if="spellDescription" class="pt-0.5">
                     <button
                         type="button"
-                        @click="detailsOpen = !detailsOpen"
+                        @click="toggleDetails"
                         class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300/90 hover:text-amber-200 transition cursor-pointer"
                     >
                         <AppIcon
@@ -326,6 +334,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
 import { calculateSpellEffects } from '../utils/spellCalc';
 
@@ -372,9 +381,13 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    isNew: {
+        type: Boolean,
+        default: false,
+    },
 });
 
-defineEmits(['cast', 'remove']);
+const emit = defineEmits(['cast', 'remove', 'dismissNew']);
 
 const baseLevel = computed(() => Math.max(0, Number(props.spell?.level) || 0));
 const pactMax = computed(() => Number(props.pactMagic?.max) || 0);
@@ -394,6 +407,13 @@ const initialCastLevel = () => {
 
 const selectedCastLevel = ref(initialCastLevel());
 const detailsOpen = ref(false);
+
+const toggleDetails = () => {
+    detailsOpen.value = !detailsOpen.value;
+    if (detailsOpen.value && props.isNew && props.canEdit) {
+        emit('dismissNew', props.spell.id || props.spell.name);
+    }
+};
 
 const spellDescription = computed(() => {
     if (isRtl.value) {

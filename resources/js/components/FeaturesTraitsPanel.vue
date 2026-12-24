@@ -149,6 +149,27 @@
                 </button>
 
                 <button
+                    v-if="newFeatureCount > 0"
+                    type="button"
+                    @click="onlyNewFeatures = !onlyNewFeatures"
+                    class="px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer inline-flex items-center gap-1"
+                    :class="
+                        onlyNewFeatures
+                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                            : 'bg-slate-900/70 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                    "
+                >
+                    <span dir="ltr" class="font-mono inline-block">{{ t('unlocks.newFilterPill', { count: newFeatureCount }) }}</span>
+                </button>
+                <button
+                    v-if="newFeatureCount > 0 && canEdit"
+                    type="button"
+                    @click="$emit('clearUnlockCategory', 'features'); onlyNewFeatures = false"
+                    class="px-1.5 py-0.5 rounded-lg text-[10px] font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer"
+                >
+                    {{ t('unlocks.markAllSeenBtn') }}
+                </button>
+                <button
                     type="button"
                     @click="rollableOnly = !rollableOnly"
                     class="ms-auto px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer inline-flex items-center gap-1"
@@ -177,7 +198,9 @@
                 :class="
                     feat.needs_subclass
                         ? 'bg-amber-500/10 border-amber-400/60'
-                        : 'bg-slate-900/70 border-slate-800/85 hover:border-slate-700'
+                        : isFeatNew(feat)
+                          ? 'bg-slate-900/75 border-emerald-400/55 shadow-[0_0_14px_-8px_rgba(52,211,153,0.6)]'
+                          : 'bg-slate-900/70 border-slate-800/85 hover:border-slate-700'
                 "
             >
                 <!-- Band 1: Title, Source, Economy, Page -->
@@ -187,6 +210,11 @@
                             <span dir="ltr" class="text-xs font-bold text-white leading-snug inline-block">
                                 {{ feat.name }}
                             </span>
+                            <NewUnlockBadge
+                                v-if="isFeatNew(feat)"
+                                :dismissible="canEdit"
+                                @dismiss="$emit('dismissUnlock', { category: 'feature', id: feat.id })"
+                            />
                             <span
                                 v-if="feat.asi_ability"
                                 dir="ltr"
@@ -357,9 +385,11 @@
 <script setup>
 import { ref, reactive, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
 import { getCharacterFeatures } from '../utils/featureResolver';
 import { computeDerivedClassStats } from '../utils/classUtils';
+import { isFeatureNew } from '../utils/newUnlocks';
 
 const { isRtl, t } = useI18n();
 
@@ -368,13 +398,15 @@ const props = defineProps({
     level: { type: Number, default: 1 },
     race: { type: String, default: '' },
     canEdit: { type: Boolean, default: false },
+    sheetProxy: { type: Object, default: null },
 });
 
-const emit = defineEmits(['rollFeature', 'openClassManager']);
+const emit = defineEmits(['rollFeature', 'openClassManager', 'dismissUnlock', 'clearUnlockCategory']);
 
 const searchQuery = ref('');
 const activeSource = ref('all');
 const rollableOnly = ref(false);
+const onlyNewFeatures = ref(false);
 const expandedIds = reactive({});
 const legacyNotesOpen = ref(false);
 const customFormOpen = ref(false);
@@ -420,9 +452,17 @@ const sourcePills = computed(() => {
     return pills;
 });
 
+const isFeatNew = (feat) => {
+    const target = props.sheetProxy || { level: props.level, race: props.race, data: props.data };
+    return isFeatureNew(target, feat);
+};
+
+const newFeatureCount = computed(() => allFeatures.value.filter((f) => isFeatNew(f)).length);
+
 const filteredFeatures = computed(() => {
     const q = searchQuery.value.toLowerCase();
     return allFeatures.value.filter((f) => {
+        if (onlyNewFeatures.value && !isFeatNew(f)) return false;
         if (activeSource.value !== 'all' && f.source !== activeSource.value) return false;
         if (rollableOnly.value && !f.roll_config && !f.needs_subclass) return false;
         if (!q) return true;
@@ -438,6 +478,12 @@ const filteredFeatures = computed(() => {
 
 const toggleExpand = (id) => {
     expandedIds[id] = !expandedIds[id];
+    if (expandedIds[id] && props.canEdit) {
+        const feat = allFeatures.value.find((f) => f.id === id);
+        if (feat && isFeatNew(feat)) {
+            emit('dismissUnlock', { category: 'feature', id: feat.id });
+        }
+    }
 };
 
 const isActionDepleted = (feat) => {

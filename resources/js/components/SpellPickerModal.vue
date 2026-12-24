@@ -111,8 +111,50 @@
                                 </span>
                             </div>
 
+                            <!-- Cantrip Gained Inline Hint Banner -->
+                            <div
+                                v-if="cantripHints.length > 0"
+                                class="rounded-xl bg-emerald-500/10 border border-emerald-400/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200"
+                            >
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <NewUnlockBadge />
+                                    <span v-for="hint in cantripHints" :key="hint.className">
+                                        {{ t('unlocks.cantripSlotHint', { count: hint.count, class: localizeClass(hint.className) }) }}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="selectedLevel = 0"
+                                    class="text-[11px] font-bold text-emerald-300 hover:underline cursor-pointer"
+                                >
+                                    {{ t('unlocks.browseCantripsBtn') }}
+                                </button>
+                            </div>
+
                             <!-- Level Filter Pills -->
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    v-if="newSpellMatchCount > 0"
+                                    type="button"
+                                    @click="onlyNew = !onlyNew"
+                                    :aria-pressed="onlyNew"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1"
+                                    :class="
+                                        onlyNew
+                                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                            : 'bg-slate-950/70 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                                    "
+                                >
+                                    <span dir="ltr" class="inline-block font-mono">{{ t('unlocks.newFilterPill', { count: newSpellMatchCount }) }}</span>
+                                </button>
+                                <button
+                                    v-if="newSpellMatchCount > 0"
+                                    type="button"
+                                    @click="$emit('clearUnlockCategory', 'spells'); onlyNew = false"
+                                    class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer"
+                                >
+                                    {{ t('unlocks.markAllSeenBtn') }}
+                                </button>
                                 <button
                                     type="button"
                                     @click="selectedLevel = 'all'"
@@ -249,14 +291,26 @@
                                     <div
                                         v-for="spell in visibleSpells"
                                         :key="spell.id"
-                                        class="rounded-2xl bg-slate-950/80 border border-slate-800/90 hover:border-amber-500/40 p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition"
+                                        class="rounded-2xl bg-slate-950/80 border p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition"
+                                        :class="
+                                            isSpellHighlighted(spell)
+                                                ? 'border-emerald-400/55 shadow-[0_0_16px_-10px_rgba(52,211,153,0.65)]'
+                                                : 'border-slate-800/90 hover:border-amber-500/40'
+                                        "
                                     >
                                         <div class="space-y-2">
                                             <div class="flex items-start justify-between gap-2">
                                                 <div class="min-w-0">
-                                                    <h4 class="font-display font-bold text-sm text-white break-words">
-                                                        <span dir="ltr" class="inline-block">{{ spell.name }}</span>
-                                                    </h4>
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <h4 class="font-display font-bold text-sm text-white break-words">
+                                                            <span dir="ltr" class="inline-block">{{ spell.name }}</span>
+                                                        </h4>
+                                                        <NewUnlockBadge
+                                                            v-if="isSpellHighlighted(spell)"
+                                                            :dismissible="true"
+                                                            @dismiss="$emit('dismissUnlock', { category: 'spell', id: spell.id })"
+                                                        />
+                                                    </div>
                                                     <p
                                                         v-if="isRtl && spell.name_fa"
                                                         class="text-[11px] text-slate-400 mt-0.5"
@@ -586,7 +640,9 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { STANDARD_CLASSES, useI18n } from '../composables/useI18n';
+import { isSpellNew, getGainedCantripHints } from '../utils/newUnlocks';
 import {
     YADOLLAH_SPELLS,
     SPELL_CLASSES,
@@ -632,9 +688,17 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    sheetProxy: {
+        type: Object,
+        default: null,
+    },
+    initialFilterNew: {
+        type: Boolean,
+        default: false,
+    },
 });
 
-const emit = defineEmits(['close', 'add']);
+const emit = defineEmits(['close', 'add', 'dismissUnlock', 'clearUnlockCategory']);
 
 const activeTab = ref('srd');
 const searchQuery = ref('');
@@ -643,6 +707,7 @@ const selectedSchool = ref('all');
 const selectedActionType = ref('all');
 const ritualOnly = ref(false);
 const concOnly = ref(false);
+const onlyNew = ref(false);
 const showAllSpells = ref(false);
 const visibleCount = ref(40);
 const customError = ref('');
@@ -779,11 +844,25 @@ const isSubclassOnlyMatch = (spell) => {
     return !baseMatch;
 };
 
+const isSpellHighlighted = (spell) =>
+    props.sheetProxy ? isSpellNew(props.sheetProxy, spell) : false;
+
+const cantripHints = computed(() =>
+    props.sheetProxy ? getGainedCantripHints(props.sheetProxy) : []
+);
+
+const newSpellMatchCount = computed(() => {
+    if (!props.sheetProxy) return 0;
+    return YADOLLAH_SPELLS.filter((sp) => isSpellNew(props.sheetProxy, sp)).length;
+});
+
 const filteredSpells = computed(() => {
     const q = searchQuery.value.toLowerCase();
 
-    return YADOLLAH_SPELLS.filter((spell) => {
-        if (!showAllSpells.value) {
+    const list = YADOLLAH_SPELLS.filter((spell) => {
+        if (onlyNew.value && !isSpellHighlighted(spell)) return false;
+
+        if (!showAllSpells.value && !onlyNew.value) {
             if (!matchesSpellClassOrSubclass(spell)) return false;
             if (spell.level > maxAccessibleLevel.value) return false;
         }
@@ -829,6 +908,11 @@ const filteredSpells = computed(() => {
                 spell.subclasses.some((sc) => sc.toLowerCase().includes(q)))
         );
     });
+
+    if (onlyNew.value || props.initialFilterNew) {
+        return [...list].sort((a, b) => Number(isSpellHighlighted(b)) - Number(isSpellHighlighted(a)));
+    }
+    return list;
 });
 
 const visibleSpells = computed(() =>
@@ -842,7 +926,8 @@ const hasActiveSecondaryFilters = computed(
         selectedSchool.value !== 'all' ||
         selectedActionType.value !== 'all' ||
         ritualOnly.value ||
-        concOnly.value
+        concOnly.value ||
+        onlyNew.value
 );
 
 const resetSecondaryFilters = () => {
@@ -852,6 +937,7 @@ const resetSecondaryFilters = () => {
     selectedActionType.value = 'all';
     ritualOnly.value = false;
     concOnly.value = false;
+    onlyNew.value = false;
 };
 
 watch(
@@ -972,6 +1058,7 @@ watch(
         if (!isOpen) return;
         activeTab.value = 'srd';
         resetSecondaryFilters();
+        onlyNew.value = Boolean(props.initialFilterNew && newSpellMatchCount.value > 0);
         visibleCount.value = 40;
         showAllSpells.value = !matchedClassInfo.value.hasClassOrSubclassSignal;
         resetCustomForm();

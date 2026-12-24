@@ -9,6 +9,11 @@
                 <span dir="ltr" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/35 text-violet-200 inline-block">
                     {{ t('featsSystem.invocationsKnownBadge', { used: (invocations || []).length, max: maxInvocations }) }}
                 </span>
+                <NewUnlockBadge
+                    v-if="newInvocationCount > 0"
+                    :count="newInvocationCount"
+                    :pulse="true"
+                />
             </div>
 
             <button
@@ -124,6 +129,27 @@
                             />
                             <span>{{ t('featsSystem.invocationEligibleOnly') }}</span>
                         </label>
+                        <button
+                            v-if="newInvocationCount > 0"
+                            type="button"
+                            @click="onlyNew = !onlyNew"
+                            class="px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0"
+                            :class="
+                                onlyNew
+                                    ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                    : 'bg-slate-900 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                            "
+                        >
+                            <span dir="ltr" class="font-mono inline-block">{{ t('unlocks.newOnlyBtn', { count: newInvocationCount }) }}</span>
+                        </button>
+                        <button
+                            v-if="newInvocationCount > 0 && canEdit"
+                            type="button"
+                            @click="$emit('clearUnlockCategory', 'invocations'); onlyNew = false"
+                            class="px-2 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-300 transition cursor-pointer shrink-0"
+                        >
+                            {{ t('unlocks.markAllSeenBtn') }}
+                        </button>
                     </div>
 
                     <div class="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-2.5 text-start">
@@ -131,11 +157,18 @@
                             v-for="entry in filteredInvocations"
                             :key="entry.inv.id"
                             class="rounded-2xl bg-slate-950/75 border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                            :class="entry.eligible ? 'border-slate-800' : 'border-amber-500/30 opacity-80'"
+                            :class="
+                                isInvNew(entry.inv)
+                                    ? 'border-emerald-400/55 shadow-[0_0_16px_-10px_rgba(52,211,153,0.6)]'
+                                    : entry.eligible
+                                      ? 'border-slate-800'
+                                      : 'border-amber-500/30 opacity-80'
+                            "
                         >
                             <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <strong class="text-sm text-white">{{ entry.inv.name }}</strong>
+                                    <NewUnlockBadge v-if="isInvNew(entry.inv)" />
                                     <span dir="ltr" class="text-[10px] font-mono text-violet-300/80 inline-block">
                                         {{ t('classSystem.pageRefPrefix') }} {{ entry.inv.yadollah_page }}
                                     </span>
@@ -176,7 +209,9 @@
 <script setup>
 import { ref, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
+import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
+import { isInvocationNew } from '../utils/newUnlocks';
 import { WARLOCK_PACT_MAGIC } from '../data/yadollahClasses';
 import {
     ELDRITCH_INVOCATIONS,
@@ -192,13 +227,15 @@ const props = defineProps({
     invocations: { type: Array, default: () => [] },
     knownSpellNames: { type: Array, default: () => [] },
     canEdit: { type: Boolean, default: false },
+    sheetProxy: { type: Object, default: null },
 });
 
-const emit = defineEmits(['updatePactBoon', 'add', 'remove', 'addAtWillSpell']);
+const emit = defineEmits(['updatePactBoon', 'add', 'remove', 'addAtWillSpell', 'clearUnlockCategory']);
 
 const pickerOpen = ref(false);
 const searchQuery = ref('');
 const onlyEligible = ref(false);
+const onlyNew = ref(false);
 
 const maxInvocations = computed(() => {
     const base = props.warlockLevel >= 2 ? Number(WARLOCK_PACT_MAGIC[props.warlockLevel]?.invocations || 2) : 0;
@@ -229,12 +266,19 @@ const evaluateInvocation = (inv) => {
     return { eligible: true, reason: null };
 };
 
+const isInvNew = (inv) => (props.sheetProxy ? isInvocationNew(props.sheetProxy, inv) : false);
+
+const newInvocationCount = computed(() =>
+    props.sheetProxy ? ELDRITCH_INVOCATIONS.filter((inv) => isInvNew(inv)).length : 0
+);
+
 const filteredInvocations = computed(() => {
     const q = searchQuery.value.toLowerCase();
     return ELDRITCH_INVOCATIONS.map((inv) => ({
         inv,
         ...evaluateInvocation(inv),
     })).filter(({ inv, eligible }) => {
+        if (onlyNew.value && !isInvNew(inv)) return false;
         if (onlyEligible.value && !eligible) return false;
         if (!q) return true;
         return (

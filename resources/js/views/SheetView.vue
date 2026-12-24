@@ -1049,7 +1049,51 @@
                     >
                         {{ tab.badge }}
                     </span>
+                    <NewUnlockBadge
+                        v-if="tab.newCount > 0"
+                        :count="tab.newCount"
+                        :pulse="true"
+                    />
                 </button>
+            </div>
+
+            <!-- Post-Level-Up Summary Banner -->
+            <div
+                v-if="postLevelUpBanner"
+                class="mx-4 sm:mx-6 mt-4 rounded-2xl bg-emerald-500/12 border border-emerald-400/45 px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-start"
+            >
+                <div class="flex items-center gap-2 min-w-0">
+                    <NewUnlockBadge :pulse="true" />
+                    <span class="text-xs sm:text-sm font-bold text-emerald-100 leading-snug">
+                        {{ postLevelUpBanner.message }}
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button
+                        v-if="postLevelUpBanner.spellCount > 0"
+                        type="button"
+                        @click="openNewSpellsPicker"
+                        class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                    >
+                        {{ t('unlocks.viewNewSpellsBtn') }}
+                    </button>
+                    <button
+                        v-if="postLevelUpBanner.featureCount > 0"
+                        type="button"
+                        @click="activeTab = 'core'; postLevelUpBanner = null"
+                        class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition cursor-pointer"
+                    >
+                        {{ t('unlocks.viewNewFeaturesBtn') }}
+                    </button>
+                    <button
+                        type="button"
+                        @click="postLevelUpBanner = null"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                        :aria-label="t('common.cancel')"
+                    >
+                        <AppIcon name="x" icon-class="w-3.5 h-3.5" />
+                    </button>
+                </div>
             </div>
 
             <div class="p-4 sm:p-6">
@@ -1064,8 +1108,11 @@
                     :equipped-weapons="equippedWeapons"
                     :primary-action-locked="hasPrimaryActionDrafted"
                     :race="form.race"
+                    :sheet-proxy="sheetProxy"
                     :in-active-combat="Boolean(activeCombat)"
                     :can-draft-combat-action="isMyCombatTurn && !hasPrimaryActionDrafted"
+                    @dismiss-unlock="handleDismissUnlock"
+                    @clear-unlock-category="handleClearUnlockCategory"
                     @roll-ability="rollAbility"
                     @roll-saving-throw="rollSavingThrow"
                     @roll-skill="rollSkill"
@@ -1117,8 +1164,11 @@
                     :spell-stats="spellStats"
                     :sorted-spells="sortedSpells"
                     :total-level="Number(form.level) || 1"
+                    :sheet-proxy="sheetProxy"
                     :can-edit="canEdit"
                     :primary-action-locked="hasPrimaryActionDrafted"
+                    @dismiss-unlock="handleDismissUnlock"
+                    @clear-unlock-category="handleClearUnlockCategory"
                     @select-casting-ability="selectCastingAbility"
                     @set-slot-max="setSlotMax"
                     @toggle-slot-pip="toggleSpellSlotPip"
@@ -1182,8 +1232,12 @@
             :spellcasting-class="form.data.spellbook?.spellcasting_class || ''"
             :character-level="Number(form.level) || 1"
             :class-entries="form.data.classes || []"
-            @close="spellPickerOpen = false"
+            :sheet-proxy="sheetProxy"
+            :initial-filter-new="spellPickerFilterNew"
+            @close="spellPickerOpen = false; spellPickerFilterNew = false"
             @add="addSpell"
+            @dismiss-unlock="handleDismissUnlock"
+            @clear-unlock-category="handleClearUnlockCategory"
         />
 
         <!-- Short & Long Rest Modal -->
@@ -1266,8 +1320,11 @@
             :existing-feat-ids="existingFeatIds"
             :total-level="totalCharacterLevel"
             :stats-locked="statsLocked"
+            :sheet-proxy="sheetProxy"
             @close="featsOpen = false"
             @select="handleSelectFeat"
+            @dismiss-unlock="handleDismissUnlock"
+            @clear-unlock-category="handleClearUnlockCategory"
         />
         <!-- Portrait Lightbox Preview -->
         <ImageLightboxModal
@@ -1341,7 +1398,14 @@ import CharacterWizardModal from '../components/CharacterWizardModal.vue';
 import RaceBackgroundPickerModal from '../components/RaceBackgroundPickerModal.vue';
 import FeatsModal from '../components/FeatsModal.vue';
 import ImageLightboxModal from '../components/ImageLightboxModal.vue';
+import NewUnlockBadge from '../components/NewUnlockBadge.vue';
 import { applyFeatToSheetData } from '../utils/featEffects';
+import {
+    computeLevelUpHighlights,
+    getNewCounts,
+    dismissSingle,
+    clearCategory,
+} from '../utils/newUnlocks';
 import { YADOLLAH_SPELLS } from '../data/yadollahSpells';
 import { YADOLLAH_RACES } from '../data/yadollahRacesBackgrounds';
 import {
@@ -1445,6 +1509,9 @@ const availableCampaigns = ref([]);
 const activeTab = ref('core');
 const itemPickerOpen = ref(false);
 const spellPickerOpen = ref(false);
+const spellPickerFilterNew = ref(false);
+const postLevelUpBanner = ref(null);
+let highlightsSaveTimer = null;
 const restModalOpen = ref(false);
 const restModalTab = ref('short');
 const rulesDrawerOpen = ref(false);
@@ -1657,16 +1724,65 @@ const equippedWeapons = computed(() => {
     );
 });
 
+const sheetProxy = computed(() => ({
+    class: form.class,
+    level: Number(form.level) || 1,
+    race: form.race,
+    data: form.data,
+}));
+
+const newUnlockCounts = computed(() => getNewCounts(sheetProxy.value));
+
+const scheduleHighlightsSave = () => {
+    if (isCreate.value || !canEdit.value || !route.params.id) return;
+    if (highlightsSaveTimer) clearTimeout(highlightsSaveTimer);
+    highlightsSaveTimer = setTimeout(async () => {
+        try {
+            form.data.notes = form.data.features_traits;
+            form.data.inventory = form.data.equipment_notes;
+            await api.put(`/sheets/${route.params.id}`, form);
+        } catch {
+            // Silent background persistence; user can still save manually.
+        }
+    }, 450);
+};
+
+const handleDismissUnlock = ({ category, id }) => {
+    if (!canEdit.value) return;
+    dismissSingle(sheetProxy.value, category, id);
+    scheduleHighlightsSave();
+};
+
+const handleClearUnlockCategory = (category) => {
+    if (!canEdit.value) return;
+    clearCategory(sheetProxy.value, category);
+    scheduleHighlightsSave();
+};
+
+const openNewSpellsPicker = () => {
+    spellPickerFilterNew.value = true;
+    spellPickerOpen.value = true;
+    postLevelUpBanner.value = null;
+};
+
 const pageTabs = computed(() => {
     const spellCount = sortedSpells.value.length;
+    const c = newUnlockCounts.value;
     return [
-        { key: 'core', label: t('sheet.tabPage1'), icon: 'shield', badge: '' },
-        { key: 'lore', label: t('sheet.tabPage2'), icon: 'scroll', badge: '' },
+        {
+            key: 'core',
+            label: t('sheet.tabPage1'),
+            icon: 'shield',
+            badge: '',
+            newCount: c.features + c.infusions + c.invocations,
+        },
+        { key: 'lore', label: t('sheet.tabPage2'), icon: 'scroll', badge: '', newCount: 0 },
         {
             key: 'spellcasting',
             label: t('sheet.tabPage3'),
             icon: 'sparkles',
             badge: spellCount ? String(spellCount) : '',
+            newCount: c.spells,
         },
     ];
 });
@@ -2077,6 +2193,16 @@ const applyLevelUp = ({
     pickedFeatPayload,
 }) => {
     if (!canEdit.value || statsLocked.value) return;
+
+    // Snapshot BEFORE mutating for v1.6.1 NEW unlock diff
+    const beforeSheetSnap = {
+        class: form.class,
+        level: Number(form.level) || 1,
+        race: form.race,
+        data: JSON.parse(JSON.stringify(form.data || {})),
+    };
+    const beforeFeatCtxSnap = { ...featContext.value };
+
     form.data.classes = updatedClasses;
     form.class = formatClassesSummaryString(updatedClasses);
     form.level = getTotalClassLevel(updatedClasses, form.level);
@@ -2113,6 +2239,42 @@ const applyLevelUp = ({
     if (pickedFeatPayload) {
         handleSelectFeat(pickedFeatPayload);
     }
+
+    // Compute & store v1.6.1 NEW unlock highlights (latest level-up only)
+    const highlights = computeLevelUpHighlights({
+        beforeSheet: beforeSheetSnap,
+        afterSheet: {
+            class: form.class,
+            level: Number(form.level) || 1,
+            race: form.race,
+            data: form.data,
+        },
+        beforeFeatContext: beforeFeatCtxSnap,
+        afterFeatContext: { ...featContext.value },
+        pickedFeatPayload,
+    });
+    form.data.level_up_highlights = highlights;
+
+    const counts = getNewCounts(sheetProxy.value);
+    if (counts.total > 0) {
+        const parts = [];
+        if (counts.spells > 0) parts.push(t('unlocks.summarySpells', { count: counts.spells }));
+        if (counts.features > 0) parts.push(t('unlocks.summaryFeatures', { count: counts.features }));
+        if (counts.infusions > 0) parts.push(t('unlocks.summaryInfusions', { count: counts.infusions }));
+        if (counts.invocations > 0) parts.push(t('unlocks.summaryInvocations', { count: counts.invocations }));
+        if (counts.feats > 0) parts.push(t('unlocks.summaryFeats', { count: counts.feats }));
+        postLevelUpBanner.value = {
+            spellCount: counts.spells,
+            featureCount: counts.features,
+            message: t('unlocks.levelUpSummaryBanner', {
+                level: form.level,
+                details: parts.join(' · '),
+            }),
+        };
+    }
+
+    scheduleHighlightsSave();
+
     toast?.success(
         t('classSystem.levelUpDoneToast', {
             name: className,
