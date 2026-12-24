@@ -43,7 +43,10 @@
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <strong class="text-xs font-bold text-white">{{ item.name }}</strong>
+                            <strong dir="ltr" class="text-xs font-bold text-white inline-block">{{ item.name }}</strong>
+                            <span v-if="isRtl && infusionNameFa(item)" class="text-[11px] text-slate-300">
+                                · {{ infusionNameFa(item) }}
+                            </span>
                             <span
                                 v-if="item.replicated_item"
                                 class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-semibold"
@@ -180,7 +183,10 @@
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div class="min-w-0 space-y-1">
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <strong class="text-sm text-white">{{ entry.inf.name }}</strong>
+                                            <strong dir="ltr" class="text-sm text-white inline-block">{{ entry.inf.name }}</strong>
+                                            <span v-if="isRtl && entry.inf.name_fa" class="text-xs text-slate-300">
+                                                · {{ entry.inf.name_fa }}
+                                            </span>
                                             <NewUnlockBadge v-if="isInfNew(entry.inf)" />
                                             <span
                                                 v-if="entry.inf.requires_attunement"
@@ -192,7 +198,7 @@
                                                 v-if="!entry.prereq.eligible"
                                                 class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 font-semibold"
                                             >
-                                                {{ t('featsSystem.infusionMinLevelBadge', { level: entry.prereq.minLevel }) }}
+                                                {{ (isRtl ? entry.prereq.reason_fa : entry.prereq.reason) || t('featsSystem.infusionMinLevelBadge', { level: entry.prereq.minLevel }) }}
                                             </span>
                                             <span dir="ltr" class="text-[10px] font-mono text-slate-400 inline-block">
                                                 {{ t('classSystem.pageRefPrefix') }} {{ entry.inf.yadollah_page }}
@@ -269,6 +275,7 @@ import {
     ARTIFICER_INFUSIONS,
     REPLICATE_MAGIC_ITEMS,
     checkInfusionPrerequisite,
+    searchInfusions,
 } from '../data/yadollahFeats';
 
 const { isRtl, t } = useI18n();
@@ -332,22 +339,31 @@ const newInfusionTierCount = computed(() => {
     return count;
 });
 
+const infusionNameFa = (item) => {
+    if (!item) return '';
+    if (item.name_fa) return item.name_fa;
+    const found = ARTIFICER_INFUSIONS.find(
+        (i) => i.id === item.id || String(i.name).toLowerCase() === String(item.name || '').toLowerCase()
+    );
+    return found?.name_fa || '';
+};
+
 const filteredInfusions = computed(() => {
-    const q = searchQuery.value.toLowerCase();
-    return ARTIFICER_INFUSIONS.map((inf) => ({
-        inf,
-        prereq: checkInfusionPrerequisite(inf, props.artificerLevel),
-    })).filter(({ inf }) => {
-        if (onlyNew.value && !isInfNew(inf) && !(inf.id === 'replicate-magic-item' && (props.sheetProxy?.data?.level_up_highlights?.new_infusion_tiers || []).length > 0)) {
-            return false;
-        }
-        if (!q) return true;
-        return (
-            inf.name.toLowerCase().includes(q) ||
-            inf.summary.toLowerCase().includes(q) ||
-            (inf.summary_fa && inf.summary_fa.toLowerCase().includes(q))
-        );
-    });
+    const baseList = searchQuery.value
+        ? searchInfusions(searchQuery.value, ARTIFICER_INFUSIONS)
+        : ARTIFICER_INFUSIONS;
+
+    return baseList
+        .map((inf) => ({
+            inf,
+            prereq: checkInfusionPrerequisite(inf, props.artificerLevel),
+        }))
+        .filter(({ inf }) => {
+            if (onlyNew.value && !isInfNew(inf) && !(inf.id === 'replicate-magic-item' && (props.sheetProxy?.data?.level_up_highlights?.new_infusion_tiers || []).length > 0)) {
+                return false;
+            }
+            return true;
+        });
 });
 
 const toggleActive = (item) => {
@@ -362,6 +378,7 @@ const selectInfusion = (inf, replicatedObj = null) => {
     emit('add', {
         id: inf.id,
         name: inf.name,
+        name_fa: inf.name_fa || null,
         yadollah_page: inf.yadollah_page,
         requires_attunement: replicatedObj ? Boolean(replicatedObj.attunement) : Boolean(inf.requires_attunement),
         replicated_item: replicatedObj ? replicatedObj.name : null,

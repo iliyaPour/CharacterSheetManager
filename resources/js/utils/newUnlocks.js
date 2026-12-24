@@ -19,12 +19,12 @@ const HALF_CASTERS = new Set(['paladin', 'ranger']);
 const INFUSION_TIERS = [2, 6, 10, 14];
 const INVOCATION_TIERS = [2, 5, 7, 9, 12, 15];
 
-const FEAT_BONUS_SPELLS = {
-    'fey-touched': ['misty-step'],
-    'shadow-touched': ['invisibility'],
-    'drow-high-magic': ['detect-magic', 'levitate', 'dispel-magic'],
-    'wood-elf-magic': ['longstrider', 'pass-without-trace'],
-};
+function resolveCatalogSpellIdByName(name) {
+    const norm = String(name || '').trim().toLowerCase();
+    if (!norm) return null;
+    const found = YADOLLAH_SPELLS.find((s) => s.name.toLowerCase() === norm);
+    return found ? found.id : null;
+}
 
 const canonicalSpellClassName = (classId) => {
     const cls = YADOLLAH_CLASSES.find((c) => c.id === classId);
@@ -262,10 +262,26 @@ export function computeLevelUpHighlights({
         }
     }
 
-    // Bonus spells granted by picked feat on level-up
+    // Bonus spells & cantrip slot hints read directly from feat.granted_spells / feat.spell_choice
     if (pickedFeatPayload?.feat?.id) {
-        const mapped = FEAT_BONUS_SPELLS[pickedFeatPayload.feat.id] || [];
-        for (const sid of mapped) newBonusSpellIds.add(sid);
+        const featObj =
+            YADOLLAH_FEATS.find((f) => f.id === pickedFeatPayload.feat.id) ||
+            pickedFeatPayload.feat;
+        if (Array.isArray(featObj.granted_spells)) {
+            for (const gs of featObj.granted_spells) {
+                const spName = typeof gs === 'string' ? gs : gs?.name;
+                const spId = resolveCatalogSpellIdByName(spName);
+                if (spId) newBonusSpellIds.add(spId);
+            }
+        }
+        const sc = featObj.spell_choice;
+        if (sc && Number(sc.cantrips) > 0) {
+            const label =
+                sc.class ||
+                (Array.isArray(sc.classes) && sc.classes.length ? sc.classes[0] : featObj.name);
+            gainedCantripCountByClass[label] =
+                (gainedCantripCountByClass[label] || 0) + Number(sc.cantrips);
+        }
     }
 
     // 6. Features diff via getCharacterFeatures()

@@ -390,6 +390,7 @@ import { useI18n } from '../composables/useI18n';
 import { getCharacterFeatures } from '../utils/featureResolver';
 import { computeDerivedClassStats } from '../utils/classUtils';
 import { isFeatureNew } from '../utils/newUnlocks';
+import { searchFeatures } from '../data/yadollahFeatures';
 
 const { isRtl, t } = useI18n();
 
@@ -460,19 +461,15 @@ const isFeatNew = (feat) => {
 const newFeatureCount = computed(() => allFeatures.value.filter((f) => isFeatNew(f)).length);
 
 const filteredFeatures = computed(() => {
-    const q = searchQuery.value.toLowerCase();
-    return allFeatures.value.filter((f) => {
+    const baseList = searchQuery.value
+        ? searchFeatures(searchQuery.value, allFeatures.value)
+        : allFeatures.value;
+
+    return baseList.filter((f) => {
         if (onlyNewFeatures.value && !isFeatNew(f)) return false;
         if (activeSource.value !== 'all' && f.source !== activeSource.value) return false;
         if (rollableOnly.value && !f.roll_config && !f.needs_subclass) return false;
-        if (!q) return true;
-        return (
-            String(f.name || '').toLowerCase().includes(q) ||
-            String(f.name_fa || '').toLowerCase().includes(q) ||
-            String(f.summary || '').toLowerCase().includes(q) ||
-            String(f.summary_fa || '').toLowerCase().includes(q) ||
-            String(f.source_label || '').toLowerCase().includes(q)
-        );
+        return true;
     });
 });
 

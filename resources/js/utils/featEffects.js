@@ -16,6 +16,7 @@ export function applyFeatToSheetData(
         uid,
         id: feat.id,
         name: feat.name,
+        name_fa: feat.name_fa || '',
         source: feat.source || 'PHB',
         yadollah_page: feat.yadollah_page || null,
         asi_ability: asiAbility || null,

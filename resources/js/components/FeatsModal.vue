@@ -246,7 +246,7 @@
 
                                 <button
                                     type="button"
-                                    :disabled="(!entry.prereq.eligible && !overridePrereqs) || alreadyOwned(entry.feat.id)"
+                                    :disabled="(!entry.prereq.eligible && !overridePrereqs) || alreadyOwned(entry.feat)"
                                     @click="pickFeat(entry.feat)"
                                     class="w-full py-2 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/35 font-bold text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
@@ -271,6 +271,7 @@ import {
     FEAT_CATEGORIES,
     YADOLLAH_FEATS,
     checkFeatPrerequisite,
+    searchFeats,
 } from '../data/yadollahFeats';
 
 const { isRtl, t, abilityDisplay } = useI18n();
@@ -336,8 +337,14 @@ const hookDescription = (feat) => {
     return '';
 };
 
-const alreadyOwned = (featId) =>
-    featId !== 'elemental-adept' && props.existingFeatIds.includes(featId);
+const alreadyOwned = (feat) => {
+    const id = typeof feat === 'object' ? feat?.id : feat;
+    const isRepeatable =
+        typeof feat === 'object'
+            ? Boolean(feat?.repeatable)
+            : id === 'elemental-adept';
+    return !isRepeatable && props.existingFeatIds.includes(id);
+};
 
 const isFeatNew = (feat) => (props.sheetProxy ? isFeatNewlyEligible(props.sheetProxy, feat) : false);
 
@@ -346,27 +353,25 @@ const newEligibleCount = computed(() =>
 );
 
 const filteredFeats = computed(() => {
-    const q = searchQuery.value.toLowerCase();
-    return YADOLLAH_FEATS.map((feat) => ({
-        feat,
-        prereq: checkFeatPrerequisite(feat, props.featContext || {}),
-    })).filter(({ feat, prereq }) => {
-        if (onlyNew.value && !isFeatNew(feat)) return false;
-        if (selectedCategory.value !== 'all' && feat.category !== selectedCategory.value) {
-            return false;
-        }
-        if (onlyEligible.value && !prereq.eligible) {
-            return false;
-        }
-        if (!q) return true;
-        return (
-            feat.name.toLowerCase().includes(q) ||
-            (feat.name_fa && feat.name_fa.toLowerCase().includes(q)) ||
-            feat.summary.toLowerCase().includes(q) ||
-            (feat.summary_fa && feat.summary_fa.toLowerCase().includes(q)) ||
-            String(feat.yadollah_page).includes(q)
-        );
-    });
+    const baseList = searchQuery.value
+        ? searchFeats(searchQuery.value, YADOLLAH_FEATS)
+        : YADOLLAH_FEATS;
+
+    return baseList
+        .map((feat) => ({
+            feat,
+            prereq: checkFeatPrerequisite(feat, props.featContext || {}),
+        }))
+        .filter(({ feat, prereq }) => {
+            if (onlyNew.value && !isFeatNew(feat)) return false;
+            if (selectedCategory.value !== 'all' && feat.category !== selectedCategory.value) {
+                return false;
+            }
+            if (onlyEligible.value && !prereq.eligible) {
+                return false;
+            }
+            return true;
+        });
 });
 
 const pickFeat = (feat) => {

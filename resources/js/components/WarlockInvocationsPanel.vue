@@ -54,7 +54,10 @@
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <strong class="text-xs font-bold text-white">{{ inv.name }}</strong>
+                            <strong dir="ltr" class="text-xs font-bold text-white inline-block">{{ inv.name }}</strong>
+                            <span v-if="isRtl && invocationNameFa(inv)" class="text-[11px] text-slate-300">
+                                · {{ invocationNameFa(inv) }}
+                            </span>
                             <span dir="ltr" class="text-[9px] font-mono text-violet-300/80 inline-block">
                                 {{ t('classSystem.pageRefPrefix') }} {{ inv.yadollah_page }}
                             </span>
@@ -167,7 +170,10 @@
                         >
                             <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <strong class="text-sm text-white">{{ entry.inv.name }}</strong>
+                                    <strong dir="ltr" class="text-sm text-white inline-block">{{ entry.inv.name }}</strong>
+                                    <span v-if="isRtl && entry.inv.name_fa" class="text-xs text-slate-300">
+                                        · {{ entry.inv.name_fa }}
+                                    </span>
                                     <NewUnlockBadge v-if="isInvNew(entry.inv)" />
                                     <span dir="ltr" class="text-[10px] font-mono text-violet-300/80 inline-block">
                                         {{ t('classSystem.pageRefPrefix') }} {{ entry.inv.yadollah_page }}
@@ -216,6 +222,7 @@ import { WARLOCK_PACT_MAGIC } from '../data/yadollahClasses';
 import {
     ELDRITCH_INVOCATIONS,
     checkInvocationPrerequisite,
+    searchInvocations,
 } from '../data/yadollahFeats';
 
 const { isRtl, t } = useI18n();
@@ -249,21 +256,26 @@ const isSpellKnown = (spellName) => {
     return props.knownSpellNames.some((n) => String(n).trim().toLowerCase() === norm);
 };
 
+const invocationNameFa = (inv) => {
+    if (!inv) return '';
+    if (inv.name_fa) return inv.name_fa;
+    const found = ELDRITCH_INVOCATIONS.find(
+        (i) => i.id === inv.id || String(i.name).toLowerCase() === String(inv.name || '').toLowerCase()
+    );
+    return found?.name_fa || '';
+};
+
 const evaluateInvocation = (inv) => {
     const effectiveWarlockLvl = props.warlockLevel > 0 ? props.warlockLevel : 1;
-    const baseRes = checkInvocationPrerequisite(inv, {
+    const res = checkInvocationPrerequisite(inv, {
         warlockLevel: effectiveWarlockLvl,
-        pactBoon: props.pactBoon,
+        pactBoon: props.pactBoon || null,
         knownSpellNames: props.knownSpellNames,
     });
-    if (!baseRes.eligible) {
-        return { eligible: false, reason: baseRes.reason_fa };
-    }
-    if (inv.pact_boon && !props.pactBoon) {
-        const boonTitle = `Pact of the ${inv.pact_boon.charAt(0).toUpperCase() + inv.pact_boon.slice(1)}`;
-        return { eligible: false, reason: boonTitle };
-    }
-    return { eligible: true, reason: null };
+    return {
+        eligible: Boolean(res.eligible),
+        reason: (isRtl.value ? res.reason_fa : res.reason) || res.reason || res.reason_fa || null,
+    };
 };
 
 const isInvNew = (inv) => (props.sheetProxy ? isInvocationNew(props.sheetProxy, inv) : false);
@@ -273,26 +285,27 @@ const newInvocationCount = computed(() =>
 );
 
 const filteredInvocations = computed(() => {
-    const q = searchQuery.value.toLowerCase();
-    return ELDRITCH_INVOCATIONS.map((inv) => ({
-        inv,
-        ...evaluateInvocation(inv),
-    })).filter(({ inv, eligible }) => {
-        if (onlyNew.value && !isInvNew(inv)) return false;
-        if (onlyEligible.value && !eligible) return false;
-        if (!q) return true;
-        return (
-            inv.name.toLowerCase().includes(q) ||
-            inv.summary.toLowerCase().includes(q) ||
-            (inv.summary_fa && inv.summary_fa.toLowerCase().includes(q))
-        );
-    });
+    const baseList = searchQuery.value
+        ? searchInvocations(searchQuery.value, ELDRITCH_INVOCATIONS)
+        : ELDRITCH_INVOCATIONS;
+
+    return baseList
+        .map((inv) => ({
+            inv,
+            ...evaluateInvocation(inv),
+        }))
+        .filter(({ eligible, inv }) => {
+            if (onlyNew.value && !isInvNew(inv)) return false;
+            if (onlyEligible.value && !eligible) return false;
+            return true;
+        });
 });
 
 const selectInvocation = (inv) => {
     emit('add', {
         id: inv.id,
         name: inv.name,
+        name_fa: inv.name_fa || null,
         yadollah_page: inv.yadollah_page,
         grants_spell: inv.grants_spell || null,
         summary: inv.summary,

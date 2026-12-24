@@ -1,7 +1,14 @@
-// Complete D&D 5e Feats (76, with name_fa), Artificer Infusions (16 + Replicate Tables) & Warlock Eldritch Invocations (46) — v1.5.0
+// Complete D&D 5e Feats (76), Artificer Infusions (16 + 51 Replicate Items) & Warlock Eldritch Invocations (46) — v1.6.1
 // Extracted directly from Yadollah's Guide to D&D:
 //   - Chapter 3: Artificer Infusions (pp. 82-87) & Warlock Eldritch Invocations (pp. 237-241)
 //   - Chapter 6: All 76 Official Feats (pp. 305-322)
+// v1.6.1 Upgrades:
+//   - Added `name_fa` to all 16 Infusions & all 46 Invocations (76 Feats already have `name_fa`)
+//   - Added `repeatable`, `choice_options`, `granted_spells`, and `spell_choice` metadata on Feats
+//   - Fixed `Svirfneblin Magic` subrace prerequisite (`deep-gnome` / `svirfneblin`)
+//   - Fixed `checkFeatPrerequisite` (`half-elf` no longer matches `elf`, space/hyphen normalization, missing subrace rejected, optional `size`)
+//   - Fixed `checkInvocationPrerequisite` (strict `pactBoon` check + bilingual EN/FA reasons)
+//   - Added bilingual `searchFeats`, `searchInfusions`, and `searchInvocations` helpers
 // Drop directly into: resources/js/data/yadollahFeats.js
 
 export const FEAT_CATEGORIES = [
@@ -64,7 +71,13 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "Learn 1 Artificer cantrip & 1 1st-level Artificer spell (INT, cast 1/long rest without slot); gain proficiency with 1 Artisan's Tools (usable as focus).",
-    "summary_fa": "یادگیری ۱ کنتریپ و ۱ اسپل سطح ۱ آرتیفیسر (با INT، اجرای ۱/استراحت بلند بدون اسلات) و مهارت در یک Artisan's Tools."
+    "summary_fa": "یادگیری ۱ کنتریپ و ۱ اسپل سطح ۱ آرتیفیسر (با INT، اجرای ۱/استراحت بلند بدون اسلات) و مهارت در یک Artisan's Tools.",
+    "spell_choice": {
+      "class": "Artificer",
+      "cantrips": 1,
+      "level1": 1,
+      "ability": "INT"
+    }
   },
   {
     "id": "athlete",
@@ -238,13 +251,28 @@ export const YADOLLAH_FEATS = [
         "elf"
       ],
       "subrace": [
-        "drow"
+        "drow",
+        "dark-elf"
       ]
     },
     "prerequisite_text": "Elf (Drow)",
     "prerequisite_text_fa": "نژاد الف تیره (Drow)",
     "summary": "Cast Detect Magic at will; cast Levitate and Dispel Magic once each per Long Rest without expending a spell slot (CHA).",
-    "summary_fa": "اجرای Detect Magic به دلخواه بدون اسلات؛ اجرای Levitate و Dispel Magic هر کدام ۱ بار در هر استراحت بلند (با CHA)."
+    "summary_fa": "اجرای Detect Magic به دلخواه بدون اسلات؛ اجرای Levitate و Dispel Magic هر کدام ۱ بار در هر استراحت بلند (با CHA).",
+    "granted_spells": [
+      {
+        "name": "Detect Magic",
+        "mode": "at_will"
+      },
+      {
+        "name": "Levitate",
+        "mode": "1/long_rest"
+      },
+      {
+        "name": "Dispel Magic",
+        "mode": "1/long_rest"
+      }
+    ]
   },
   {
     "id": "dual-wielder",
@@ -340,7 +368,15 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": "Ability to cast at least one spell",
     "prerequisite_text_fa": "توانایی اجرای حداقل یک اسپل",
     "summary": "Choose Acid, Cold, Fire, Lightning, or Thunder: your spells ignore Resistance to that damage type and treat rolled 1s on damage dice as 2s. Repeatable.",
-    "summary_fa": "انتخاب یک عنصر (Acid/Cold/Fire/Lightning/Thunder): اسپل‌هایتان Resistance هدف را نادیده می‌گیرند و عدد ۱ روی تاس دمیج ۲ حساب می‌شود."
+    "summary_fa": "انتخاب یک عنصر (Acid/Cold/Fire/Lightning/Thunder): اسپل‌هایتان Resistance هدف را نادیده می‌گیرند و عدد ۱ روی تاس دمیج ۲ حساب می‌شود.",
+    "repeatable": true,
+    "choice_options": [
+      "Acid",
+      "Cold",
+      "Fire",
+      "Lightning",
+      "Thunder"
+    ]
   },
   {
     "id": "elven-accuracy",
@@ -409,7 +445,13 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": "Elf (High)",
     "prerequisite_text_fa": "نژاد الف والا (High Elf)",
     "summary": "+1 INT or CHA; learn Sylvan; learn Misty Step and cast it once per Short or Long Rest without expending a spell slot.",
-    "summary_fa": "+۱ هوش یا جذابیت؛ یادگیری زبان Sylvan؛ اجرای اسپل Misty Step یک بار در هر استراحت کوتاه یا بلند بدون اسلات."
+    "summary_fa": "+۱ هوش یا جذابیت؛ یادگیری زبان Sylvan؛ اجرای اسپل Misty Step یک بار در هر استراحت کوتاه یا بلند بدون اسلات.",
+    "granted_spells": [
+      {
+        "name": "Misty Step",
+        "mode": "1/short_or_long_rest"
+      }
+    ]
   },
   {
     "id": "fey-touched",
@@ -427,7 +469,20 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "+1 INT, WIS, or CHA; learn Misty Step plus one 1st-level Divination or Enchantment spell; cast each 1/Long Rest free and also with spell slots.",
-    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ یادگیری Misty Step و یک اسپل سطح ۱ Divination/Enchantment (هرکدام ۱/استراحت بلند رایگان + قابل اجرا با اسلات)."
+    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ یادگیری Misty Step و یک اسپل سطح ۱ Divination/Enchantment (هرکدام ۱/استراحت بلند رایگان + قابل اجرا با اسلات).",
+    "granted_spells": [
+      {
+        "name": "Misty Step",
+        "mode": "1/long_rest"
+      }
+    ],
+    "spell_choice": {
+      "schools": [
+        "Divination",
+        "Enchantment"
+      ],
+      "level1": 1
+    }
   },
   {
     "id": "fighting-initiate",
@@ -510,7 +565,13 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "Learn Cure Wounds (1/long rest free + castable with slots); Reaction (PB/long rest): spectral wings add +PB to AC for you or an ally within 5 ft.",
-    "summary_fa": "یادگیری Cure Wounds (۱/استراحت بلند رایگان)؛ ری‌اکشن (به تعداد PB): افزودن +PB به AC خود یا یار در ۵ فوتی با بال‌های طیفی."
+    "summary_fa": "یادگیری Cure Wounds (۱/استراحت بلند رایگان)؛ ری‌اکشن (به تعداد PB): افزودن +PB به AC خود یا یار در ۵ فوتی با بال‌های طیفی.",
+    "granted_spells": [
+      {
+        "name": "Cure Wounds",
+        "mode": "1/long_rest"
+      }
+    ]
   },
   {
     "id": "grappler",
@@ -737,7 +798,19 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "Choose Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard: learn 2 cantrips and one 1st-level spell (cast 1/long rest without a slot).",
-    "summary_fa": "انتخاب یک کلس جادوگر (بارد/کلریک/دروئید/سورسرر/وارلاک/ویزارد): یادگیری ۲ کنتریپ و ۱ اسپل سطح ۱ (اجرا ۱/استراحت بلند رایگان)."
+    "summary_fa": "انتخاب یک کلس جادوگر (بارد/کلریک/دروئید/سورسرر/وارلاک/ویزارد): یادگیری ۲ کنتریپ و ۱ اسپل سطح ۱ (اجرا ۱/استراحت بلند رایگان).",
+    "spell_choice": {
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "cantrips": 2,
+      "level1": 1
+    }
   },
   {
     "id": "martial-adept",
@@ -973,7 +1046,18 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": "Intelligence or Wisdom 13 or higher",
     "prerequisite_text_fa": "هوش (INT) یا خرد (WIS) ۱۳ یا بالاتر",
     "summary": "Acquire a ritual book for one chosen class (Bard, Cleric, Druid, Sorcerer, Warlock, or Wizard) with two 1st-level ritual spells; transcribe more rituals as you find them.",
-    "summary_fa": "دریافت کتاب مراسم برای یک کلس جادوگر با ۲ اسپل Ritual سطح ۱ و قابلیت ثبت و اجرای مراسم‌های جدید در طول ماجراجویی."
+    "summary_fa": "دریافت کتاب مراسم برای یک کلس جادوگر با ۲ اسپل Ritual سطح ۱ و قابلیت ثبت و اجرای مراسم‌های جدید در طول ماجراجویی.",
+    "spell_choice": {
+      "classes": [
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Sorcerer",
+        "Warlock",
+        "Wizard"
+      ],
+      "rituals_level1": 2
+    }
   },
   {
     "id": "savage-attacker",
@@ -1041,7 +1125,20 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "+1 INT, WIS, or CHA; learn Invisibility plus one 1st-level Illusion or Necromancy spell; cast each 1/Long Rest free and also with spell slots.",
-    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ یادگیری Invisibility و یک اسپل سطح ۱ Illusion/Necromancy (هرکدام ۱/استراحت بلند رایگان + قابل اجرا با اسلات)."
+    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ یادگیری Invisibility و یک اسپل سطح ۱ Illusion/Necromancy (هرکدام ۱/استراحت بلند رایگان + قابل اجرا با اسلات).",
+    "granted_spells": [
+      {
+        "name": "Invisibility",
+        "mode": "1/long_rest"
+      }
+    ],
+    "spell_choice": {
+      "schools": [
+        "Illusion",
+        "Necromancy"
+      ],
+      "level1": 1
+    }
   },
   {
     "id": "sharpshooter",
@@ -1155,7 +1252,10 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": "Ability to cast at least one spell",
     "prerequisite_text_fa": "توانایی اجرای حداقل یک اسپل",
     "summary": "Double the range of spells requiring an attack roll; ranged spell attacks ignore Half and Three-Quarters Cover; learn 1 attack-roll cantrip.",
-    "summary_fa": "دو برابر شدن بُرد اسپل‌های دارای Attack Roll؛ نادیده گرفتن نیم‌پوشش و سه‌چهارم پوشش؛ یادگیری ۱ کنتریپ حمله‌ای."
+    "summary_fa": "دو برابر شدن بُرد اسپل‌های دارای Attack Roll؛ نادیده گرفتن نیم‌پوشش و سه‌چهارم پوشش؛ یادگیری ۱ کنتریپ حمله‌ای.",
+    "spell_choice": {
+      "attack_cantrips": 1
+    }
   },
   {
     "id": "squat-nimbleness",
@@ -1191,12 +1291,34 @@ export const YADOLLAH_FEATS = [
     "prerequisite": {
       "race": [
         "gnome"
+      ],
+      "subrace": [
+        "deep-gnome",
+        "svirfneblin"
       ]
     },
     "prerequisite_text": "Gnome (Deep)",
     "prerequisite_text_fa": "نژاد نوم اعماق (Deep Gnome)",
     "summary": "Cast Nondetection on yourself at will; cast Blindness/Deafness, Blur, and Disguise Self once each per Long Rest without slots (INT).",
-    "summary_fa": "اجرای Nondetection به دلخواه روی خود؛ اجرای Blindness/Deafness، Blur و Disguise Self هرکدام ۱/استراحت بلند رایگان (با INT)."
+    "summary_fa": "اجرای Nondetection به دلخواه روی خود؛ اجرای Blindness/Deafness، Blur و Disguise Self هرکدام ۱/استراحت بلند رایگان (با INT).",
+    "granted_spells": [
+      {
+        "name": "Nondetection",
+        "mode": "at_will"
+      },
+      {
+        "name": "Blindness/Deafness",
+        "mode": "1/long_rest"
+      },
+      {
+        "name": "Blur",
+        "mode": "1/long_rest"
+      },
+      {
+        "name": "Disguise Self",
+        "mode": "1/long_rest"
+      }
+    ]
   },
   {
     "id": "tavern-brawler",
@@ -1231,7 +1353,13 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "+1 INT, WIS, or CHA; learn invisible Mage Hand (no V/S, +30 ft. if already known); Bonus Action telekinetic shove 5 ft. within 30 ft. (STR save).",
-    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ کنتریپ Mage Hand نامرئی (بدون V/S)؛ هل دادن یا کشیدن ۵ فوتی هدف در ۳۰ فوتی با بونس اکشن (تاس نجات STR)."
+    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ کنتریپ Mage Hand نامرئی (بدون V/S)؛ هل دادن یا کشیدن ۵ فوتی هدف در ۳۰ فوتی با بونس اکشن (تاس نجات STR).",
+    "granted_spells": [
+      {
+        "name": "Mage Hand",
+        "mode": "at_will"
+      }
+    ]
   },
   {
     "id": "telepathic",
@@ -1249,7 +1377,13 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": null,
     "prerequisite_text_fa": null,
     "summary": "+1 INT, WIS, or CHA; telepathically speak to any creature you can see within 60 ft.; cast Detect Thoughts 1/Long Rest without slot or components.",
-    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ ارتباط ذهنی یک‌طرفه تا ۶۰ فوت؛ اجرای Detect Thoughts یک بار در هر استراحت بلند بدون اسلات و اجزاء."
+    "summary_fa": "+۱ هوش، خرد یا جذابیت؛ ارتباط ذهنی یک‌طرفه تا ۶۰ فوت؛ اجرای Detect Thoughts یک بار در هر استراحت بلند بدون اسلات و اجزاء.",
+    "granted_spells": [
+      {
+        "name": "Detect Thoughts",
+        "mode": "1/long_rest"
+      }
+    ]
   },
   {
     "id": "tough",
@@ -1317,7 +1451,21 @@ export const YADOLLAH_FEATS = [
     "prerequisite_text": "Elf (Wood)",
     "prerequisite_text_fa": "نژاد الف جنگلی (Wood Elf)",
     "summary": "Learn 1 Druid cantrip; learn Longstrider and Pass Without Trace and cast each 1/Long Rest without a spell slot (WIS).",
-    "summary_fa": "یادگیری ۱ کنتریپ دروئید؛ یادگیری Longstrider و Pass Without Trace با امکان اجرای هرکدام ۱/استراحت بلند بدون اسلات (با WIS)."
+    "summary_fa": "یادگیری ۱ کنتریپ دروئید؛ یادگیری Longstrider و Pass Without Trace با امکان اجرای هرکدام ۱/استراحت بلند بدون اسلات (با WIS).",
+    "granted_spells": [
+      {
+        "name": "Longstrider",
+        "mode": "1/long_rest"
+      },
+      {
+        "name": "Pass Without Trace",
+        "mode": "1/long_rest"
+      }
+    ],
+    "spell_choice": {
+      "class": "Druid",
+      "cantrips": 1
+    }
   }
 ];
 
@@ -1325,6 +1473,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "arcane-propulsion-armor",
     "name": "Arcane Propulsion Armor",
+    "name_fa": "زره پیشران آرکان",
     "yadollah_page": 82,
     "min_level": 14,
     "requires_attunement": true,
@@ -1336,6 +1485,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "armor-of-magical-strength",
     "name": "Armor of Magical Strength",
+    "name_fa": "زره قدرت جادویی",
     "yadollah_page": 83,
     "min_level": 2,
     "requires_attunement": true,
@@ -1347,6 +1497,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "boots-of-the-winding-path",
     "name": "Boots of the Winding Path",
+    "name_fa": "چکمه‌های مسیر پرپیچ‌وخم",
     "yadollah_page": 83,
     "min_level": 6,
     "requires_attunement": true,
@@ -1358,6 +1509,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "enhanced-arcane-focus",
     "name": "Enhanced Arcane Focus",
+    "name_fa": "کانون آرکان تقویت‌شده",
     "yadollah_page": 83,
     "min_level": 2,
     "requires_attunement": true,
@@ -1369,6 +1521,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "enhanced-defense",
     "name": "Enhanced Defense",
+    "name_fa": "دفاع تقویت‌شده",
     "yadollah_page": 83,
     "min_level": 2,
     "requires_attunement": false,
@@ -1380,6 +1533,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "enhanced-weapon",
     "name": "Enhanced Weapon",
+    "name_fa": "سلاح تقویت‌شده",
     "yadollah_page": 83,
     "min_level": 2,
     "requires_attunement": false,
@@ -1391,6 +1545,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "helm-of-awareness",
     "name": "Helm of Awareness",
+    "name_fa": "کلاهخود هشیاری",
     "yadollah_page": 83,
     "min_level": 10,
     "requires_attunement": true,
@@ -1402,6 +1557,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "homunculus-servant",
     "name": "Homunculus Servant",
+    "name_fa": "خدمتکار هومونکولوس",
     "yadollah_page": 83,
     "min_level": 2,
     "requires_attunement": false,
@@ -1413,6 +1569,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "mind-sharpener",
     "name": "Mind Sharpener",
+    "name_fa": "ذهن‌تیزکن",
     "yadollah_page": 85,
     "min_level": 2,
     "requires_attunement": false,
@@ -1424,6 +1581,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "radiant-weapon",
     "name": "Radiant Weapon",
+    "name_fa": "سلاح تابناک",
     "yadollah_page": 85,
     "min_level": 6,
     "requires_attunement": true,
@@ -1435,6 +1593,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "repeating-shot",
     "name": "Repeating Shot",
+    "name_fa": "شلیک پی‌درپی",
     "yadollah_page": 85,
     "min_level": 6,
     "requires_attunement": true,
@@ -1446,17 +1605,20 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "replicate-magic-item",
     "name": "Replicate Magic Item",
+    "name_fa": "کپی شیء جادویی",
     "yadollah_page": 85,
     "min_level": 2,
     "requires_attunement": false,
     "item_requirement": "Repeatable (pick from Level 2/6/10/14 tables)",
     "item_requirement_fa": "تکرارپذیر (انتخاب از جداول لول ۲، ۶، ۱۰ یا ۱۴)",
     "summary": "Replicate a magic item from the Artificer Replicate tables (e.g., Bag of Holding, Goggles of Night, Cloak of Protection, Winged Boots).",
-    "summary_fa": "کپی‌سازی یک شیء جادویی از جداول رسمی آرتیفیسر (مثل Bag of Holding، Goggles of Night، Cloak of Protection و Winged Boots)."
+    "summary_fa": "کپی‌سازی یک شیء جادویی از جداول رسمی آرتیفیسر (مثل Bag of Holding، Goggles of Night، Cloak of Protection و Winged Boots).",
+    "repeatable": true
   },
   {
     "id": "repulsion-shield",
     "name": "Repulsion Shield",
+    "name_fa": "سپر دفع‌کننده",
     "yadollah_page": 87,
     "min_level": 6,
     "requires_attunement": true,
@@ -1468,6 +1630,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "resistant-armor",
     "name": "Resistant Armor",
+    "name_fa": "زره مقاوم",
     "yadollah_page": 87,
     "min_level": 6,
     "requires_attunement": true,
@@ -1479,6 +1642,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "returning-weapon",
     "name": "Returning Weapon",
+    "name_fa": "سلاح بازگردنده",
     "yadollah_page": 87,
     "min_level": 2,
     "requires_attunement": false,
@@ -1490,6 +1654,7 @@ export const ARTIFICER_INFUSIONS = [
   {
     "id": "spell-refueling-ring",
     "name": "Spell-Refueling Ring",
+    "name_fa": "حلقه شارژ جادو",
     "yadollah_page": 87,
     "min_level": 6,
     "requires_attunement": true,
@@ -1719,6 +1884,7 @@ export const ELDRITCH_INVOCATIONS = [
   {
     "id": "agonizing-blast",
     "name": "Agonizing Blast",
+    "name_fa": "انفجار دردناک",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": null,
@@ -1726,11 +1892,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "کنتریپ Eldritch Blast",
     "grants_spell": null,
     "summary": "Add your Charisma modifier to the damage dealt on each hit with Eldritch Blast.",
-    "summary_fa": "اضافه شدن مادیفایر CHA به دمیج هر پرتو Eldritch Blast."
+    "summary_fa": "اضافه شدن مادیفایر CHA به دمیج هر پرتو Eldritch Blast.",
+    "prerequisite_text": "Eldritch Blast spell"
   },
   {
     "id": "armor-of-shadows",
     "name": "Armor of Shadows",
+    "name_fa": "زره سایه‌ها",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": null,
@@ -1738,11 +1906,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Mage Armor",
     "summary": "Cast Mage Armor on yourself at will without a spell slot or material components.",
-    "summary_fa": "اجرای Mage Armor روی خود به دلخواه بدون اسلات و جزء مادی."
+    "summary_fa": "اجرای Mage Armor روی خود به دلخواه بدون اسلات و جزء مادی.",
+    "prerequisite_text": null
   },
   {
     "id": "ascendant-step",
     "name": "Ascendant Step",
+    "name_fa": "گام صعودی",
     "yadollah_page": 237,
     "min_level": 9,
     "pact_boon": null,
@@ -1750,11 +1920,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۹ وارلاک",
     "grants_spell": "Levitate",
     "summary": "Cast Levitate on yourself at will without a spell slot or material components.",
-    "summary_fa": "اجرای Levitate روی خود به دلخواه بدون اسلات و جزء مادی."
+    "summary_fa": "اجرای Levitate روی خود به دلخواه بدون اسلات و جزء مادی.",
+    "prerequisite_text": "Level 9 Warlock"
   },
   {
     "id": "aspect-of-the-moon",
     "name": "Aspect of the Moon",
+    "name_fa": "سیمای ماه",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": "tome",
@@ -1762,11 +1934,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "Pact of the Tome",
     "grants_spell": null,
     "summary": "You no longer need to sleep and can't be forced to sleep; perform light activity for 8 hours to finish a Long Rest.",
-    "summary_fa": "بی‌نیازی از خواب و مصونیت از خوابیدن اجباری؛ ۸ ساعت فعالیت سبک برای استراحت بلند کافی است."
+    "summary_fa": "بی‌نیازی از خواب و مصونیت از خوابیدن اجباری؛ ۸ ساعت فعالیت سبک برای استراحت بلند کافی است.",
+    "prerequisite_text": "Pact of the Tome"
   },
   {
     "id": "beast-speech",
     "name": "Beast Speech",
+    "name_fa": "زبان جانوران",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": null,
@@ -1774,11 +1948,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Speak With Animals",
     "summary": "Cast Speak with Animals at will without expending a spell slot.",
-    "summary_fa": "اجرای Speak with Animals به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Speak with Animals به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": null
   },
   {
     "id": "beguiling-influence",
     "name": "Beguiling Influence",
+    "name_fa": "نفوذ فریبنده",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": null,
@@ -1786,11 +1962,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": null,
     "summary": "Gain proficiency in the Deception and Persuasion skills.",
-    "summary_fa": "کسب مهارت (Proficiency) در فریبکاری (Deception) و چرب‌زبانی (Persuasion)."
+    "summary_fa": "کسب مهارت (Proficiency) در فریبکاری (Deception) و چرب‌زبانی (Persuasion).",
+    "prerequisite_text": null
   },
   {
     "id": "bewitching-whispers",
     "name": "Bewitching Whispers",
+    "name_fa": "نجواهای مسحورکننده",
     "yadollah_page": 237,
     "min_level": 7,
     "pact_boon": null,
@@ -1798,11 +1976,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ وارلاک",
     "grants_spell": "Compulsion",
     "summary": "Cast Compulsion once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Compulsion یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Compulsion یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 7 Warlock"
   },
   {
     "id": "book-of-ancient-secrets",
     "name": "Book of Ancient Secrets",
+    "name_fa": "کتاب اسرار کهن",
     "yadollah_page": 237,
     "min_level": 2,
     "pact_boon": "tome",
@@ -1810,11 +1990,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "Pact of the Tome",
     "grants_spell": null,
     "summary": "Add two 1st-level Ritual spells from any class to your Book of Shadows and transcribe any found rituals (up to half Warlock level, rounded up).",
-    "summary_fa": "افزودن ۲ اسپل Ritual سطح ۱ از هر کلسی به کتاب سایه‌ها و ثبت و اجرای مراسم‌های بیشتر."
+    "summary_fa": "افزودن ۲ اسپل Ritual سطح ۱ از هر کلسی به کتاب سایه‌ها و ثبت و اجرای مراسم‌های بیشتر.",
+    "prerequisite_text": "Pact of the Tome"
   },
   {
     "id": "chains-of-carceri",
     "name": "Chains of Carceri",
+    "name_fa": "زنجیرهای کارسری",
     "yadollah_page": 237,
     "min_level": 15,
     "pact_boon": "chain",
@@ -1822,11 +2004,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۵ و Pact of the Chain",
     "grants_spell": "Hold Monster",
     "summary": "Cast Hold Monster at will on a Celestial, Fiend, or Elemental without slot/materials (1/Long Rest per target).",
-    "summary_fa": "اجرای رایگان Hold Monster روی Celestial، Fiend یا Elemental (۱/استراحت بلند برای هر هدف)."
+    "summary_fa": "اجرای رایگان Hold Monster روی Celestial، Fiend یا Elemental (۱/استراحت بلند برای هر هدف).",
+    "prerequisite_text": "Level 15 Warlock, Pact of the Chain"
   },
   {
     "id": "cloak-of-flies",
     "name": "Cloak of Flies",
+    "name_fa": "ردای مگس‌ها",
     "yadollah_page": 238,
     "min_level": 5,
     "pact_boon": null,
@@ -1834,11 +2018,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": null,
     "summary": "Bonus Action (1/short or long rest): 5-ft. aura grants Advantage on Intimidation, Disadvantage on other CHA checks, and deals CHA mod Poison damage to foes starting turn inside.",
-    "summary_fa": "بونس اکشن (۱/استراحت): هاله ۵ فوتی با Advantage در تهدید، Disadvantage در سایر چک‌های CHA و دمیج Poison برابر CHA به دشمنان داخل هاله."
+    "summary_fa": "بونس اکشن (۱/استراحت): هاله ۵ فوتی با Advantage در تهدید، Disadvantage در سایر چک‌های CHA و دمیج Poison برابر CHA به دشمنان داخل هاله.",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "devils-sight",
     "name": "Devil's Sight",
+    "name_fa": "دید شیطانی",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1846,11 +2032,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": null,
     "summary": "See normally in darkness, both magical and nonmagical, to a distance of 120 feet.",
-    "summary_fa": "دید کامل در تاریکی عادی و جادویی تا فاصله ۱۲۰ فوت."
+    "summary_fa": "دید کامل در تاریکی عادی و جادویی تا فاصله ۱۲۰ فوت.",
+    "prerequisite_text": null
   },
   {
     "id": "dreadful-word",
     "name": "Dreadful Word",
+    "name_fa": "کلام هولناک",
     "yadollah_page": 238,
     "min_level": 7,
     "pact_boon": null,
@@ -1858,11 +2046,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ وارلاک",
     "grants_spell": "Confusion",
     "summary": "Cast Confusion once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Confusion یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Confusion یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 7 Warlock"
   },
   {
     "id": "eldritch-sight",
     "name": "Eldritch Sight",
+    "name_fa": "دید الدریچ",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1870,11 +2060,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Detect Magic",
     "summary": "Cast Detect Magic at will without expending a spell slot.",
-    "summary_fa": "اجرای Detect Magic به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Detect Magic به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": null
   },
   {
     "id": "eldritch-smite",
     "name": "Eldritch Smite",
+    "name_fa": "ضربه الدریچ",
     "yadollah_page": 238,
     "min_level": 5,
     "pact_boon": "blade",
@@ -1882,11 +2074,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ و Pact of the Blade",
     "grants_spell": null,
     "summary": "1/turn on Pact Weapon hit: expend a Warlock slot for +1d8 Force damage + 1d8 per slot level, and optionally knock Huge or smaller target Prone.",
-    "summary_fa": "۱/نوبت هنگام اصابت Pact Weapon: خرج اسلات وارلاک برای 1d8 + 1d8/سطح اسلات Force Damage و دَمَر کردن (Prone) هدف Huge یا کوچک‌تر."
+    "summary_fa": "۱/نوبت هنگام اصابت Pact Weapon: خرج اسلات وارلاک برای 1d8 + 1d8/سطح اسلات Force Damage و دَمَر کردن (Prone) هدف Huge یا کوچک‌تر.",
+    "prerequisite_text": "Level 5 Warlock, Pact of the Blade"
   },
   {
     "id": "eldritch-spear",
     "name": "Eldritch Spear",
+    "name_fa": "نیزه الدریچ",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1894,11 +2088,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "کنتریپ Eldritch Blast",
     "grants_spell": null,
     "summary": "Eldritch Blast range increases to 300 feet.",
-    "summary_fa": "افزایش بُرد کنتریپ Eldritch Blast به ۳۰۰ فوت."
+    "summary_fa": "افزایش بُرد کنتریپ Eldritch Blast به ۳۰۰ فوت.",
+    "prerequisite_text": "Eldritch Blast spell"
   },
   {
     "id": "eyes-of-the-rune-keeper",
     "name": "Eyes of the Rune Keeper",
+    "name_fa": "چشمان رون‌خوان",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1906,11 +2102,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": null,
     "summary": "You can read all writing.",
-    "summary_fa": "توانایی خواندن تمام متون نوشته‌شده به هر زبانی."
+    "summary_fa": "توانایی خواندن تمام متون نوشته‌شده به هر زبانی.",
+    "prerequisite_text": null
   },
   {
     "id": "fiendish-vigor",
     "name": "Fiendish Vigor",
+    "name_fa": "نیروی جهنمی",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1918,11 +2116,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "False Life",
     "summary": "Cast False Life on yourself at will as a 1st-level spell without a slot or material components.",
-    "summary_fa": "اجرای False Life (سطح ۱) روی خود به دلخواه بدون اسلات و جزء مادی."
+    "summary_fa": "اجرای False Life (سطح ۱) روی خود به دلخواه بدون اسلات و جزء مادی.",
+    "prerequisite_text": null
   },
   {
     "id": "gaze-of-two-minds",
     "name": "Gaze of Two Minds",
+    "name_fa": "نگاه دو ذهن",
     "yadollah_page": 238,
     "min_level": 2,
     "pact_boon": null,
@@ -1930,11 +2130,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": null,
     "summary": "Action: touch a willing humanoid to perceive through its senses (maintaining with Action each turn while blinded/deafened to your own surroundings).",
-    "summary_fa": "اکشن: لمس موجود راضی و دیدن/شنیدن از حواس او (در این حالت نسبت به اطراف خود نابینا و ناشنوا هستید)."
+    "summary_fa": "اکشن: لمس موجود راضی و دیدن/شنیدن از حواس او (در این حالت نسبت به اطراف خود نابینا و ناشنوا هستید).",
+    "prerequisite_text": null
   },
   {
     "id": "ghostly-gaze",
     "name": "Ghostly Gaze",
+    "name_fa": "نگاه شبح‌وار",
     "yadollah_page": 238,
     "min_level": 7,
     "pact_boon": null,
@@ -1942,11 +2144,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ وارلاک",
     "grants_spell": null,
     "summary": "Action (Concentration, up to 1 min, 1/short or long rest): see through solid objects to 30 ft. with Darkvision.",
-    "summary_fa": "اکشن (تمرکز تا ۱ دقیقه، ۱/استراحت): دیدن از درون اجسام جامد تا ۳۰ فوت همراه با Darkvision."
+    "summary_fa": "اکشن (تمرکز تا ۱ دقیقه، ۱/استراحت): دیدن از درون اجسام جامد تا ۳۰ فوت همراه با Darkvision.",
+    "prerequisite_text": "Level 7 Warlock"
   },
   {
     "id": "gift-of-the-depths",
     "name": "Gift of the Depths",
+    "name_fa": "هدیه اعماق",
     "yadollah_page": 239,
     "min_level": 5,
     "pact_boon": null,
@@ -1954,11 +2158,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": "Water Breathing",
     "summary": "Breathe underwater and gain swimming speed equal to walking speed; cast Water Breathing 1/Long Rest without a slot.",
-    "summary_fa": "تنفس زیر آب و سرعت شنا برابر سرعت راه رفتن + اجرای Water Breathing یک بار در استراحت بلند بدون اسلات."
+    "summary_fa": "تنفس زیر آب و سرعت شنا برابر سرعت راه رفتن + اجرای Water Breathing یک بار در استراحت بلند بدون اسلات.",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "gift-of-the-ever-living-ones",
     "name": "Gift of the Ever-Living Ones",
+    "name_fa": "هدیه جاویدانان",
     "yadollah_page": 239,
     "min_level": 2,
     "pact_boon": "chain",
@@ -1966,11 +2172,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "Pact of the Chain",
     "grants_spell": null,
     "summary": "Whenever you regain HP while your familiar is within 100 ft., treat any dice rolled to determine the HP regained as rolling their maximum value.",
-    "summary_fa": "وقتی Familiar تا ۱۰۰ فوتی شماست، تمام تاس‌های درمان روی شما بیشترین عدد ممکن حساب می‌شوند."
+    "summary_fa": "وقتی Familiar تا ۱۰۰ فوتی شماست، تمام تاس‌های درمان روی شما بیشترین عدد ممکن حساب می‌شوند.",
+    "prerequisite_text": "Pact of the Chain"
   },
   {
     "id": "grasp-of-hadar",
     "name": "Grasp of Hadar",
+    "name_fa": "چنگال هادار",
     "yadollah_page": 239,
     "min_level": 2,
     "pact_boon": null,
@@ -1978,11 +2186,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "کنتریپ Eldritch Blast",
     "grants_spell": null,
     "summary": "1/turn on Eldritch Blast hit: pull the target up to 10 ft. in a straight line closer to you.",
-    "summary_fa": "۱/نوبت هنگام اصابت Eldritch Blast: کشیدن هدف تا ۱۰ فوت در خط مستقیم به سمت خودتان."
+    "summary_fa": "۱/نوبت هنگام اصابت Eldritch Blast: کشیدن هدف تا ۱۰ فوت در خط مستقیم به سمت خودتان.",
+    "prerequisite_text": "Eldritch Blast spell"
   },
   {
     "id": "improved-pact-weapon",
     "name": "Improved Pact Weapon",
+    "name_fa": "سلاح پیمان ارتقایافته",
     "yadollah_page": 239,
     "min_level": 2,
     "pact_boon": "blade",
@@ -1990,11 +2200,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "Pact of the Blade",
     "grants_spell": null,
     "summary": "Use Pact Weapon as a spellcasting focus; +1 to attack/damage (if not already magic); Pact Weapon can be a shortbow, longbow, or light/heavy crossbow.",
-    "summary_fa": "استفاده از Pact Weapon به عنوان کانون جادویی، +۱ به حمله و دمیج، و امکان احضار کمان و کمان پولادی."
+    "summary_fa": "استفاده از Pact Weapon به عنوان کانون جادویی، +۱ به حمله و دمیج، و امکان احضار کمان و کمان پولادی.",
+    "prerequisite_text": "Pact of the Blade"
   },
   {
     "id": "lance-of-lethargy",
     "name": "Lance of Lethargy",
+    "name_fa": "نیزه کرختی",
     "yadollah_page": 239,
     "min_level": 2,
     "pact_boon": null,
@@ -2002,11 +2214,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "کنتریپ Eldritch Blast",
     "grants_spell": null,
     "summary": "1/turn on Eldritch Blast hit: reduce the target's speed by 10 ft. until the end of your next turn.",
-    "summary_fa": "۱/نوبت هنگام اصابت Eldritch Blast: کاهش سرعت هدف به اندازه ۱۰ فوت تا نوبت بعدی شما."
+    "summary_fa": "۱/نوبت هنگام اصابت Eldritch Blast: کاهش سرعت هدف به اندازه ۱۰ فوت تا نوبت بعدی شما.",
+    "prerequisite_text": "Eldritch Blast spell"
   },
   {
     "id": "lifedrinker",
     "name": "Lifedrinker",
+    "name_fa": "جان‌نوش",
     "yadollah_page": 239,
     "min_level": 12,
     "pact_boon": "blade",
@@ -2014,11 +2228,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۲ و Pact of the Blade",
     "grants_spell": null,
     "summary": "Hits with your Pact Weapon deal extra Necrotic damage equal to your CHA modifier (minimum 1).",
-    "summary_fa": "افزودن آسیب Necrotic برابر با مادیفایر CHA (حداقل ۱) به ضربات Pact Weapon."
+    "summary_fa": "افزودن آسیب Necrotic برابر با مادیفایر CHA (حداقل ۱) به ضربات Pact Weapon.",
+    "prerequisite_text": "Level 12 Warlock, Pact of the Blade"
   },
   {
     "id": "maddening-hex",
     "name": "Maddening Hex",
+    "name_fa": "نفرین جنون‌آور",
     "yadollah_page": 239,
     "min_level": 5,
     "pact_boon": null,
@@ -2026,11 +2242,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ و اسپل Hex یا قابلیت Curse",
     "grants_spell": null,
     "summary": "Bonus Action: deal CHA mod (min 1) Psychic damage to your cursed target within 30 ft. and creatures of your choice within 5 ft. of it.",
-    "summary_fa": "بونس اکشن: وارد کردن دمیج Psychic برابر مادیفایر CHA (حداقل ۱) به هدف نفرین‌شده (تا ۳۰ فوت) و دشمنان ۵ فوتی آن."
+    "summary_fa": "بونس اکشن: وارد کردن دمیج Psychic برابر مادیفایر CHA (حداقل ۱) به هدف نفرین‌شده (تا ۳۰ فوت) و دشمنان ۵ فوتی آن.",
+    "prerequisite_text": "Level 5 Warlock, Hex spell"
   },
   {
     "id": "mask-of-many-faces",
     "name": "Mask of Many Faces",
+    "name_fa": "نقاب هزار چهره",
     "yadollah_page": 239,
     "min_level": 2,
     "pact_boon": null,
@@ -2038,11 +2256,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Disguise Self",
     "summary": "Cast Disguise Self at will without expending a spell slot.",
-    "summary_fa": "اجرای Disguise Self به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Disguise Self به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": null
   },
   {
     "id": "master-of-myriad-forms",
     "name": "Master of Myriad Forms",
+    "name_fa": "استاد هزار شکل",
     "yadollah_page": 239,
     "min_level": 15,
     "pact_boon": null,
@@ -2050,11 +2270,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۵ وارلاک",
     "grants_spell": "Alter Self",
     "summary": "Cast Alter Self at will without expending a spell slot.",
-    "summary_fa": "اجرای Alter Self به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Alter Self به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": "Level 15 Warlock"
   },
   {
     "id": "minions-of-chaos",
     "name": "Minions of Chaos",
+    "name_fa": "خدمتکاران هرج‌ومرج",
     "yadollah_page": 240,
     "min_level": 9,
     "pact_boon": null,
@@ -2062,11 +2284,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۹ وارلاک",
     "grants_spell": "Conjure Elemental",
     "summary": "Cast Conjure Elemental once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Conjure Elemental یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Conjure Elemental یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 9 Warlock"
   },
   {
     "id": "mire-the-mind",
     "name": "Mire the Mind",
+    "name_fa": "درهم‌کشیدن ذهن",
     "yadollah_page": 240,
     "min_level": 5,
     "pact_boon": null,
@@ -2074,11 +2298,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": "Slow",
     "summary": "Cast Slow once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Slow یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Slow یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "misty-visions",
     "name": "Misty Visions",
+    "name_fa": "رؤیاهای مه‌آلود",
     "yadollah_page": 240,
     "min_level": 2,
     "pact_boon": null,
@@ -2086,11 +2312,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Silent Image",
     "summary": "Cast Silent Image at will without a spell slot or material components.",
-    "summary_fa": "اجرای Silent Image به دلخواه بدون اسلات و جزء مادی."
+    "summary_fa": "اجرای Silent Image به دلخواه بدون اسلات و جزء مادی.",
+    "prerequisite_text": null
   },
   {
     "id": "one-with-shadows",
     "name": "One with Shadows",
+    "name_fa": "یکی با سایه‌ها",
     "yadollah_page": 240,
     "min_level": 5,
     "pact_boon": null,
@@ -2098,11 +2326,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": null,
     "summary": "Action while in Dim Light or Darkness: become Invisible until you move or take an action or reaction.",
-    "summary_fa": "اکشن در نور کم یا تاریکی: نامرئی شدن تا زمانی که حرکت کنید یا اکشن/ری‌اکشن انجام دهید."
+    "summary_fa": "اکشن در نور کم یا تاریکی: نامرئی شدن تا زمانی که حرکت کنید یا اکشن/ری‌اکشن انجام دهید.",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "otherworldly-leap",
     "name": "Otherworldly Leap",
+    "name_fa": "جهش ماورایی",
     "yadollah_page": 240,
     "min_level": 9,
     "pact_boon": null,
@@ -2110,11 +2340,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۹ وارلاک",
     "grants_spell": "Jump",
     "summary": "Cast Jump on yourself at will without a spell slot or material components.",
-    "summary_fa": "اجرای Jump روی خود به دلخواه بدون اسلات و جزء مادی."
+    "summary_fa": "اجرای Jump روی خود به دلخواه بدون اسلات و جزء مادی.",
+    "prerequisite_text": "Level 9 Warlock"
   },
   {
     "id": "relentless-hex",
     "name": "Relentless Hex",
+    "name_fa": "نفرین بی‌امان",
     "yadollah_page": 240,
     "min_level": 7,
     "pact_boon": null,
@@ -2122,11 +2354,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ و اسپل Hex یا قابلیت Curse",
     "grants_spell": null,
     "summary": "Bonus Action: teleport up to 30 ft. to an unoccupied space you can see within 5 ft. of your cursed target.",
-    "summary_fa": "بونس اکشن: تلپورت تا ۳۰ فوت به فضای خالی در ۵ فوتی هدف نفرین‌شده‌تان."
+    "summary_fa": "بونس اکشن: تلپورت تا ۳۰ فوت به فضای خالی در ۵ فوتی هدف نفرین‌شده‌تان.",
+    "prerequisite_text": "Level 7 Warlock, Hex spell"
   },
   {
     "id": "repelling-blast",
     "name": "Repelling Blast",
+    "name_fa": "انفجار دفع‌کننده",
     "yadollah_page": 240,
     "min_level": 2,
     "pact_boon": null,
@@ -2134,11 +2368,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "کنتریپ Eldritch Blast",
     "grants_spell": null,
     "summary": "When you hit a creature with Eldritch Blast, push it up to 10 ft. away from you in a straight line.",
-    "summary_fa": "هنگام اصابت Eldritch Blast، هدف را تا ۱۰ فوت در خط مستقیم از خود دور کنید."
+    "summary_fa": "هنگام اصابت Eldritch Blast، هدف را تا ۱۰ فوت در خط مستقیم از خود دور کنید.",
+    "prerequisite_text": "Eldritch Blast spell"
   },
   {
     "id": "sculptor-of-flesh",
     "name": "Sculptor of Flesh",
+    "name_fa": "پیکرتراش گوشت",
     "yadollah_page": 240,
     "min_level": 7,
     "pact_boon": null,
@@ -2146,11 +2382,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ وارلاک",
     "grants_spell": "Polymorph",
     "summary": "Cast Polymorph once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Polymorph یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Polymorph یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 7 Warlock"
   },
   {
     "id": "shroud-of-shadow",
     "name": "Shroud of Shadow",
+    "name_fa": "کفن سایه",
     "yadollah_page": 240,
     "min_level": 15,
     "pact_boon": null,
@@ -2158,11 +2396,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۵ وارلاک",
     "grants_spell": "Invisibility",
     "summary": "Cast Invisibility at will without expending a spell slot.",
-    "summary_fa": "اجرای Invisibility به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Invisibility به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": "Level 15 Warlock"
   },
   {
     "id": "sign-of-ill-omen",
     "name": "Sign of Ill Omen",
+    "name_fa": "نشان شوم",
     "yadollah_page": 240,
     "min_level": 5,
     "pact_boon": null,
@@ -2170,11 +2410,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": "Bestow Curse",
     "summary": "Cast Bestow Curse once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Bestow Curse یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Bestow Curse یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "thief-of-five-fates",
     "name": "Thief of Five Fates",
+    "name_fa": "دزد پنج سرنوشت",
     "yadollah_page": 240,
     "min_level": 2,
     "pact_boon": null,
@@ -2182,11 +2424,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": null,
     "grants_spell": "Bane",
     "summary": "Cast Bane once using a Warlock spell slot (1/Long Rest).",
-    "summary_fa": "اجرای Bane یک بار در هر استراحت بلند با خرج یک اسلات وارلاک."
+    "summary_fa": "اجرای Bane یک بار در هر استراحت بلند با خرج یک اسلات وارلاک.",
+    "prerequisite_text": null
   },
   {
     "id": "thirsting-blade",
     "name": "Thirsting Blade",
+    "name_fa": "تیغ تشنه",
     "yadollah_page": 240,
     "min_level": 5,
     "pact_boon": "blade",
@@ -2194,11 +2438,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ و Pact of the Blade",
     "grants_spell": null,
     "summary": "Attack twice, instead of once, whenever you take the Attack action with your Pact Weapon.",
-    "summary_fa": "انجام ۲ حمله به جای ۱ حمله با Pact Weapon هنگام استفاده از اکشن Attack."
+    "summary_fa": "انجام ۲ حمله به جای ۱ حمله با Pact Weapon هنگام استفاده از اکشن Attack.",
+    "prerequisite_text": "Level 5 Warlock, Pact of the Blade"
   },
   {
     "id": "tomb-of-levistus",
     "name": "Tomb of Levistus",
+    "name_fa": "مقبره لویستوس",
     "yadollah_page": 241,
     "min_level": 5,
     "pact_boon": null,
@@ -2206,11 +2452,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۵ وارلاک",
     "grants_spell": null,
     "summary": "Reaction when taking damage (1/short or long rest): entomb yourself in ice gaining 10 Temp HP per Warlock level (vulnerability to fire, speed 0, Incapacitated until end of next turn).",
-    "summary_fa": "ری‌اکشن هنگام دمیج خوردن (۱/استراحت): انجماد در یخ با ۱۰ جان موقت به ازای هر لول وارلاک (تا پایان نوبت بعدی بی‌حرکت و ناتوان می‌شوید)."
+    "summary_fa": "ری‌اکشن هنگام دمیج خوردن (۱/استراحت): انجماد در یخ با ۱۰ جان موقت به ازای هر لول وارلاک (تا پایان نوبت بعدی بی‌حرکت و ناتوان می‌شوید).",
+    "prerequisite_text": "Level 5 Warlock"
   },
   {
     "id": "tricksters-escape",
     "name": "Trickster's Escape",
+    "name_fa": "گریز حقه‌باز",
     "yadollah_page": 241,
     "min_level": 7,
     "pact_boon": null,
@@ -2218,11 +2466,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۷ وارلاک",
     "grants_spell": "Freedom of Movement",
     "summary": "Cast Freedom of Movement on yourself once per Long Rest without a spell slot.",
-    "summary_fa": "اجرای Freedom of Movement روی خود یک بار در هر استراحت بلند بدون خرج اسلات."
+    "summary_fa": "اجرای Freedom of Movement روی خود یک بار در هر استراحت بلند بدون خرج اسلات.",
+    "prerequisite_text": "Level 7 Warlock"
   },
   {
     "id": "visions-of-distant-realms",
     "name": "Visions of Distant Realms",
+    "name_fa": "رؤیاهای اقلیم‌های دور",
     "yadollah_page": 241,
     "min_level": 15,
     "pact_boon": null,
@@ -2230,11 +2480,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۵ وارلاک",
     "grants_spell": "Arcane Eye",
     "summary": "Cast Arcane Eye at will without expending a spell slot.",
-    "summary_fa": "اجرای Arcane Eye به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Arcane Eye به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": "Level 15 Warlock"
   },
   {
     "id": "voice-of-the-chain-master",
     "name": "Voice of the Chain Master",
+    "name_fa": "صدای ارباب زنجیر",
     "yadollah_page": 241,
     "min_level": 2,
     "pact_boon": "chain",
@@ -2242,11 +2494,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "Pact of the Chain",
     "grants_spell": null,
     "summary": "Communicate telepathically with your familiar and perceive through its senses across the same plane, and speak through it in your own voice.",
-    "summary_fa": "ارتباط ذهنی و استفاده از حواس Familiar در کل یک جهان و سخن گفتن با صدای خود از طریق آن."
+    "summary_fa": "ارتباط ذهنی و استفاده از حواس Familiar در کل یک جهان و سخن گفتن با صدای خود از طریق آن.",
+    "prerequisite_text": "Pact of the Chain"
   },
   {
     "id": "whispers-of-the-grave",
     "name": "Whispers of the Grave",
+    "name_fa": "نجواهای گور",
     "yadollah_page": 241,
     "min_level": 9,
     "pact_boon": null,
@@ -2254,11 +2508,13 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۹ وارلاک",
     "grants_spell": "Speak With Dead",
     "summary": "Cast Speak with Dead at will without expending a spell slot.",
-    "summary_fa": "اجرای Speak with Dead به دلخواه بدون خرج اسپل اسلات."
+    "summary_fa": "اجرای Speak with Dead به دلخواه بدون خرج اسپل اسلات.",
+    "prerequisite_text": "Level 9 Warlock"
   },
   {
     "id": "witch-sight",
     "name": "Witch Sight",
+    "name_fa": "دید جادوگر",
     "yadollah_page": 241,
     "min_level": 15,
     "pact_boon": null,
@@ -2266,9 +2522,67 @@ export const ELDRITCH_INVOCATIONS = [
     "prerequisite_fa": "لول ۱۵ وارلاک",
     "grants_spell": null,
     "summary": "See the true form of any shapechanger or creature concealed by Illusion or Transmutation magic within 30 ft. in line of sight.",
-    "summary_fa": "دیدن شکل حقیقی هر تغییرشکل‌دهنده یا موجود پنهان‌شده با جادوی Illusion/Transmutation تا ۳۰ فوت."
+    "summary_fa": "دیدن شکل حقیقی هر تغییرشکل‌دهنده یا موجود پنهان‌شده با جادوی Illusion/Transmutation تا ۳۰ فوت.",
+    "prerequisite_text": "Level 15 Warlock"
   }
 ];
+
+/**
+ * Normalize race / subrace strings into comparable kebab-case tokens.
+ */
+function normalizeToken(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[()]/g, ' ')
+    .replace(/[_\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/**
+ * Strict race match preventing "half-elf" from matching "elf" or "half-orc" from matching "orc".
+ */
+function matchesRace(raceNorm, allowedRaces, subNorm = '') {
+  if (!raceNorm) return false;
+  return allowedRaces.some((raw) => {
+    const target = normalizeToken(raw);
+    if (raceNorm === target) return true;
+    // Allow "high-elf", "wood-elf", "dark-elf" to match "elf", but NEVER "half-elf" -> "elf"
+    if (target === 'elf') {
+      if (raceNorm.includes('half-elf') || raceNorm.includes('halfelf')) return false;
+      return /(^|-)elf($|-)/.test(raceNorm) || raceNorm === 'drow';
+    }
+    if (target === 'half-elf') {
+      return raceNorm.includes('half-elf') || raceNorm.includes('halfelf');
+    }
+    if (target === 'half-orc') {
+      return raceNorm.includes('half-orc') || raceNorm.includes('halforc');
+    }
+    if (target === 'gnome') {
+      return /(^|-)gnome($|-)/.test(raceNorm) || raceNorm === 'svirfneblin' || subNorm.includes('svirfneblin');
+    }
+    return new RegExp(`(^|-)${target}($|-)`).test(raceNorm);
+  });
+}
+
+/**
+ * Match required subrace strictly (handles spaces/hyphens and values embedded inside `race`).
+ */
+function matchesSubrace(raceNorm, subNorm, allowedSubs) {
+  const combined = [subNorm, raceNorm].filter(Boolean).join(' ');
+  return allowedSubs.some((raw) => {
+    const target = normalizeToken(raw);
+    const targetBase = target.replace(/-(elf|gnome|dwarf|halfling)$/, '');
+    if (subNorm && (subNorm === target || subNorm.includes(target) || (targetBase && targetBase.length > 2 && subNorm === targetBase))) {
+      return true;
+    }
+    if (raceNorm && (raceNorm === target || raceNorm.includes(target) || (target === 'drow' && raceNorm.includes('drow')))) {
+      return true;
+    }
+    return combined.includes(target);
+  });
+}
 
 /**
  * Evaluate whether a character meets a Feat's prerequisite (Yadollah's Guide p. 305).
@@ -2278,6 +2592,7 @@ export function checkFeatPrerequisite(feat, {
   stats = {},
   race = '',
   subrace = '',
+  size = '',
   hasSpellcasting = false,
   armorProficiencies = [],
   hasMartialWeaponProficiency = false,
@@ -2288,8 +2603,9 @@ export function checkFeatPrerequisite(feat, {
 
   const pre = feat.prerequisite;
   const normStat = (k) => Number(stats[k] ?? stats[k.toUpperCase()] ?? 10);
-  const raceNorm = String(race || '').trim().toLowerCase();
-  const subNorm = String(subrace || '').trim().toLowerCase();
+  const raceNorm = normalizeToken(race);
+  const subNorm = normalizeToken(subrace);
+  const sizeNorm = normalizeToken(size);
   const armorsLower = (armorProficiencies || []).map((a) => String(a).toLowerCase());
 
   if (pre.ability) {
@@ -2324,21 +2640,19 @@ export function checkFeatPrerequisite(feat, {
   }
 
   if (pre.race && pre.race.length > 0) {
-    const raceMatch = pre.race.some((r) => raceNorm.includes(r));
-    if (!raceMatch) {
+    if (!matchesRace(raceNorm, pre.race, subNorm)) {
       return { eligible: false, reason: feat.prerequisite_text, reason_fa: feat.prerequisite_text_fa };
     }
-    if (pre.subrace && pre.subrace.length > 0 && subNorm) {
-      const subMatch = pre.subrace.some((s) => subNorm.includes(s) || raceNorm.includes(s));
-      if (!subMatch) {
+    if (pre.subrace && pre.subrace.length > 0) {
+      if (!matchesSubrace(raceNorm, subNorm, pre.subrace)) {
         return { eligible: false, reason: feat.prerequisite_text, reason_fa: feat.prerequisite_text_fa };
       }
     }
   }
 
   if (pre.race_or_small && pre.race_or_small.length > 0) {
-    const ok = pre.race_or_small.some((r) => raceNorm.includes(r));
-    if (!ok) {
+    const isSmall = sizeNorm === 'small';
+    if (!isSmall && !matchesRace(raceNorm, pre.race_or_small, subNorm)) {
       return { eligible: false, reason: feat.prerequisite_text, reason_fa: feat.prerequisite_text_fa };
     }
   }
@@ -2352,14 +2666,17 @@ export function checkFeatPrerequisite(feat, {
 export function checkInfusionPrerequisite(infusion, artificerLevel = 1) {
   const lvl = Number(artificerLevel) || 0;
   const min = Number(infusion?.min_level) || 2;
+  const eligible = lvl >= min;
   return {
-    eligible: lvl >= min,
+    eligible,
     minLevel: min,
+    reason: eligible ? null : `Requires Artificer level ${min}`,
+    reason_fa: eligible ? null : `نیاز به لول ${min} آرتیفیسر`,
   };
 }
 
 /**
- * Evaluate whether a Warlock meets an Eldritch Invocation's level & Pact Boon prerequisites.
+ * Evaluate whether a Warlock meets an Eldritch Invocation's level, Pact Boon & spell prerequisites.
  */
 export function checkInvocationPrerequisite(invocation, {
   warlockLevel = 1,
@@ -2369,19 +2686,75 @@ export function checkInvocationPrerequisite(invocation, {
   const lvl = Number(warlockLevel) || 0;
   const min = Number(invocation?.min_level) || 2;
   if (lvl < min) {
-    return { eligible: false, reason_fa: `نیاز به لول ${min} وارلاک` };
+    return {
+      eligible: false,
+      reason: `Requires Warlock level ${min}`,
+      reason_fa: `نیاز به لول ${min} وارلاک`,
+    };
   }
-  if (invocation?.pact_boon && pactBoon && String(pactBoon).toLowerCase() !== invocation.pact_boon) {
-    return { eligible: false, reason_fa: `نیاز به Pact of the ${invocation.pact_boon.charAt(0).toUpperCase() + invocation.pact_boon.slice(1)}` };
+  if (invocation?.pact_boon) {
+    const boonNorm = normalizeToken(pactBoon).replace(/^pact-of-the-/, '');
+    if (boonNorm !== invocation.pact_boon) {
+      const boonTitle = invocation.pact_boon.charAt(0).toUpperCase() + invocation.pact_boon.slice(1);
+      return {
+        eligible: false,
+        reason: `Requires Pact of the ${boonTitle}`,
+        reason_fa: `نیاز به Pact of the ${boonTitle}`,
+      };
+    }
   }
   if (invocation?.prerequisite_spell && knownSpellNames.length > 0) {
     const target = invocation.prerequisite_spell.toLowerCase();
     const hasSpell = knownSpellNames.some((n) => String(n).toLowerCase().includes(target));
     if (!hasSpell) {
-      return { eligible: false, reason_fa: `نیاز به اسپل ${invocation.prerequisite_spell}` };
+      return {
+        eligible: false,
+        reason: `Requires ${invocation.prerequisite_spell}`,
+        reason_fa: `نیاز به اسپل ${invocation.prerequisite_spell}`,
+      };
     }
   }
-  return { eligible: true, reason_fa: null };
+  return { eligible: true, reason: null, reason_fa: null };
+}
+
+/**
+ * Bilingual search helpers across EN & FA names and summaries.
+ */
+export function searchFeats(query, list = YADOLLAH_FEATS) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return list;
+  return list.filter(
+    (f) =>
+      f.name.toLowerCase().includes(q) ||
+      (f.name_fa && f.name_fa.toLowerCase().includes(q)) ||
+      (f.summary && f.summary.toLowerCase().includes(q)) ||
+      (f.summary_fa && f.summary_fa.toLowerCase().includes(q)) ||
+      (f.category && f.category.toLowerCase().includes(q))
+  );
+}
+
+export function searchInfusions(query, list = ARTIFICER_INFUSIONS) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return list;
+  return list.filter(
+    (x) =>
+      x.name.toLowerCase().includes(q) ||
+      (x.name_fa && x.name_fa.toLowerCase().includes(q)) ||
+      (x.summary && x.summary.toLowerCase().includes(q)) ||
+      (x.summary_fa && x.summary_fa.toLowerCase().includes(q))
+  );
+}
+
+export function searchInvocations(query, list = ELDRITCH_INVOCATIONS) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return list;
+  return list.filter(
+    (x) =>
+      x.name.toLowerCase().includes(q) ||
+      (x.name_fa && x.name_fa.toLowerCase().includes(q)) ||
+      (x.summary && x.summary.toLowerCase().includes(q)) ||
+      (x.summary_fa && x.summary_fa.toLowerCase().includes(q))
+  );
 }
 
 export default {
@@ -2394,4 +2767,7 @@ export default {
   checkFeatPrerequisite,
   checkInfusionPrerequisite,
   checkInvocationPrerequisite,
+  searchFeats,
+  searchInfusions,
+  searchInvocations,
 };
