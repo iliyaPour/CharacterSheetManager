@@ -805,7 +805,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, inject } from 'vue';
+import { ref, reactive, computed, onMounted, watch, inject } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import api from '../api';
 import AppIcon from '../components/AppIcon.vue';
