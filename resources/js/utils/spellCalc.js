@@ -212,6 +212,12 @@ export const normalizeSpellbook = (rawSpellbook, className = '') => {
                         upcast_darts: canon.upcast_darts ?? sp.upcast_darts,
                         max_hp_bonus: canon.max_hp_bonus ?? sp.max_hp_bonus,
                         goodberry_count: canon.goodberry_count ?? sp.goodberry_count,
+                        cantrip_scaling: canon.cantrip_scaling ?? sp.cantrip_scaling ?? null,
+                        material_cost_gp: canon.material_cost_gp ?? sp.material_cost_gp ?? null,
+                        material_consumed: canon.material_consumed ?? sp.material_consumed ?? false,
+                        aoe: canon.aoe ?? sp.aoe ?? null,
+                        upcast_effect: canon.upcast_effect ?? sp.upcast_effect ?? null,
+                        upcast_effect_fa: canon.upcast_effect_fa ?? sp.upcast_effect_fa ?? null,
                         yadollah_page: canon.yadollah_page ?? sp.yadollah_page,
                     }
                   : sp;
@@ -293,23 +299,41 @@ export const getScaledCantripDetails = (spell, totalLevel = 1, sheetData = null)
     }
     const slug = String(spell.id || spell.name || '').trim().toLowerCase().replace(/\s+/g, '-');
     const tier = getCantripTier(totalLevel);
+    const lvlKey = tier === 4 ? '17' : tier === 3 ? '11' : tier === 2 ? '5' : '1';
+    const cs = spell.cantrip_scaling && typeof spell.cantrip_scaling === 'object' ? spell.cantrip_scaling : null;
 
-    if (slug === 'eldritch-blast') {
-        const hasAgonizing = Array.isArray(sheetData?.invocations)
+    if (cs?.mode === 'beams' || slug === 'eldritch-blast') {
+        const isEB = slug === 'eldritch-blast';
+        const hasAgonizing = isEB
+            && Array.isArray(sheetData?.invocations)
             && sheetData.invocations.some((inv) => {
                 const key = String(inv?.id || inv?.name || inv || '').toLowerCase();
                 return key === 'agonizing-blast' || key.includes('agonizing blast');
             });
         const chaMod = hasAgonizing ? getAbilityMod(sheetData?.stats?.cha) : 0;
+        const beamCount = Number(cs?.tiers?.[lvlKey] ?? tier) || tier;
         return {
-            isScaled: tier > 1 || hasAgonizing,
+            isScaled: beamCount > 1 || hasAgonizing,
             tier,
-            beamCount: tier,
-            damageDice: '1d10',
+            beamCount,
+            damageDice: cs?.per_beam || spell?.damage_dice || '1d10',
             perBeamMod: chaMod,
             ignoresCover: false,
-            isEldritchBlast: true,
+            isEldritchBlast: isEB,
             hasAgonizing,
+        };
+    }
+
+    if (cs?.mode === 'dice' && cs.tiers?.[lvlKey]) {
+        return {
+            isScaled: tier > 1,
+            tier,
+            beamCount: 1,
+            damageDice: String(cs.tiers[lvlKey]),
+            perBeamMod: 0,
+            ignoresCover: slug === 'sacred-flame',
+            isEldritchBlast: false,
+            hasAgonizing: false,
         };
     }
 

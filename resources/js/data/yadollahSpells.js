@@ -87,7 +87,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Acid",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 365
+    "yadollah_page": 365,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d6",
+        "5": "2d6",
+        "11": "3d6",
+        "17": "4d6"
+      }
+    }
   },
   {
     "id": "aid",
@@ -173,7 +182,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 366
+    "yadollah_page": 366,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 20
+    }
   },
   {
     "id": "alter-self",
@@ -254,7 +267,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 367
+    "yadollah_page": 367,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "animal-messenger",
@@ -291,7 +306,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 367
+    "yadollah_page": 367,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "animal-shapes",
@@ -368,7 +385,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 368
+    "yadollah_page": 368,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "animate-objects",
@@ -410,7 +429,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 369
+    "yadollah_page": 369,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "antilife-shell",
@@ -448,7 +469,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 369
+    "yadollah_page": 369,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "antimagic-field",
@@ -489,7 +514,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 370
+    "yadollah_page": 370,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "antipathy-sympathy",
@@ -529,7 +558,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 371
+    "yadollah_page": 371,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 200
+    }
   },
   {
     "id": "arcane-eye",
@@ -652,7 +685,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 372
+    "yadollah_page": 372,
+    "material_cost_gp": 25,
+    "material_consumed": true
   },
   {
     "id": "armor-of-agathys",
@@ -690,7 +725,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 373
+    "yadollah_page": 373,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "arms-of-hadar",
@@ -726,7 +763,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Necrotic",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 373
+    "yadollah_page": 373,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "astral-projection",
@@ -769,7 +810,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 373
+    "yadollah_page": 373,
+    "material_cost_gp": 1100,
+    "material_consumed": true
   },
   {
     "id": "augury",
@@ -808,7 +851,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 374
+    "yadollah_page": 374,
+    "material_cost_gp": 25,
+    "material_consumed": false
   },
   {
     "id": "aura-of-life",
@@ -955,7 +1000,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 376
+    "yadollah_page": 376,
+    "material_cost_gp": 1000,
+    "material_consumed": true
   },
   {
     "id": "bane",
@@ -996,7 +1043,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 376
+    "yadollah_page": 376,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "banishing-smite",
@@ -1081,7 +1130,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 377
+    "yadollah_page": 377,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "barkskin",
@@ -1394,7 +1445,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 380
+    "yadollah_page": 380,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "blight",
@@ -1519,7 +1572,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 381
+    "yadollah_page": 381,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "blink",
@@ -1684,7 +1739,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 383
+    "yadollah_page": 383,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 15
+    }
   },
   {
     "id": "call-lightning",
@@ -1722,7 +1781,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Lightning",
     "add_spell_mod": false,
     "upcast_dice": "1d10",
-    "yadollah_page": 383
+    "yadollah_page": 383,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 5
+    }
   },
   {
     "id": "calm-emotions",
@@ -1762,7 +1825,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 384
+    "yadollah_page": 384,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "chain-lightning",
@@ -1802,7 +1869,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Lightning",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 384
+    "yadollah_page": 384,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "charm-person",
@@ -1846,7 +1915,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 384
+    "yadollah_page": 384,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "chill-touch",
@@ -1888,7 +1959,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Necrotic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 385
+    "yadollah_page": 385,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d8",
+        "5": "2d8",
+        "11": "3d8",
+        "17": "4d8"
+      }
+    }
   },
   {
     "id": "chromatic-orb",
@@ -1927,7 +2007,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Acid/Cold/Fire/Lightning/Poison/Thunder",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 385
+    "yadollah_page": 385,
+    "material_cost_gp": 50,
+    "material_consumed": false
   },
   {
     "id": "circle-of-death",
@@ -1968,7 +2050,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Necrotic",
     "add_spell_mod": false,
     "upcast_dice": "2d6",
-    "yadollah_page": 385
+    "yadollah_page": 385,
+    "material_cost_gp": 500,
+    "material_consumed": false,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "circle-of-power",
@@ -2049,7 +2137,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 386
+    "yadollah_page": 386,
+    "material_cost_gp": 100,
+    "material_consumed": false
   },
   {
     "id": "clone",
@@ -2088,7 +2178,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 386
+    "yadollah_page": 386,
+    "material_cost_gp": 3000,
+    "material_consumed": true
   },
   {
     "id": "cloud-of-daggers",
@@ -2129,7 +2221,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Slashing",
     "add_spell_mod": false,
     "upcast_dice": "2d4",
-    "yadollah_page": 387
+    "yadollah_page": 387,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 5
+    }
   },
   {
     "id": "cloudkill",
@@ -2174,7 +2270,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Poison",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 387
+    "yadollah_page": 387,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "color-spray",
@@ -2213,7 +2313,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": "2d10",
-    "yadollah_page": 388
+    "yadollah_page": 388,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 15
+    }
   },
   {
     "id": "command",
@@ -2255,7 +2359,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 388
+    "yadollah_page": 388,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "commune",
@@ -2496,7 +2602,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Cold",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 391
+    "yadollah_page": 391,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 60
+    }
   },
   {
     "id": "confusion",
@@ -2541,7 +2651,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 391
+    "yadollah_page": 391,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    },
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "conjure-animals",
@@ -2576,7 +2692,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 392
+    "yadollah_page": 392,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "conjure-barrage",
@@ -2613,7 +2731,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 392
+    "yadollah_page": 392,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 60
+    }
   },
   {
     "id": "conjure-celestial",
@@ -2690,7 +2812,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 393
+    "yadollah_page": 393,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "conjure-fey",
@@ -2725,7 +2849,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 393
+    "yadollah_page": 393,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "conjure-minor-elementals",
@@ -2763,7 +2889,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 394
+    "yadollah_page": 394,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "conjure-volley",
@@ -2798,7 +2926,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 394
+    "yadollah_page": 394,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 40
+    }
   },
   {
     "id": "conjure-woodland-beings",
@@ -2834,7 +2966,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 394
+    "yadollah_page": 394,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "contact-other-plane",
@@ -2951,7 +3085,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 396
+    "yadollah_page": 396,
+    "material_cost_gp": 1500,
+    "material_consumed": false
   },
   {
     "id": "continual-flame",
@@ -2992,7 +3128,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 397
+    "yadollah_page": 397,
+    "material_cost_gp": 50,
+    "material_consumed": true
   },
   {
     "id": "control-water",
@@ -3039,7 +3177,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Bludgeoning",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 397
+    "yadollah_page": 397,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 100
+    }
   },
   {
     "id": "control-weather",
@@ -3116,7 +3258,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 398
+    "yadollah_page": 398,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "counterspell",
@@ -3157,7 +3301,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 399
+    "yadollah_page": 399,
+    "upcast_effect": "Auto-succeeds up to slot level",
+    "upcast_effect_fa": "موفقیت خودکار تا سطح اسلات مصرفی"
   },
   {
     "id": "create-food-and-water",
@@ -3237,7 +3383,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 399
+    "yadollah_page": 399,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 30
+    },
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "create-undead",
@@ -3279,7 +3431,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 400
+    "yadollah_page": 400,
+    "material_cost_gp": 150,
+    "material_consumed": false,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "creation",
@@ -3321,7 +3477,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 400
+    "yadollah_page": 400,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 5
+    },
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "crown-of-madness",
@@ -3529,7 +3691,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 402
+    "yadollah_page": 402,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 15
+    }
   },
   {
     "id": "darkvision",
@@ -3617,7 +3783,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 403
+    "yadollah_page": 403,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "death-ward",
@@ -3700,7 +3870,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 403
+    "yadollah_page": 403,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "demiplane",
@@ -3738,7 +3912,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 404
+    "yadollah_page": 404,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 30
+    }
   },
   {
     "id": "destructive-wave",
@@ -3773,7 +3951,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Thunder/Radiant",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 404
+    "yadollah_page": 404,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 30
+    }
   },
   {
     "id": "detect-evil-and-good",
@@ -4153,7 +4335,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 408
+    "yadollah_page": 408,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "dissonant-whispers",
@@ -4229,7 +4413,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 408
+    "yadollah_page": 408,
+    "material_cost_gp": 25,
+    "material_consumed": true
   },
   {
     "id": "divine-favor",
@@ -4341,7 +4527,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 409
+    "yadollah_page": 409,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "dominate-monster",
@@ -4382,7 +4570,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 410
+    "yadollah_page": 410,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "dominate-person",
@@ -4428,7 +4618,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 410
+    "yadollah_page": 410,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "drawmijs-instant-summons",
@@ -4467,7 +4659,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 411
+    "yadollah_page": 411,
+    "material_cost_gp": 1000,
+    "material_consumed": false
   },
   {
     "id": "dream",
@@ -4585,7 +4779,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Bludgeoning",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 412
+    "yadollah_page": 412,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 100
+    }
   },
   {
     "id": "eldritch-blast",
@@ -4619,7 +4817,17 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Force",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 413
+    "yadollah_page": 413,
+    "cantrip_scaling": {
+      "mode": "beams",
+      "per_beam": "1d10",
+      "tiers": {
+        "1": 1,
+        "5": 2,
+        "11": 3,
+        "17": 4
+      }
+    }
   },
   {
     "id": "elemental-weapon",
@@ -4657,7 +4865,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 413
+    "yadollah_page": 413,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "enhance-ability",
@@ -4700,7 +4910,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 414
+    "yadollah_page": 414,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "enlarge-reduce",
@@ -4890,7 +5102,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 416
+    "yadollah_page": 416,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "evards-black-tentacles",
@@ -5053,7 +5267,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 418
+    "yadollah_page": 418,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 10
+    }
   },
   {
     "id": "faerie-fire",
@@ -5093,7 +5311,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 418
+    "yadollah_page": 418,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 20
+    }
   },
   {
     "id": "false-life",
@@ -5137,7 +5359,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Temp HP",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 419
+    "yadollah_page": 419,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "fear",
@@ -5180,7 +5404,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 419
+    "yadollah_page": 419,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 30
+    }
   },
   {
     "id": "feather-fall",
@@ -5345,7 +5573,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 420
+    "yadollah_page": 420,
+    "material_cost_gp": 10,
+    "material_consumed": true
   },
   {
     "id": "find-steed",
@@ -5536,7 +5766,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 423
+    "yadollah_page": 423,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d10",
+        "5": "2d10",
+        "11": "3d10",
+        "17": "4d10"
+      }
+    }
   },
   {
     "id": "fire-shield",
@@ -5617,7 +5856,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 423
+    "yadollah_page": 423,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 10
+    }
   },
   {
     "id": "fireball",
@@ -5661,7 +5904,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 424
+    "yadollah_page": 424,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "flame-blade",
@@ -5741,7 +5988,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire/Radiant",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 424
+    "yadollah_page": 424,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "flaming-sphere",
@@ -5784,7 +6035,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 425
+    "yadollah_page": 425,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 5
+    }
   },
   {
     "id": "flesh-to-stone",
@@ -5867,7 +6122,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 426
+    "yadollah_page": 426,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "fog-cloud",
@@ -5909,7 +6166,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 426
+    "yadollah_page": 426,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    },
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "forbiddance",
@@ -5946,7 +6209,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Radiant/Necrotic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 426
+    "yadollah_page": 426,
+    "material_cost_gp": 1000,
+    "material_consumed": false
   },
   {
     "id": "forcecage",
@@ -5987,7 +6252,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 427
+    "yadollah_page": 427,
+    "material_cost_gp": 1500,
+    "material_consumed": false
   },
   {
     "id": "foresight",
@@ -6211,7 +6478,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 429
+    "yadollah_page": 429,
+    "material_cost_gp": 5000,
+    "material_consumed": false
   },
   {
     "id": "geas",
@@ -6254,7 +6523,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Psychic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 429
+    "yadollah_page": 429,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "gentle-repose",
@@ -6404,7 +6675,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 431
+    "yadollah_page": 431,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "glyph-of-warding",
@@ -6447,7 +6720,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Acid/Cold/Fire/Lightning/Thunder",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 431
+    "yadollah_page": 431,
+    "material_cost_gp": 200,
+    "material_consumed": true,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "goodberry",
@@ -6651,7 +6930,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 433
+    "yadollah_page": 433,
+    "material_cost_gp": 100,
+    "material_consumed": true
   },
   {
     "id": "guardian-of-faith",
@@ -6731,7 +7012,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 434
+    "yadollah_page": 434,
+    "material_cost_gp": 10,
+    "material_consumed": false
   },
   {
     "id": "guidance",
@@ -6855,7 +7138,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 435
+    "yadollah_page": 435,
+    "aoe": {
+      "shape": "line",
+      "size_ft": 10
+    }
   },
   {
     "id": "hail-of-thorns",
@@ -6888,7 +7175,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": "1d10",
-    "yadollah_page": 435
+    "yadollah_page": 435,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 5
+    }
   },
   {
     "id": "hallow",
@@ -6926,7 +7217,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 436
+    "yadollah_page": 436,
+    "material_cost_gp": 1000,
+    "material_consumed": true,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "hallucinatory-terrain",
@@ -6969,7 +7266,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 437
+    "yadollah_page": 437,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 150
+    }
   },
   {
     "id": "harm",
@@ -7241,7 +7542,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Max HP",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 439
+    "yadollah_page": 439,
+    "material_cost_gp": 1000,
+    "material_consumed": true
   },
   {
     "id": "heroism",
@@ -7281,7 +7584,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 439
+    "yadollah_page": 439,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "hex",
@@ -7318,7 +7623,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Necrotic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 440
+    "yadollah_page": 440,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "hold-monster",
@@ -7365,7 +7672,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 440
+    "yadollah_page": 440,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "hold-person",
@@ -7417,7 +7726,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 440
+    "yadollah_page": 440,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "holy-aura",
@@ -7454,7 +7765,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 441
+    "yadollah_page": 441,
+    "material_cost_gp": 1000,
+    "material_consumed": false
   },
   {
     "id": "hunger-of-hadar",
@@ -7491,7 +7804,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Cold/Acid",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 441
+    "yadollah_page": 441,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "hunters-mark",
@@ -7526,7 +7843,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 441
+    "yadollah_page": 441,
+    "upcast_effect": "Scales targets/power at higher slots",
+    "upcast_effect_fa": "افزایش تعداد یا قدرت در اسلات بالاتر"
   },
   {
     "id": "hypnotic-pattern",
@@ -7568,7 +7887,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 442
+    "yadollah_page": 442,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 30
+    }
   },
   {
     "id": "ice-storm",
@@ -7613,7 +7936,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Bludgeoning/Cold",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 442
+    "yadollah_page": 442,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "identify",
@@ -7656,7 +7983,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 442
+    "yadollah_page": 442,
+    "material_cost_gp": 100,
+    "material_consumed": false
   },
   {
     "id": "illusory-script",
@@ -7696,7 +8025,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 443
+    "yadollah_page": 443,
+    "material_cost_gp": 10,
+    "material_consumed": true
   },
   {
     "id": "imprisonment",
@@ -7736,7 +8067,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 443
+    "yadollah_page": 443,
+    "material_cost_gp": 500,
+    "material_consumed": false
   },
   {
     "id": "incendiary-cloud",
@@ -7775,7 +8108,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 444
+    "yadollah_page": 444,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "inflict-wounds",
@@ -7859,7 +8196,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": "1d10",
-    "yadollah_page": 445
+    "yadollah_page": 445,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "invisibility",
@@ -7903,7 +8244,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 445
+    "yadollah_page": 445,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "jump",
@@ -8029,7 +8372,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 446
+    "yadollah_page": 446,
+    "material_cost_gp": 450,
+    "material_consumed": true
   },
   {
     "id": "leomunds-secret-chest",
@@ -8069,7 +8414,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 447
+    "yadollah_page": 447,
+    "material_cost_gp": 5050,
+    "material_consumed": false
   },
   {
     "id": "leomunds-tiny-hut",
@@ -8109,7 +8456,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 447
+    "yadollah_page": 447,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "lesser-restoration",
@@ -8317,7 +8668,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Lightning",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 449
+    "yadollah_page": 449,
+    "aoe": {
+      "shape": "line",
+      "size_ft": 5
+    }
   },
   {
     "id": "locate-animals-or-plants",
@@ -8490,7 +8845,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 450
+    "yadollah_page": 450,
+    "upcast_effect": "+1 target / slot level",
+    "upcast_effect_fa": "+۱ هدف به‌ازای هر سطح بالاتر"
   },
   {
     "id": "mage-armor",
@@ -8618,7 +8975,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 451
+    "yadollah_page": 451,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    },
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "magic-jar",
@@ -8657,7 +9020,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 452
+    "yadollah_page": 452,
+    "material_cost_gp": 500,
+    "material_consumed": false
   },
   {
     "id": "magic-missile",
@@ -8739,7 +9104,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 453
+    "yadollah_page": 453,
+    "material_cost_gp": 10,
+    "material_consumed": true
   },
   {
     "id": "magic-weapon",
@@ -8783,7 +9150,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 453
+    "yadollah_page": 453,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "major-image",
@@ -8824,7 +9193,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 453
+    "yadollah_page": 453,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 20
+    },
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "mass-cure-wounds",
@@ -8865,7 +9240,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Healing",
     "add_spell_mod": true,
     "upcast_dice": "1d8",
-    "yadollah_page": 454
+    "yadollah_page": 454,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 30
+    }
   },
   {
     "id": "mass-heal",
@@ -8980,7 +9359,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 455
+    "yadollah_page": 455,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "maze",
@@ -9226,7 +9607,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire/Bludgeoning",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 457
+    "yadollah_page": 457,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 40
+    }
   },
   {
     "id": "mind-blank",
@@ -9308,7 +9693,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 458
+    "yadollah_page": 458,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 5
+    }
   },
   {
     "id": "mirage-arcane",
@@ -9514,7 +9903,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 460
+    "yadollah_page": 460,
+    "upcast_effect": "Enhanced effect at higher slot levels",
+    "upcast_effect_fa": "تقویت اثر در اسلات‌های بالاتر"
   },
   {
     "id": "moonbeam",
@@ -9553,7 +9944,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Radiant",
     "add_spell_mod": false,
     "upcast_dice": "1d10",
-    "yadollah_page": 461
+    "yadollah_page": 461,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 5
+    }
   },
   {
     "id": "mordenkainens-faithful-hound",
@@ -9632,7 +10027,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 461
+    "yadollah_page": 461,
+    "material_cost_gp": 15,
+    "material_consumed": false
   },
   {
     "id": "mordenkainens-private-sanctum",
@@ -9672,7 +10069,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 462
+    "yadollah_page": 462,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 100
+    },
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "mordenkainens-sword",
@@ -9712,7 +10115,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Force",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 463
+    "yadollah_page": 463,
+    "material_cost_gp": 250,
+    "material_consumed": false
   },
   {
     "id": "move-earth",
@@ -9796,7 +10201,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 463
+    "yadollah_page": 463,
+    "material_cost_gp": 25,
+    "material_consumed": true
   },
   {
     "id": "nystuls-magic-aura",
@@ -9874,7 +10281,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Cold",
     "add_spell_mod": false,
     "upcast_dice": "1d6",
-    "yadollah_page": 464
+    "yadollah_page": 464,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "otilukes-resilient-sphere",
@@ -10238,13 +10649,17 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 468
+    "yadollah_page": 468,
+    "material_cost_gp": 1000,
+    "material_consumed": true,
+    "upcast_effect": "Longer duration at higher slots",
+    "upcast_effect_fa": "افزایش مدت زمان در اسلات بالاتر"
   },
   {
     "id": "plane-shift",
     "name": "Plane Shift",
     "description": "Transport yourself and up to 8 willing allies to another plane (or banish an enemy via melee spell attack + CHA save).",
-    "name_fa": "جابه جایی سطح",
+    "name_fa": "جابه‌جایی سطح",
     "description_fa": "شما و تا ۸ همراه راضی را به سطحی دیگر منتقل می‌کند (یا با Melee Spell Attack و CHA Save دشمنی را به سطح دیگر تبعید می‌کند).",
     "level": 7,
     "school": "Conjuration",
@@ -10282,7 +10697,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 469
+    "yadollah_page": 469,
+    "material_cost_gp": 250,
+    "material_consumed": false
   },
   {
     "id": "plant-growth",
@@ -10325,7 +10742,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 469
+    "yadollah_page": 469,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 100
+    }
   },
   {
     "id": "poison-spray",
@@ -10368,7 +10789,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Poison",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 469
+    "yadollah_page": 469,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d12",
+        "5": "2d12",
+        "11": "3d12",
+        "17": "4d12"
+      }
+    }
   },
   {
     "id": "polymorph",
@@ -10643,7 +11073,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire/Acid/Lightning/Poison/Cold",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 472
+    "yadollah_page": 472,
+    "aoe": {
+      "shape": "cone",
+      "size_ft": 60
+    }
   },
   {
     "id": "prismatic-wall",
@@ -10681,7 +11115,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire/Acid/Lightning/Poison/Cold",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 472
+    "yadollah_page": 472,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 30
+    }
   },
   {
     "id": "produce-flame",
@@ -10717,7 +11155,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Fire",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 473
+    "yadollah_page": 473,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d8",
+        "5": "2d8",
+        "11": "3d8",
+        "17": "4d8"
+      }
+    }
   },
   {
     "id": "programmed-illusion",
@@ -10757,7 +11204,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 474
+    "yadollah_page": 474,
+    "material_cost_gp": 25,
+    "material_consumed": false,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 30
+    }
   },
   {
     "id": "project-image",
@@ -10972,7 +11425,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 476
+    "yadollah_page": 476,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 5
+    }
   },
   {
     "id": "raise-dead",
@@ -11014,7 +11471,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 476
+    "yadollah_page": 476,
+    "material_cost_gp": 500,
+    "material_consumed": true
   },
   {
     "id": "rarys-telepathic-bond",
@@ -11134,7 +11593,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Cold",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 477
+    "yadollah_page": 477,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d8",
+        "5": "2d8",
+        "11": "3d8",
+        "17": "4d8"
+      }
+    }
   },
   {
     "id": "ray-of-sickness",
@@ -11249,7 +11717,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 478
+    "yadollah_page": 478,
+    "material_cost_gp": 1000,
+    "material_consumed": true
   },
   {
     "id": "remove-curse",
@@ -11369,7 +11839,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 479
+    "yadollah_page": 479,
+    "material_cost_gp": 1000,
+    "material_consumed": true
   },
   {
     "id": "reverse-gravity",
@@ -11410,7 +11882,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 479
+    "yadollah_page": 479,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 50
+    }
   },
   {
     "id": "revivify",
@@ -11453,7 +11929,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 480
+    "yadollah_page": 480,
+    "material_cost_gp": 300,
+    "material_consumed": true
   },
   {
     "id": "rope-trick",
@@ -11531,7 +12009,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Radiant",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 480
+    "yadollah_page": 480,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d8",
+        "5": "2d8",
+        "11": "3d8",
+        "17": "4d8"
+      }
+    }
   },
   {
     "id": "sanctuary",
@@ -11670,7 +12157,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 481
+    "yadollah_page": 481,
+    "material_cost_gp": 1000,
+    "material_consumed": false
   },
   {
     "id": "searing-smite",
@@ -11874,7 +12363,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 483
+    "yadollah_page": 483,
+    "material_cost_gp": 5000,
+    "material_consumed": true
   },
   {
     "id": "shapechange",
@@ -11914,7 +12405,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 484
+    "yadollah_page": 484,
+    "material_cost_gp": 1500,
+    "material_consumed": false
   },
   {
     "id": "shatter",
@@ -11959,7 +12452,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Thunder",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 484
+    "yadollah_page": 484,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 10
+    }
   },
   {
     "id": "shield",
@@ -12117,7 +12614,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Lightning",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 486
+    "yadollah_page": 486,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d8",
+        "5": "2d8",
+        "11": "3d8",
+        "17": "4d8"
+      }
+    }
   },
   {
     "id": "silence",
@@ -12160,7 +12666,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 486
+    "yadollah_page": 486,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "silent-image",
@@ -12200,7 +12710,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 486
+    "yadollah_page": 486,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 15
+    }
   },
   {
     "id": "simulacrum",
@@ -12239,7 +12753,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 487
+    "yadollah_page": 487,
+    "material_cost_gp": 1500,
+    "material_consumed": true
   },
   {
     "id": "sleep",
@@ -12283,7 +12799,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": "2d8",
-    "yadollah_page": 487
+    "yadollah_page": 487,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "sleet-storm",
@@ -12328,7 +12848,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 488
+    "yadollah_page": 488,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 40
+    }
   },
   {
     "id": "slow",
@@ -12371,7 +12895,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 488
+    "yadollah_page": 488,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 40
+    }
   },
   {
     "id": "spare-the-dying",
@@ -12616,7 +13144,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 490
+    "yadollah_page": 490,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "spirit-guardians",
@@ -12773,7 +13305,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 491
+    "yadollah_page": 491,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 20
+    }
   },
   {
     "id": "stone-shape",
@@ -12820,7 +13356,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 492
+    "yadollah_page": 492,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 5
+    }
   },
   {
     "id": "stoneskin",
@@ -12870,7 +13410,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 492
+    "yadollah_page": 492,
+    "material_cost_gp": 100,
+    "material_consumed": true
   },
   {
     "id": "storm-of-vengeance",
@@ -12904,7 +13446,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Thunder",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 492
+    "yadollah_page": 492,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 360
+    }
   },
   {
     "id": "suggestion",
@@ -12987,7 +13533,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Radiant",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 493
+    "yadollah_page": 493,
+    "aoe": {
+      "shape": "line",
+      "size_ft": 5
+    }
   },
   {
     "id": "sunburst",
@@ -13028,7 +13578,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Radiant",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 494
+    "yadollah_page": 494,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "swift-quiver",
@@ -13105,7 +13659,13 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Necrotic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 494
+    "yadollah_page": 494,
+    "material_cost_gp": 1000,
+    "material_consumed": true,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 60
+    }
   },
   {
     "id": "tashas-hideous-laughter",
@@ -13306,7 +13866,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 498
+    "yadollah_page": 498,
+    "material_cost_gp": 50,
+    "material_consumed": true
   },
   {
     "id": "tensers-floating-disk",
@@ -13417,7 +13979,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Piercing",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 499
+    "yadollah_page": 499,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d6",
+        "5": "2d6",
+        "11": "3d6",
+        "17": "4d6"
+      }
+    }
   },
   {
     "id": "thunderous-smite",
@@ -13496,7 +14067,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Thunder",
     "add_spell_mod": false,
     "upcast_dice": "1d8",
-    "yadollah_page": 500
+    "yadollah_page": 500,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 15
+    }
   },
   {
     "id": "time-stop",
@@ -13729,7 +14304,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 502
+    "yadollah_page": 502,
+    "material_cost_gp": 25000,
+    "material_consumed": true
   },
   {
     "id": "true-seeing",
@@ -13773,7 +14350,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 502
+    "yadollah_page": 502,
+    "material_cost_gp": 25,
+    "material_consumed": true
   },
   {
     "id": "true-strike",
@@ -13961,7 +14540,16 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Psychic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 504
+    "yadollah_page": 504,
+    "cantrip_scaling": {
+      "mode": "dice",
+      "tiers": {
+        "1": "1d4",
+        "5": "2d4",
+        "11": "3d4",
+        "17": "4d4"
+      }
+    }
   },
   {
     "id": "wall-of-fire",
@@ -14209,7 +14797,9 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 507
+    "yadollah_page": 507,
+    "material_cost_gp": 100,
+    "material_consumed": false
   },
   {
     "id": "water-breathing",
@@ -14342,7 +14932,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 508
+    "yadollah_page": 508,
+    "aoe": {
+      "shape": "cube",
+      "size_ft": 20
+    }
   },
   {
     "id": "weird",
@@ -14380,7 +14974,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": "Psychic",
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 508
+    "yadollah_page": 508,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 30
+    }
   },
   {
     "id": "wind-walk",
@@ -14646,7 +15244,11 @@ export const YADOLLAH_SPELLS = [
     "damage_type": null,
     "add_spell_mod": false,
     "upcast_dice": null,
-    "yadollah_page": 511
+    "yadollah_page": 511,
+    "aoe": {
+      "shape": "sphere",
+      "size_ft": 15
+    }
   }
 ];
 

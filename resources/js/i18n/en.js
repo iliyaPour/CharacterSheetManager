@@ -938,6 +938,13 @@ export default {
         levelTag: 'Lvl {level}',
         concentrationBadge: 'Conc.',
         ritualBadge: 'Ritual',
+        materialConsumedTag: 'consumed',
+        aoeShapes: {
+            cube: 'cube',
+            sphere: 'sphere',
+            cone: 'cone',
+            line: 'line',
+        },
         saveShort: '{ability} Save',
         healingLabel: 'Healing',
         castBtn: 'Cast',

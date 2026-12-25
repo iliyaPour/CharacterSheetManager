@@ -51,7 +51,7 @@
                                 v-if="item.replicated_item"
                                 class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-semibold"
                             >
-                                {{ item.replicated_item }}
+                                {{ formatReplicateLabel(item.replicated_item, item.replicated_item_fa) }}
                             </span>
                             <span
                                 v-if="item.requires_attunement"
@@ -242,7 +242,7 @@
                                                 :key="ri.name"
                                                 :value="ri.name"
                                             >
-                                                {{ isReplicateTierNew(tier.level) ? '★ ' : '' }}{{ ri.name }}{{ ri.attunement ? ` (${t('featsSystem.attunementBadge')})` : '' }}
+                                                {{ isReplicateTierNew(tier.level) ? '★ ' : '' }}{{ ri.name }}{{ isRtl && ri.name_fa ? ` — ${ri.name_fa}` : '' }}{{ ri.attunement ? ` (${t('featsSystem.attunementBadge')})` : '' }}
                                             </option>
                                         </optgroup>
                                     </select>
@@ -348,6 +348,16 @@ const infusionNameFa = (item) => {
     return found?.name_fa || '';
 };
 
+const ALL_REPLICATE_ITEMS = Object.values(REPLICATE_MAGIC_ITEMS).flat();
+const formatReplicateLabel = (name, explicitFa = null) => {
+    if (!isRtl.value) return name;
+    const fa =
+        explicitFa ||
+        ALL_REPLICATE_ITEMS.find((i) => String(i.name).toLowerCase() === String(name || '').toLowerCase())?.name_fa ||
+        '';
+    return fa ? `${name} · ${fa}` : name;
+};
+
 const filteredInfusions = computed(() => {
     const baseList = searchQuery.value
         ? searchInfusions(searchQuery.value, ARTIFICER_INFUSIONS)
@@ -382,6 +392,7 @@ const selectInfusion = (inf, replicatedObj = null) => {
         yadollah_page: inf.yadollah_page,
         requires_attunement: replicatedObj ? Boolean(replicatedObj.attunement) : Boolean(inf.requires_attunement),
         replicated_item: replicatedObj ? replicatedObj.name : null,
+        replicated_item_fa: replicatedObj ? replicatedObj.name_fa || null : null,
         summary: inf.summary,
         summary_fa: inf.summary_fa || null,
     });

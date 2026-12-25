@@ -938,6 +938,13 @@ export default {
         levelTag: 'سطح {level}',
         concentrationBadge: 'تمرکز',
         ritualBadge: 'مراسم',
+        materialConsumedTag: 'مصرفی',
+        aoeShapes: {
+            cube: 'مکعب',
+            sphere: 'کره',
+            cone: 'مخروط',
+            line: 'خط',
+        },
         saveShort: 'نجات {ability}',
         healingLabel: 'درمان',
         castBtn: 'اجرا (Cast)',

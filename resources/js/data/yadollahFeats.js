@@ -3,7 +3,7 @@
 //   - Chapter 3: Artificer Infusions (pp. 82-87) & Warlock Eldritch Invocations (pp. 237-241)
 //   - Chapter 6: All 76 Official Feats (pp. 305-322)
 // v1.6.1 Upgrades:
-//   - Added `name_fa` to all 16 Infusions & all 46 Invocations (76 Feats already have `name_fa`)
+//   - Added `name_fa` to all 16 Infusions, 51 Replicate Magic Items & 46 Invocations (76 Feats already have `name_fa`)
 //   - Added `repeatable`, `choice_options`, `granted_spells`, and `spell_choice` metadata on Feats
 //   - Fixed `Svirfneblin Magic` subrace prerequisite (`deep-gnome` / `svirfneblin`)
 //   - Fixed `checkFeatPrerequisite` (`half-elf` no longer matches `elf`, space/hyphen normalization, missing subrace rejected, optional `size`)
@@ -1669,213 +1669,264 @@ export const REPLICATE_MAGIC_ITEMS = {
   "2": [
     {
       "name": "Alchemy Jug",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "کوزه کیمیاگری"
     },
     {
       "name": "Bag of Holding",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "کیسه بی‌انتها"
     },
     {
       "name": "Cap of Water Breathing",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "کلاه تنفس زیر آب"
     },
     {
       "name": "Goggles of Night",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "عینک شب"
     },
     {
       "name": "Rope of Climbing",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "طناب صعود"
     },
     {
       "name": "Sending Stones",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "سنگ‌های پیام‌رسان"
     },
     {
       "name": "Wand of Magic Detection",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "چوب‌دستی کشف جادو"
     },
     {
       "name": "Wand of Secrets",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "چوب‌دستی اسرار"
     }
   ],
   "6": [
     {
       "name": "Boots of Elvenkind",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "چکمه‌های الفی"
     },
     {
       "name": "Cloak of Elvenkind",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "ردای الفی"
     },
     {
       "name": "Cloak of the Manta Ray",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "ردای سفره‌ماهی"
     },
     {
       "name": "Eyes of Charming",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چشمان افسونگر"
     },
     {
       "name": "Gloves of Thievery",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "دستکش‌های دزدی"
     },
     {
       "name": "Lantern of Revealing",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "فانوس آشکارساز"
     },
     {
       "name": "Pipes of Haunting",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "نی‌های هراس‌انگیز"
     },
     {
       "name": "Ring of Water Walking",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "حلقه راه‌رفتن روی آب"
     }
   ],
   "10": [
     {
       "name": "Boots of Striding and Springing",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چکمه‌های گام و جهش"
     },
     {
       "name": "Boots of the Winterlands",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چکمه‌های سرزمین زمستانی"
     },
     {
       "name": "Bracers of Archery",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "بازوبندهای کمانداری"
     },
     {
       "name": "Brooch of Shielding",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "سنجاق‌سینه سپر"
     },
     {
       "name": "Cloak of Protection",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "ردای محافظت"
     },
     {
       "name": "Eyes of the Eagle",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چشمان عقاب"
     },
     {
       "name": "Gauntlets of Ogre Power",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "دستکش‌های قدرت غول"
     },
     {
       "name": "Gloves of Missile Snaring",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "دستکش‌های شکار تیر"
     },
     {
       "name": "Gloves of Swimming and Climbing",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "دستکش‌های شنا و صعود"
     },
     {
       "name": "Hat of Disguise",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "کلاه مبدل"
     },
     {
       "name": "Headband of Intellect",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "سربند هوش"
     },
     {
       "name": "Helm of Telepathy",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "کلاهخود تله‌پاتی"
     },
     {
       "name": "Medallion of Thoughts",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "مدالیون افکار"
     },
     {
       "name": "Necklace of Adaptation",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "گردنبند سازگاری"
     },
     {
       "name": "Periapt of Wound Closure",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "طلسم بستن زخم"
     },
     {
       "name": "Pipes of the Sewers",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "نی‌های فاضلاب"
     },
     {
       "name": "Quiver of Ehlonna",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "تیردان اهلونا"
     },
     {
       "name": "Ring of Jumping",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "حلقه پرش"
     },
     {
       "name": "Ring of Mind Shielding",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "حلقه محافظت ذهن"
     },
     {
       "name": "Slippers of Spider Climbing",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "کفش‌های صعود عنکبوتی"
     },
     {
       "name": "Ventilating Lungs",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "ریه‌های تهویه‌کننده"
     },
     {
       "name": "Winged Boots",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چکمه‌های بالدار"
     }
   ],
   "14": [
     {
       "name": "Amulet of Health",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "طلسم سلامتی"
     },
     {
       "name": "Arcane Propulsion Arm",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "بازوی پیشران آرکان"
     },
     {
       "name": "Belt of Hill Giant Strength",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "کمربند قدرت غول تپه"
     },
     {
       "name": "Boots of Levitation",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چکمه‌های شناوری"
     },
     {
       "name": "Boots of Speed",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "چکمه‌های سرعت"
     },
     {
       "name": "Bracers of Defense",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "بازوبندهای دفاع"
     },
     {
       "name": "Cloak of the Bat",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "ردای خفاش"
     },
     {
       "name": "Dimensional Shackles",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "غل‌وزنجیر بُعدی"
     },
     {
       "name": "Gem of Seeing",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "گوهر بینایی"
     },
     {
       "name": "Horn of Blasting",
-      "attunement": false
+      "attunement": false,
+      "name_fa": "شیپور انفجار"
     },
     {
       "name": "Ring of Free Action",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "حلقه آزادی حرکت"
     },
     {
       "name": "Ring of Protection",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "حلقه محافظت"
     },
     {
       "name": "Ring of the Ram",
-      "attunement": true
+      "attunement": true,
+      "name_fa": "حلقه قوچ"
     }
   ]
 };

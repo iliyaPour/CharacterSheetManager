@@ -2371,6 +2371,7 @@ const addInfusion = (payload) => {
         yadollah_page: payload.yadollah_page,
         requires_attunement: Boolean(payload.requires_attunement),
         replicated_item: payload.replicated_item || null,
+        replicated_item_fa: payload.replicated_item_fa || null,
         target_item: '',
         active: false,
         summary: payload.summary,

@@ -366,6 +366,34 @@
                                                 </span>
 
                                                 <span
+                                                    v-if="spell.aoe?.shape && spell.aoe?.size_ft"
+                                                    dir="ltr"
+                                                    class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 inline-block"
+                                                >
+                                                    {{ spell.aoe.size_ft }} ft {{ aoeShapeLabel(spell.aoe.shape) }}
+                                                </span>
+
+                                                <span
+                                                    v-if="spell.material_cost_gp"
+                                                    dir="ltr"
+                                                    class="text-[10px] font-mono px-1.5 py-0.5 rounded border inline-block"
+                                                    :class="
+                                                        spell.material_consumed
+                                                            ? 'bg-rose-500/15 border-rose-400/40 text-rose-200'
+                                                            : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                                                    "
+                                                >
+                                                    {{ spell.material_cost_gp }} gp{{ spell.material_consumed ? ` (${t('spells.materialConsumedTag')})` : '' }}
+                                                </span>
+
+                                                <span
+                                                    v-if="!spell.upcast_dice && localizedUpcastEffect(spell)"
+                                                    class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-200 inline-block"
+                                                >
+                                                    {{ localizedUpcastEffect(spell) }}
+                                                </span>
+
+                                                <span
                                                     v-if="spell.concentration"
                                                     class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold"
                                                     :title="t('spells.concentrationBadge')"
@@ -990,6 +1018,17 @@ const formatComponents = (comps) => {
     if (typeof comps === 'string') return comps;
     return '';
 };
+
+const aoeShapeLabel = (shape) => {
+    const key = `spells.aoeShapes.${String(shape || '').toLowerCase()}`;
+    const resolved = t(key);
+    return resolved === key ? shape : resolved;
+};
+
+const localizedUpcastEffect = (spell) =>
+    isRtl.value
+        ? spell?.upcast_effect_fa || spell?.upcast_effect || ''
+        : spell?.upcast_effect || spell?.upcast_effect_fa || '';
 
 const selectCompendiumSpell = (spell) => {
     emit('add', {
