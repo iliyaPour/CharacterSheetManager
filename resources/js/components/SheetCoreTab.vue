@@ -1645,6 +1645,16 @@
                 @clear-unlock-category="$emit('clearUnlockCategory', $event)"
             />
 
+            <!-- Selectable Class Sub-Options (Battle Master Maneuvers, Four Elements Disciplines, Sorcerer Metamagic) -->
+            <ClassOptionsPanel
+                :data="data"
+                :prof-bonus="profBonus"
+                :can-edit="canEdit"
+                @roll-feature="$emit('rollFeature', $event)"
+                @spend-sorcery-points="$emit('spendSorceryPoints', $event)"
+                @clear-unlock-category="$emit('clearUnlockCategory', $event)"
+            />
+
             <!-- Features & Traits (Structured, Rollable, Bilingual Cards) -->
             <FeaturesTraitsPanel
                 :data="data"
@@ -1668,6 +1678,7 @@ import HpBar from './HpBar.vue';
 import EquipmentItemCard from './EquipmentItemCard.vue';
 import ArtificerInfusionsPanel from './ArtificerInfusionsPanel.vue';
 import WarlockInvocationsPanel from './WarlockInvocationsPanel.vue';
+import ClassOptionsPanel from './ClassOptionsPanel.vue';
 import FeaturesTraitsPanel from './FeaturesTraitsPanel.vue';
 import { useI18n } from '../composables/useI18n';
 import { YADOLLAH_FEATS } from '../data/yadollahFeats';
@@ -1764,6 +1775,7 @@ defineEmits([
     'openFeatsModal',
     'removeFeat',
     'rollFeature',
+    'spendSorceryPoints',
     'openClassManager',
     'dismissUnlock',
     'clearUnlockCategory',

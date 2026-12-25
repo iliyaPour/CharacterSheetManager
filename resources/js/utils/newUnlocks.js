@@ -13,11 +13,17 @@ import {
     checkFeatPrerequisite,
 } from '../data/yadollahFeats.js';
 import { getCharacterFeatures } from './featureResolver.js';
+import {
+    ELEMENTAL_DISCIPLINES,
+    getManeuverMaxCount,
+    getMetamagicMaxCount,
+} from '../data/yadollahClassOptions.js';
 
 const FULL_CASTERS = new Set(['bard', 'cleric', 'druid', 'sorcerer', 'wizard']);
 const HALF_CASTERS = new Set(['paladin', 'ranger']);
 const INFUSION_TIERS = [2, 6, 10, 14];
 const INVOCATION_TIERS = [2, 5, 7, 9, 12, 15];
+const DISCIPLINE_TIERS = [6, 11, 17];
 
 function resolveCatalogSpellIdByName(name) {
     const norm = String(name || '').trim().toLowerCase();
@@ -141,6 +147,9 @@ export function normalizeHighlights(raw) {
         new_feature_ids: Array.isArray(raw.new_feature_ids) ? [...new Set(raw.new_feature_ids)] : [],
         new_infusion_tiers: Array.isArray(raw.new_infusion_tiers) ? [...new Set(raw.new_infusion_tiers.map(Number).filter(Boolean))] : [],
         new_invocation_tiers: Array.isArray(raw.new_invocation_tiers) ? [...new Set(raw.new_invocation_tiers.map(Number).filter(Boolean))] : [],
+        new_discipline_tiers: Array.isArray(raw.new_discipline_tiers) ? [...new Set(raw.new_discipline_tiers.map(Number).filter(Boolean))] : [],
+        new_maneuver_picks: Math.max(0, Math.floor(Number(raw.new_maneuver_picks) || 0)),
+        new_metamagic_picks: Math.max(0, Math.floor(Number(raw.new_metamagic_picks) || 0)),
         new_eligible_feat_ids: Array.isArray(raw.new_eligible_feat_ids) ? [...new Set(raw.new_eligible_feat_ids)] : [],
         dismissed_spell_ids: Array.isArray(raw.dismissed_spell_ids) ? [...new Set(raw.dismissed_spell_ids)] : [],
     };
@@ -186,6 +195,7 @@ export function computeLevelUpHighlights({
     const gainedCantripCountByClass = {};
     const newInfusionTiers = [];
     const newInvocationTiers = [];
+    const newDisciplineTiers = [];
     const newBonusSpellIds = new Set();
 
     for (const entry of afterClasses) {
@@ -260,7 +270,30 @@ export function computeLevelUpHighlights({
                 }
             }
         }
+
+        // 6. Four Elements Monk discipline tiers
+        if (cid === 'monk' && afterSub === 'four-elements') {
+            const prevDiscLvl = prev.subclassId === 'four-elements' ? prev.level : 0;
+            for (const tier of DISCIPLINE_TIERS) {
+                if (prevDiscLvl < tier && afterLvl >= tier) {
+                    newDisciplineTiers.push(tier);
+                }
+            }
+        }
     }
+
+    // Maneuver & Metamagic pick deltas
+    const bmBefore = beforeClasses.find((e) => e.classId === 'fighter' && e.subclassId === 'battle-master')?.level || 0;
+    const bmAfter = afterClasses.find((e) => e.classId === 'fighter' && e.subclassId === 'battle-master')?.level || 0;
+    const maBefore = (beforeData.feats || []).some((f) => f?.id === 'martial-adept');
+    const maAfter = (afterData.feats || []).some((f) => f?.id === 'martial-adept');
+    const newManeuverPicks = Math.max(0, getManeuverMaxCount(bmAfter, maAfter) - getManeuverMaxCount(bmBefore, maBefore));
+
+    const sorcBefore = beforeClasses.find((e) => e.classId === 'sorcerer')?.level || 0;
+    const sorcAfter = afterClasses.find((e) => e.classId === 'sorcerer')?.level || 0;
+    const mmBefore = (beforeData.feats || []).some((f) => f?.id === 'metamagic-adept');
+    const mmAfter = (afterData.feats || []).some((f) => f?.id === 'metamagic-adept');
+    const newMetamagicPicks = Math.max(0, getMetamagicMaxCount(sorcAfter, mmAfter) - getMetamagicMaxCount(sorcBefore, mmBefore));
 
     // Bonus spells & cantrip slot hints read directly from feat.granted_spells / feat.spell_choice
     if (pickedFeatPayload?.feat?.id) {
@@ -314,6 +347,9 @@ export function computeLevelUpHighlights({
         new_feature_ids: newFeatureIds,
         new_infusion_tiers: newInfusionTiers,
         new_invocation_tiers: newInvocationTiers,
+        new_discipline_tiers: newDisciplineTiers,
+        new_maneuver_picks: newManeuverPicks,
+        new_metamagic_picks: newMetamagicPicks,
         new_eligible_feat_ids: newEligibleFeatIds,
         dismissed_spell_ids: [],
     });
@@ -396,7 +432,17 @@ export function getGainedCantripHints(sheet) {
 export function getNewCounts(sheet) {
     const h = getHighlights(sheet);
     if (!h) {
-        return { spells: 0, features: 0, infusions: 0, invocations: 0, feats: 0, total: 0 };
+        return {
+            spells: 0,
+            features: 0,
+            infusions: 0,
+            invocations: 0,
+            disciplines: 0,
+            maneuvers: 0,
+            metamagic: 0,
+            feats: 0,
+            total: 0,
+        };
     }
 
     // Count matching spells in YADOLLAH_SPELLS (plus any bonus spells not dismissed)
@@ -428,6 +474,12 @@ export function getNewCounts(sheet) {
             ? ELDRITCH_INVOCATIONS.filter((i) => h.new_invocation_tiers.includes(Number(i.min_level) || 2)).length
             : 0;
 
+    const disciplines =
+        h.new_discipline_tiers.length > 0
+            ? ELEMENTAL_DISCIPLINES.filter((d) => h.new_discipline_tiers.includes(Number(d.min_level) || 3)).length
+            : 0;
+    const maneuvers = h.new_maneuver_picks || 0;
+    const metamagic = h.new_metamagic_picks || 0;
     const feats = h.new_eligible_feat_ids.length;
 
     return {
@@ -435,8 +487,11 @@ export function getNewCounts(sheet) {
         features,
         infusions,
         invocations,
+        disciplines,
+        maneuvers,
+        metamagic,
         feats,
-        total: spells + features + infusions + invocations + feats,
+        total: spells + features + infusions + invocations + disciplines + maneuvers + metamagic + feats,
     };
 }
 
@@ -493,6 +548,15 @@ export function clearCategory(sheet, category) {
     if (category === 'invocations' || category === 'all') {
         h.new_invocation_tiers = [];
     }
+    if (category === 'disciplines' || category === 'all') {
+        h.new_discipline_tiers = [];
+    }
+    if (category === 'maneuvers' || category === 'all') {
+        h.new_maneuver_picks = 0;
+    }
+    if (category === 'metamagic' || category === 'all') {
+        h.new_metamagic_picks = 0;
+    }
     if (category === 'feats' || category === 'all') {
         h.new_eligible_feat_ids = [];
     }
@@ -504,6 +568,9 @@ export function clearCategory(sheet, category) {
         h.new_feature_ids.length > 0 ||
         h.new_infusion_tiers.length > 0 ||
         h.new_invocation_tiers.length > 0 ||
+        h.new_discipline_tiers.length > 0 ||
+        h.new_maneuver_picks > 0 ||
+        h.new_metamagic_picks > 0 ||
         h.new_eligible_feat_ids.length > 0;
 
     data.level_up_highlights = stillHasAny ? h : null;

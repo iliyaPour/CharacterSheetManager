@@ -170,6 +170,9 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         class_resources_used: {},
         feats: [],
         custom_features: [],
+        selected_maneuvers: [],
+        selected_disciplines: [],
+        selected_metamagic: [],
         level_up_highlights: null,
         infusions: [],
         invocations: [],
@@ -402,6 +405,15 @@ export const normalizeSheetData = (
                   ...cf,
                   uid: cf?.uid || `cf-loaded-${idx}-${Date.now()}`,
               }))
+            : [],
+        selected_maneuvers: Array.isArray(incoming.selected_maneuvers)
+            ? [...new Set(incoming.selected_maneuvers.map(String).filter(Boolean))]
+            : [],
+        selected_disciplines: Array.isArray(incoming.selected_disciplines)
+            ? [...new Set(incoming.selected_disciplines.map(String).filter(Boolean))]
+            : [],
+        selected_metamagic: Array.isArray(incoming.selected_metamagic)
+            ? [...new Set(incoming.selected_metamagic.map(String).filter(Boolean))]
             : [],
         level_up_highlights:
             incoming.level_up_highlights && typeof incoming.level_up_highlights === 'object'

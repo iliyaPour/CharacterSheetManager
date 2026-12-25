@@ -1139,6 +1139,7 @@
                     @open-feats-modal="featsOpen = true"
                     @remove-feat="removeFeat"
                     @roll-feature="handleRollFeature"
+                    @spend-sorcery-points="spendSorceryPoints"
                     @open-class-manager="canEdit && (classManagerOpen = true)"
                     @add-infusion="addInfusion"
                     @remove-infusion="removeInfusion"
@@ -1774,7 +1775,7 @@ const pageTabs = computed(() => {
             label: t('sheet.tabPage1'),
             icon: 'shield',
             badge: '',
-            newCount: c.features + c.infusions + c.invocations,
+            newCount: c.features + c.infusions + c.invocations + c.disciplines + c.maneuvers + c.metamagic,
         },
         { key: 'lore', label: t('sheet.tabPage2'), icon: 'scroll', badge: '', newCount: 0 },
         {
@@ -1988,6 +1989,7 @@ const completeShortRestResources = () => {
         }
         form.data.class_resources_used.breath_weapon = 0;
         form.data.class_resources_used.hexblades_curse = 0;
+        form.data.class_resources_used.superiority_dice = 0;
         for (const cf of form.data.custom_features || []) {
             if (cf?.resets_on === 'short_rest' && (cf.uid || cf.id)) {
                 form.data.class_resources_used[`custom_${cf.uid || cf.id}`] = 0;
@@ -2417,6 +2419,24 @@ const addInvocation = (payload) => {
         summary_fa: payload.summary_fa || null,
     });
     toast?.success(t('featsSystem.invocationAddedToast', { name: payload.name }));
+};
+
+const spendSorceryPoints = ({ option, cost, max }) => {
+    if (!canEdit.value || !option) return;
+    const spend = Math.max(1, Number(cost) || 1);
+    const poolMax = Math.max(0, Number(max) || 0);
+    if (!form.data.class_resources_used || typeof form.data.class_resources_used !== 'object') {
+        form.data.class_resources_used = {};
+    }
+    const used = Math.max(0, Number(form.data.class_resources_used.sorcery_points) || 0);
+    const rem = Math.max(0, poolMax - used);
+    if (rem < spend) {
+        toast?.warning(t('classOptions.insufficientSpToast', { cost: spend }));
+        return;
+    }
+    form.data.class_resources_used.sorcery_points = used + spend;
+    const label = isRtl.value && option.name_fa ? `${option.name} (${option.name_fa})` : option.name;
+    toast?.success(t('classOptions.spentSpToast', { name: label, cost: spend }));
 };
 
 const removeInvocation = (uid) => {
