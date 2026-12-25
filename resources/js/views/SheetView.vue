@@ -510,13 +510,38 @@
                             <span>{{ t('rest.longRestBtn') }}</span>
                         </button>
 
-                        <span
-                            v-if="savedMessage"
-                            class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25"
-                        >
-                            <AppIcon name="check" icon-class="w-3.5 h-3.5" />
-                            <span>{{ savedMessage }}</span>
-                        </span>
+                        <template v-if="!isCreate && isHydrated">
+                            <span
+                                v-if="saveStatus === 'unsaved'"
+                                class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 whitespace-nowrap"
+                            >
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
+                                <span>{{ t('sheet.autoSaveUnsaved') }}</span>
+                            </span>
+                            <span
+                                v-else-if="saveStatus === 'saving'"
+                                class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-300 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/30 whitespace-nowrap"
+                            >
+                                <span class="w-3 h-3 rounded-full border-2 border-sky-400 border-t-transparent animate-spin shrink-0"></span>
+                                <span>{{ t('sheet.autoSaveSaving') }}</span>
+                            </span>
+                            <span
+                                v-else-if="saveStatus === 'saved'"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 whitespace-nowrap"
+                            >
+                                <AppIcon name="check" icon-class="w-3.5 h-3.5 shrink-0" />
+                                <span>{{ t('sheet.autoSaveSaved') }}</span>
+                            </span>
+                            <button
+                                v-else-if="saveStatus === 'error'"
+                                type="button"
+                                @click="retryAutoSave"
+                                class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-200 hover:text-white px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/45 transition cursor-pointer whitespace-nowrap"
+                            >
+                                <AppIcon name="x" icon-class="w-3 h-3 shrink-0" />
+                                <span>{{ t('sheet.autoSaveErrorRetry') }}</span>
+                            </button>
+                        </template>
 
                         <button
                             type="submit"
@@ -1378,8 +1403,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, inject } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, onUnmounted, watch, inject } from 'vue';
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router';
 import api from '../api';
 import { compressImageForUpload } from '../utils/imageCompress';
 import AppIcon from '../components/AppIcon.vue';
@@ -1497,6 +1522,61 @@ const loading = ref(true);
 const loadError = ref('');
 const saving = ref(false);
 const savedMessage = ref('');
+const isHydrated = ref(false);
+const saveStatus = ref('saved'); // 'saved' | 'unsaved' | 'saving' | 'error'
+const lastSavedSnapshot = ref('');
+let autoSaveTimer = null;
+let pendingResave = false;
+let activeSavePromise = null;
+let lastSaveRejected422 = false;
+
+const syncLegacyMirrors = () => {
+    if (Array.isArray(form.data.classes) && form.data.classes.length > 0) {
+        form.class = formatClassesSummaryString(form.data.classes, form.class);
+        form.level = getTotalClassLevel(form.data.classes, form.level);
+    }
+    form.data.notes = form.data.features_traits;
+    form.data.inventory = form.data.equipment_notes;
+};
+
+const serializeEditableSheet = () => {
+    return JSON.stringify({
+        name: form.name,
+        race: form.race,
+        class: form.class,
+        level: Number(form.level) || 1,
+        campaign_id: form.campaign_id ?? null,
+        data: form.data,
+    });
+};
+
+const isSheetDirty = computed(
+    () =>
+        !isCreate.value &&
+        isHydrated.value &&
+        canEdit.value &&
+        serializeEditableSheet() !== lastSavedSnapshot.value
+);
+
+const clearAutoSaveTimer = () => {
+    if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+    }
+};
+
+const scheduleAutoSave = (delayMs = 1500) => {
+    clearAutoSaveTimer();
+    if (isCreate.value || !isHydrated.value || !canEdit.value) return;
+    autoSaveTimer = setTimeout(() => {
+        autoSaveTimer = null;
+        if (serializeEditableSheet() !== lastSavedSnapshot.value) {
+            performSave({ silent: true });
+        } else if (saveStatus.value === 'unsaved') {
+            saveStatus.value = 'saved';
+        }
+    }, delayMs);
+};
 const canEdit = ref(true);
 const ownerName = ref('');
 const campaignTitle = ref('');
@@ -1736,16 +1816,7 @@ const newUnlockCounts = computed(() => getNewCounts(sheetProxy.value));
 
 const scheduleHighlightsSave = () => {
     if (isCreate.value || !canEdit.value || !route.params.id) return;
-    if (highlightsSaveTimer) clearTimeout(highlightsSaveTimer);
-    highlightsSaveTimer = setTimeout(async () => {
-        try {
-            form.data.notes = form.data.features_traits;
-            form.data.inventory = form.data.equipment_notes;
-            await api.put(`/sheets/${route.params.id}`, form);
-        } catch {
-            // Silent background persistence; user can still save manually.
-        }
-    }, 450);
+    scheduleAutoSave(450);
 };
 
 const handleDismissUnlock = ({ category, id }) => {
@@ -4080,20 +4151,8 @@ const performCombatHpSave = async () => {
         pendingLocalHpEdit = false;
         return;
     }
-    if (Array.isArray(form.data.classes) && form.data.classes.length > 0) {
-        form.class = formatClassesSummaryString(form.data.classes, form.class);
-        form.level = getTotalClassLevel(form.data.classes, form.level);
-    }
-    form.data.notes = form.data.features_traits;
-    form.data.inventory = form.data.equipment_notes;
-
-    const savedHp = Math.max(0, Number(form.data.hp.current) || 0);
     try {
-        await api.put(`/sheets/${route.params.id}`, form);
-        lastRemoteCombatHp = savedHp;
-        combatStripRefreshNonce.value += 1;
-    } catch (_) {
-        // Silent retry opportunity on next manual save
+        await performSave({ silent: true });
     } finally {
         pendingLocalHpEdit = false;
     }
@@ -4142,7 +4201,13 @@ const onSheetCombatChange = ({ active, combat, combatants, activeCombatantId: ac
 
     if (lastRemoteCombatHp !== null && selfUnit.hp_current !== lastRemoteCombatHp) {
         const dmgTaken = lastRemoteCombatHp - selfUnit.hp_current;
+        const wasClean = isHydrated.value && serializeEditableSheet() === lastSavedSnapshot.value;
         form.data.hp.current = selfUnit.hp_current;
+        if (wasClean) {
+            // Keep snapshot aligned with authoritative server combat HP so polling never triggers a pointless PUT
+            lastSavedSnapshot.value = serializeEditableSheet();
+            if (saveStatus.value === 'unsaved') saveStatus.value = 'saved';
+        }
         if (dmgTaken > 0) {
             triggerConcentrationCheck(dmgTaken);
         }
@@ -4193,6 +4258,11 @@ const init = async () => {
     loading.value = true;
     loadError.value = '';
     savedMessage.value = '';
+    isHydrated.value = false;
+    clearAutoSaveTimer();
+    pendingResave = false;
+    lastSaveRejected422 = false;
+    saveStatus.value = 'saved';
     latestBroadcastRoll.value = null;
     rollFeedOpen.value = false;
     concentrationPrompt.value = null;
@@ -4244,6 +4314,11 @@ const init = async () => {
             if (canEdit.value) {
                 await loadCampaignOptions();
             }
+
+            await nextTick();
+            lastSavedSnapshot.value = serializeEditableSheet();
+            saveStatus.value = 'saved';
+            isHydrated.value = true;
         }
     } catch (err) {
         loadError.value = translateApiMessage(err.response?.data?.message, 'sheet.loadError');
@@ -4252,42 +4327,137 @@ const init = async () => {
     }
 };
 
-const saveSheet = async () => {
+const performSave = async ({ silent = false } = {}) => {
     if (!canEdit.value) return;
+
+    if (saveStatus.value === 'saving' && activeSavePromise) {
+        pendingResave = true;
+        await activeSavePromise;
+        return;
+    }
+
+    clearAutoSaveTimer();
+    pendingResave = false;
+    lastSaveRejected422 = false;
     saving.value = true;
+    saveStatus.value = 'saving';
     savedMessage.value = '';
 
-    // Keep legacy text mirrors & class summary synced for full backward compatibility
-    if (Array.isArray(form.data.classes) && form.data.classes.length > 0) {
-        form.class = formatClassesSummaryString(form.data.classes, form.class);
-        form.level = getTotalClassLevel(form.data.classes, form.level);
-    }
-    form.data.notes = form.data.features_traits;
-    form.data.inventory = form.data.equipment_notes;
+    syncLegacyMirrors();
+    const sentSnapshot = serializeEditableSheet();
 
-    try {
-        if (isCreate.value) {
-            const { data } = await api.post('/sheets', form);
-            toast?.success(t('sheet.characterCreatedToast', { name: data.name }));
-            router.replace({ name: 'sheet-detail', params: { id: data.id } });
-        } else {
-            const { data } = await api.put(`/sheets/${route.params.id}`, form);
-            sheetCampaignMeta.value = data.campaign || null;
-            campaignTitle.value = data.campaign?.name || '';
-            lastRemoteCombatHp = Math.max(0, Number(form.data.hp.current) || 0);
-            if (activeCombat.value) {
-                combatStripRefreshNonce.value += 1;
+    const run = (async () => {
+        try {
+            if (isCreate.value) {
+                const { data } = await api.post('/sheets', form);
+                lastSavedSnapshot.value = sentSnapshot;
+                saveStatus.value = 'saved';
+                toast?.success(t('sheet.characterCreatedToast', { name: data.name }));
+                router.replace({ name: 'sheet-detail', params: { id: data.id } });
+            } else {
+                const { data } = await api.put(`/sheets/${route.params.id}`, form);
+                sheetCampaignMeta.value = data.campaign || null;
+                campaignTitle.value = data.campaign?.name || '';
+                lastRemoteCombatHp = Math.max(0, Number(form.data.hp.current) || 0);
+                lastSavedSnapshot.value = sentSnapshot;
+                if (activeCombat.value) {
+                    combatStripRefreshNonce.value += 1;
+                }
+                const stillDirty = serializeEditableSheet() !== lastSavedSnapshot.value;
+                saveStatus.value = stillDirty ? 'unsaved' : 'saved';
+                if (!silent) {
+                    savedMessage.value = t('sheet.savedBadge');
+                    toast?.success(t('sheet.characterSavedToast'));
+                    setTimeout(() => (savedMessage.value = ''), 2500);
+                }
             }
-            savedMessage.value = t('sheet.savedBadge');
-            toast?.success(t('sheet.characterSavedToast'));
-            setTimeout(() => (savedMessage.value = ''), 2500);
+        } catch (err) {
+            const status = err?.response?.status;
+            saveStatus.value = 'error';
+            if (status === 422) {
+                // Respect server lock / level validation: do NOT loop-retry automatically
+                lastSaveRejected422 = true;
+                pendingResave = false;
+            }
+            toast?.error(translateApiMessage(err.response?.data?.message, 'sheet.saveErrorToast'));
+        } finally {
+            saving.value = false;
+            activeSavePromise = null;
         }
-    } catch (err) {
-        toast?.error(translateApiMessage(err.response?.data?.message, 'sheet.saveErrorToast'));
-    } finally {
-        saving.value = false;
+    })();
+
+    activeSavePromise = run;
+    await run;
+
+    if (
+        pendingResave &&
+        !lastSaveRejected422 &&
+        !isCreate.value &&
+        serializeEditableSheet() !== lastSavedSnapshot.value
+    ) {
+        pendingResave = false;
+        await performSave({ silent: true });
     }
 };
+
+const saveSheet = async () => {
+    await performSave({ silent: false });
+};
+
+const retryAutoSave = async () => {
+    lastSaveRejected422 = false;
+    await performSave({ silent: false });
+};
+
+watch(
+    () => [form.name, form.race, form.class, form.level, form.campaign_id, form.data],
+    () => {
+        if (isCreate.value || !isHydrated.value || !canEdit.value) return;
+        const current = serializeEditableSheet();
+        if (current === lastSavedSnapshot.value) {
+            if (saveStatus.value === 'unsaved') saveStatus.value = 'saved';
+            return;
+        }
+        if (saveStatus.value === 'saving') {
+            pendingResave = true;
+            return;
+        }
+        lastSaveRejected422 = false;
+        saveStatus.value = 'unsaved';
+        scheduleAutoSave(1500);
+    },
+    { deep: true }
+);
+
+const handleVisibilityChange = () => {
+    if (document.visibilityState === 'hidden' && isSheetDirty.value && !lastSaveRejected422) {
+        performSave({ silent: true });
+    }
+};
+
+const handleBeforeUnload = (e) => {
+    if (
+        !isCreate.value &&
+        canEdit.value &&
+        isHydrated.value &&
+        (saveStatus.value === 'unsaved' || saveStatus.value === 'saving' || saveStatus.value === 'error')
+    ) {
+        e.preventDefault();
+        e.returnValue = '';
+    }
+};
+
+onBeforeRouteLeave(async () => {
+    if (!isCreate.value && canEdit.value && isHydrated.value && !lastSaveRejected422) {
+        if (saveStatus.value === 'saving' && activeSavePromise) {
+            await activeSavePromise;
+        }
+        if (isSheetDirty.value) {
+            await performSave({ silent: true });
+        }
+    }
+    return true;
+});
 
 watch(
     () => form.class,
@@ -4339,11 +4509,20 @@ watch(
     }
 );
 
-onMounted(init);
+onMounted(() => {
+    init();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+});
 onBeforeUnmount(() => {
+    clearAutoSaveTimer();
     if (hpSyncTimer) {
         clearTimeout(hpSyncTimer);
         hpSyncTimer = null;
     }
+});
+onUnmounted(() => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+    window.removeEventListener('beforeunload', handleBeforeUnload);
 });
 </script>
