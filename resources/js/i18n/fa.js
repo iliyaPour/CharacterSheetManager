@@ -2007,4 +2007,22 @@ export default {
         selectBtn: 'انتخاب',
         selectedBtn: 'انتخاب‌شده',
     },
+
+    weaponBuffs: {
+        addBuffBtn: '+ باف',
+        customBtn: 'سفارشی...',
+        customLabelPlaceholder: 'نام باف',
+        hitBonusPlaceholder: '+ضربه',
+        dicePlaceholder: 'تاس (1d6)',
+        magicalLabel: 'جادویی',
+        consumeOnHitLabel: 'مصرف پس از اصابت',
+        applyBtn: 'اعمال',
+        removeAria: 'حذف باف',
+        chooseElementLabel: 'انتخاب عنصر',
+        chooseWeaponLabel: 'انتخاب سلاح مجهز',
+        addedToast: '{buff} روی {weapon} اعمال شد!',
+        appliedGlobalSpellToast: '{spell} روی حملات سلاح شما فعال شد!',
+        appliedSpellToWeaponToast: '{spell} روی {weapon} اعمال شد!',
+        consumedToast: 'پس از اصابت مصرف شد: {name}',
+    },
 };

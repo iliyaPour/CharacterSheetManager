@@ -1259,10 +1259,14 @@
                         :prof-bonus="profBonus"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
+                        :global-buffs="data.active_weapon_buffs || []"
+                        :sheet-data="data"
                         compact
                         @roll="$emit('rollWeapon', $event)"
                         @toggle-two-handed="$emit('toggleTwoHanded', $event)"
                         @use-consumable="$emit('useConsumable', $event)"
+                        @add-buff="$emit('addWeaponBuff', $event)"
+                        @remove-buff="$emit('removeWeaponBuff', $event)"
                     />
                 </div>
 
@@ -1413,6 +1417,8 @@
                         :prof-bonus="profBonus"
                         :can-edit="canEdit"
                         :primary-action-locked="primaryActionLocked"
+                        :global-buffs="data.active_weapon_buffs || []"
+                        :sheet-data="data"
                         @roll="$emit('rollWeapon', $event)"
                         @adjust-qty="$emit('adjustEquipmentQty', $event)"
                         @toggle-equipped="$emit('toggleEquipmentEquipped', $event)"
@@ -1421,6 +1427,8 @@
                         @toggle-two-handed="$emit('toggleTwoHanded', $event)"
                         @use-consumable="$emit('useConsumable', $event)"
                         @remove="$emit('removeEquipmentItem', $event)"
+                        @add-buff="$emit('addWeaponBuff', $event)"
+                        @remove-buff="$emit('removeWeaponBuff', $event)"
                     />
                 </div>
 
@@ -1768,6 +1776,8 @@ defineEmits([
     'toggleTwoHanded',
     'useConsumable',
     'removeEquipmentItem',
+    'addWeaponBuff',
+    'removeWeaponBuff',
     'rollClassResource',
     'useLayOnHands',
     'rollDivineSmite',

@@ -114,6 +114,27 @@
                         </span>
                     </span>
 
+                    <!-- Active Weapon Buff Pills -->
+                    <span
+                        v-for="buff in calc.activeBuffs"
+                        :key="buff.id"
+                        dir="ltr"
+                        class="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0"
+                        :class="buffPillColorClass(buff.damage_type, buff.is_magical)"
+                        :title="isRtl && buff.label_fa ? buff.label_fa : buff.label"
+                    >
+                        <span>{{ formatBuffPill(buff) }}</span>
+                        <button
+                            v-if="canEdit && !buff.is_passive"
+                            type="button"
+                            @click.stop="$emit('removeBuff', { itemUid: item.uid, buffId: buff.id, scope: buff.scope })"
+                            class="ms-0.5 -me-0.5 px-0.5 rounded hover:bg-white/15 cursor-pointer leading-none"
+                            :aria-label="t('weaponBuffs.removeAria')"
+                        >
+                            ×
+                        </button>
+                    </span>
+
                     <span
                         v-if="item.effect_dice"
                         class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap shrink-0"
@@ -181,6 +202,21 @@
                     <span dir="ltr" class="font-mono text-[11px] tabular-nums inline-block opacity-90">
                         ({{ unifiedSummary }})
                     </span>
+                </button>
+
+                <!-- + Buff / Coating Dropdown Toggle -->
+                <button
+                    v-if="canEdit && calc.isWeaponLike"
+                    type="button"
+                    @click="buffMenuOpen = !buffMenuOpen; customBuffOpen = false"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                    :class="
+                        buffMenuOpen
+                            ? 'bg-orange-500/25 border-orange-400/70 text-orange-200'
+                            : 'bg-slate-900 border-slate-700 text-orange-300 hover:border-orange-400/60'
+                    "
+                >
+                    <span>{{ t('weaponBuffs.addBuffBtn') }}</span>
                 </button>
 
                 <!-- 2H Versatile Toggle -->
@@ -318,16 +354,107 @@
                     </button>
                 </template>
             </div>
+
+            <!-- Inline Weapon Buff / Coating Picker Tray (no overflow clipping) -->
+            <div
+                v-if="buffMenuOpen && canEdit && calc.isWeaponLike"
+                class="rounded-xl bg-slate-900/90 border border-orange-400/35 p-2.5 space-y-2"
+            >
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        v-for="preset in WEAPON_BUFF_PRESETS"
+                        :key="preset.key"
+                        type="button"
+                        @click="applyPreset(preset)"
+                        class="px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer hover:brightness-125"
+                        :class="buffPillColorClass(preset.damage_type, preset.is_magical)"
+                    >
+                        <span>{{ isRtl ? preset.label_fa : preset.label }}</span>
+                        <span v-if="preset.dice" dir="ltr" class="font-mono ms-1 inline-block opacity-90">+{{ preset.dice }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="customBuffOpen = !customBuffOpen"
+                        class="px-2 py-1 rounded-lg border border-dashed border-amber-400/60 bg-slate-950 text-amber-300 text-[10px] font-bold transition cursor-pointer hover:bg-amber-500/15"
+                    >
+                        {{ t('weaponBuffs.customBtn') }}
+                    </button>
+                </div>
+
+                <!-- Mini Custom Buff Form -->
+                <div v-if="customBuffOpen" class="pt-2 border-t border-slate-800 space-y-2">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        <input
+                            v-model.trim="customBuff.label"
+                            type="text"
+                            dir="auto"
+                            :placeholder="t('weaponBuffs.customLabelPlaceholder')"
+                            class="fantasy-input px-2 py-1 rounded-lg text-[11px] col-span-2 sm:col-span-1"
+                        />
+                        <input
+                            v-model.number="customBuff.attack_bonus"
+                            type="number"
+                            dir="ltr"
+                            min="-5"
+                            max="10"
+                            :placeholder="t('weaponBuffs.hitBonusPlaceholder')"
+                            class="fantasy-input px-2 py-1 rounded-lg text-[11px] font-mono"
+                        />
+                        <input
+                            v-model.trim="customBuff.dice"
+                            type="text"
+                            dir="ltr"
+                            :placeholder="t('weaponBuffs.dicePlaceholder')"
+                            class="fantasy-input px-2 py-1 rounded-lg text-[11px] font-mono"
+                        />
+                        <select
+                            v-model="customBuff.damage_type"
+                            class="fantasy-input px-2 py-1 rounded-lg text-[11px]"
+                        >
+                            <option value="fire">{{ localizeDamageType('fire') }}</option>
+                            <option value="cold">{{ localizeDamageType('cold') }}</option>
+                            <option value="lightning">{{ localizeDamageType('lightning') }}</option>
+                            <option value="poison">{{ localizeDamageType('poison') }}</option>
+                            <option value="acid">{{ localizeDamageType('acid') }}</option>
+                            <option value="radiant">{{ localizeDamageType('radiant') }}</option>
+                            <option value="necrotic">{{ localizeDamageType('necrotic') }}</option>
+                            <option value="thunder">{{ localizeDamageType('thunder') }}</option>
+                            <option value="force">{{ localizeDamageType('force') }}</option>
+                            <option value="psychic">{{ localizeDamageType('psychic') }}</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div class="flex flex-wrap items-center gap-3 text-slate-300">
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input v-model="customBuff.is_magical" type="checkbox" class="rounded accent-amber-500" />
+                                <span>{{ t('weaponBuffs.magicalLabel') }}</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 cursor-pointer">
+                                <input v-model="customBuff.consume_on_hit" type="checkbox" class="rounded accent-orange-500" />
+                                <span>{{ t('weaponBuffs.consumeOnHitLabel') }}</span>
+                            </label>
+                        </div>
+                        <button
+                            type="button"
+                            @click="applyCustomBuff"
+                            class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] cursor-pointer"
+                        >
+                            {{ t('weaponBuffs.applyBtn') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import AppIcon from './AppIcon.vue';
 import { useI18n } from '../composables/useI18n';
 import { WEAPON_PROPERTIES } from '../data/yadollahEquipment';
 import { calculateWeaponStats, formatSignedMod } from '../utils/combatCalc';
+import { WEAPON_BUFF_PRESETS, createBuffObject, buffPillColorClass } from '../utils/weaponBuffs';
 
 const {
     isRtl,
@@ -364,9 +491,17 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    globalBuffs: {
+        type: Array,
+        default: () => [],
+    },
+    sheetData: {
+        type: Object,
+        default: null,
+    },
 });
 
-defineEmits([
+const emit = defineEmits([
     'roll',
     'adjustQty',
     'toggleEquipped',
@@ -375,9 +510,67 @@ defineEmits([
     'toggleTwoHanded',
     'useConsumable',
     'remove',
+    'addBuff',
+    'removeBuff',
 ]);
 
-const calc = computed(() => calculateWeaponStats(props.item, props.stats, props.profBonus));
+const buffMenuOpen = ref(false);
+const customBuffOpen = ref(false);
+const customBuff = reactive({
+    label: '',
+    attack_bonus: 0,
+    dice: '1d6',
+    damage_type: 'fire',
+    is_magical: true,
+    consume_on_hit: false,
+});
+
+const calc = computed(() =>
+    calculateWeaponStats(props.item, props.stats, props.profBonus, {
+        globalBuffs: props.globalBuffs,
+        sheetData: props.sheetData,
+    })
+);
+
+const formatBuffPill = (buff) => {
+    const parts = [];
+    if (buff.attack_bonus) parts.push(`${buff.attack_bonus > 0 ? '+' : ''}${buff.attack_bonus}`);
+    if (buff.dice) parts.push(`+${buff.dice}`);
+    if (buff.damage_type) {
+        parts.push(buff.damage_type.charAt(0).toUpperCase() + buff.damage_type.slice(1));
+    } else if (buff.label && parts.length === 0) {
+        parts.push(buff.label);
+    }
+    return parts.join(' ') + (buff.consume_on_hit ? ' 1×' : '');
+};
+
+const applyPreset = (preset) => {
+    emit('addBuff', {
+        itemUid: props.item.uid,
+        buff: createBuffObject(preset),
+    });
+    buffMenuOpen.value = false;
+};
+
+const applyCustomBuff = () => {
+    emit('addBuff', {
+        itemUid: props.item.uid,
+        buff: createBuffObject({
+            label: customBuff.label || 'Custom Buff',
+            attack_bonus: Number(customBuff.attack_bonus) || 0,
+            damage_bonus: Number(customBuff.attack_bonus) || 0,
+            dice: customBuff.dice || '',
+            damage_type: customBuff.dice ? customBuff.damage_type : null,
+            is_magical: Boolean(customBuff.is_magical),
+            consume_on_hit: Boolean(customBuff.consume_on_hit),
+        }),
+    });
+    customBuff.label = '';
+    customBuff.attack_bonus = 0;
+    customBuff.dice = '1d6';
+    customBuffOpen.value = false;
+    buffMenuOpen.value = false;
+};
 
 const unifiedSummary = computed(() => {
     const parts = [];

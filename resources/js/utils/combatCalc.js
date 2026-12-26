@@ -123,8 +123,9 @@ export const parseDiceExpression = (expr) => {
 };
 
 import { calculateWeaponRoll } from '../data/yadollahEquipment.js';
+import { getEffectiveBuffsForWeapon } from './weaponBuffs.js';
 
-export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
+export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = null) => {
     const attackStat = item?.attack_stat || 'none';
     const strMod = getAbilityMod(stats.str);
     const dexMod = getAbilityMod(stats.dex);
@@ -132,16 +133,57 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
     const wisMod = getAbilityMod(stats.wis);
     const chaMod = getAbilityMod(stats.cha);
 
-    const magicBonus = Number(item?.magic_bonus) || 0;
-    const styleDamageBonus = Number(item?.damage_bonus) || 0;
+    const sheetData = options?.sheetData || null;
+    const activeBuffs = getEffectiveBuffsForWeapon(item, sheetData, options?.globalBuffs || null);
+
+    let buffAttackBonus = 0;
+    let buffDamageBonus = 0;
+    let buffGrantsMagic = false;
+    let buffUseSpellMod = false;
+    let buffOverrideDice = null;
+    const extraDamageComponents = [];
+
+    for (const b of activeBuffs) {
+        if (!b) continue;
+        buffAttackBonus += Number(b.attack_bonus) || 0;
+        buffDamageBonus += Number(b.damage_bonus) || 0;
+        if (b.is_magical) buffGrantsMagic = true;
+        if (b.use_spell_mod) buffUseSpellMod = true;
+        if (b.override_dice) buffOverrideDice = String(b.override_dice);
+        if (b.dice) {
+            extraDamageComponents.push({
+                id: b.id,
+                label: b.label || 'Buff',
+                label_fa: b.label_fa || null,
+                dice: String(b.dice).trim(),
+                bonus: 0,
+                damage_type: b.damage_type || item?.damage_type || null,
+                is_magical: Boolean(b.is_magical),
+                consume_on_hit: Boolean(b.consume_on_hit),
+                source_spell_id: b.source_spell_id || null,
+                is_passive: Boolean(b.is_passive),
+            });
+        }
+    }
+
+    const baseMagicBonus = Number(item?.magic_bonus) || 0;
+    const magicBonus = baseMagicBonus + buffAttackBonus;
+    const styleDamageBonus = (Number(item?.damage_bonus) || 0) + (buffDamageBonus - buffAttackBonus);
     const twoHanded = Boolean(item?.two_handed);
     const isProficient = item?.proficient !== false;
+    const isMagical =
+        baseMagicBonus > 0 ||
+        Boolean(item?.is_magical) ||
+        (Array.isArray(item?.properties) && item.properties.some((p) => String(p).toLowerCase() === 'magic')) ||
+        buffGrantsMagic;
     const isYadollahWeapon =
         (item?.type === 'weapon' || item?.type === undefined) &&
         (item?.is_ranged !== undefined || item?.versatile_dice !== undefined);
 
-    if (isYadollahWeapon && attackStat !== 'spell') {
-        const yRoll = calculateWeaponRoll(item, {
+    const effectiveItem = buffOverrideDice ? { ...item, damage_dice: buffOverrideDice } : item;
+
+    if (isYadollahWeapon && attackStat !== 'spell' && !buffUseSpellMod) {
+        const yRoll = calculateWeaponRoll(effectiveItem, {
             stats,
             proficiencyBonus: Number(profBonus) || 2,
             proficient: isProficient,
@@ -182,13 +224,31 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
             baseDice,
             damageFormula,
             parsedDice,
+            isMagical,
+            activeBuffs,
+            extra_damage_components: extraDamageComponents,
         };
     }
 
     let abilityMod = 0;
     let usedStat = attackStat;
 
-    if (attackStat === 'finesse') {
+    if (buffUseSpellMod || attackStat === 'spell') {
+        const castAb = sheetData?.spellbook?.casting_ability || '';
+        if (castAb === 'int') {
+            abilityMod = intMod;
+            usedStat = 'int';
+        } else if (castAb === 'wis') {
+            abilityMod = wisMod;
+            usedStat = 'wis';
+        } else if (castAb === 'cha') {
+            abilityMod = chaMod;
+            usedStat = 'cha';
+        } else {
+            abilityMod = Math.max(intMod, wisMod, chaMod);
+            usedStat = 'spell';
+        }
+    } else if (attackStat === 'finesse') {
         if (dexMod >= strMod) {
             abilityMod = dexMod;
             usedStat = 'dex';
@@ -200,8 +260,6 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
         abilityMod = dexMod;
     } else if (attackStat === 'str') {
         abilityMod = strMod;
-    } else if (attackStat === 'spell') {
-        abilityMod = Math.max(intMod, wisMod, chaMod);
     }
 
     const isWeaponLike = item?.type === 'weapon' || (attackStat && attackStat !== 'none');
@@ -212,7 +270,8 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
 
     const damageBonus = isWeaponLike ? abilityMod + magicBonus + styleDamageBonus : 0;
     const effectiveDiceStr =
-        twoHanded && item?.versatile_dice ? item.versatile_dice : item?.damage_dice || '';
+        buffOverrideDice ||
+        (twoHanded && item?.versatile_dice ? item.versatile_dice : item?.damage_dice || '');
     const parsedDice = parseDiceExpression(effectiveDiceStr);
 
     let baseDice = '';
@@ -247,5 +306,8 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2) => {
         baseDice,
         damageFormula,
         parsedDice,
+        isMagical,
+        activeBuffs,
+        extra_damage_components: extraDamageComponents,
     };
 };

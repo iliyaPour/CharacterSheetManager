@@ -1157,6 +1157,8 @@
                     @toggle-two-handed="toggleEquipmentTwoHanded"
                     @use-consumable="useConsumableItem"
                     @remove-equipment-item="removeEquipmentItem"
+                    @add-weapon-buff="handleAddWeaponBuff"
+                    @remove-weapon-buff="handleRemoveWeaponBuff"
                     @roll-class-resource="rollClassResource"
                     @use-lay-on-hands="useLayOnHands"
                     @roll-divine-smite="rollDivineSmite"
@@ -1399,6 +1401,59 @@
                 </div>
             </div>
         </Teleport>
+
+        <!-- Single-Weapon Buff Target & Element Picker Modal -->
+        <Teleport to="body">
+            <div
+                v-if="weaponBuffPicker.open"
+                class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+                @click.self="weaponBuffPicker.open = false"
+            >
+                <div class="fantasy-card w-full max-w-sm rounded-2xl border border-orange-400/45 bg-slate-950 p-5 space-y-3 text-start shadow-2xl">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-bold text-orange-300">{{ weaponBuffPicker.title }}</h3>
+                        <button type="button" @click="weaponBuffPicker.open = false" class="p-1 text-slate-400 hover:text-white cursor-pointer">
+                            <AppIcon name="x" icon-class="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <div v-if="weaponBuffPicker.elements.length > 0" class="space-y-1.5">
+                        <span class="text-[11px] font-semibold text-slate-300">{{ t('weaponBuffs.chooseElementLabel') }}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="el in weaponBuffPicker.elements"
+                                :key="'wb-el-' + el"
+                                type="button"
+                                @click="weaponBuffPicker.chosenElement = el"
+                                class="px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition"
+                                :class="
+                                    weaponBuffPicker.chosenElement === el
+                                        ? 'bg-orange-500/25 border-orange-400 text-orange-200'
+                                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                                "
+                            >
+                                {{ localizeDamageType(el) }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <span class="text-[11px] font-semibold text-slate-300">{{ t('weaponBuffs.chooseWeaponLabel') }}</span>
+                        <div class="space-y-1.5">
+                            <button
+                                v-for="wp in equippedWeapons"
+                                :key="'wb-wp-' + wp.uid"
+                                type="button"
+                                @click="confirmWeaponBuffPicker(wp.uid)"
+                                class="w-full text-start px-3 py-2 rounded-xl bg-slate-900 hover:bg-orange-500/20 border border-slate-700 hover:border-orange-400/60 text-xs font-bold text-white transition cursor-pointer"
+                            >
+                                {{ localizeItemName(wp) }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </form>
 </template>
 
@@ -1426,6 +1481,11 @@ import FeatsModal from '../components/FeatsModal.vue';
 import ImageLightboxModal from '../components/ImageLightboxModal.vue';
 import NewUnlockBadge from '../components/NewUnlockBadge.vue';
 import { applyFeatToSheetData } from '../utils/featEffects';
+import {
+    getWeaponBuffFromSpell,
+    removeBuffsForSpell,
+    consumeOnHitBuffs,
+} from '../utils/weaponBuffs';
 import {
     computeLevelUpHighlights,
     getNewCounts,
@@ -2821,12 +2881,79 @@ const removeSpell = (uid) => {
 
 const dropConcentration = () => {
     if (!canEdit.value) return;
+    const prev = form.data.concentration_spell || form.data.spellbook?.active_concentration;
+    if (prev) {
+        removeBuffsForSpell(form.data, prev);
+    }
     if (form.data.spellbook) {
         form.data.spellbook.active_concentration = null;
     }
     form.data.concentration_spell = null;
     concentrationPrompt.value = null;
 };
+
+const weaponBuffPicker = reactive({
+    open: false,
+    title: '',
+    elements: [],
+    chosenElement: 'fire',
+    pendingBuff: null,
+});
+
+const handleAddWeaponBuff = ({ itemUid, buff }) => {
+    if (!canEdit.value || !buff) return;
+    const target = (form.data.equipment_items || []).find((i) => i.uid === itemUid);
+    if (!target) return;
+    if (!Array.isArray(target.active_buffs)) target.active_buffs = [];
+    target.active_buffs.push(buff);
+    toast?.success(
+        t('weaponBuffs.addedToast', {
+            buff: isRtl.value && buff.label_fa ? buff.label_fa : buff.label,
+            weapon: localizeItemName(target),
+        })
+    );
+};
+
+const handleRemoveWeaponBuff = ({ itemUid, buffId, scope }) => {
+    if (!canEdit.value || !buffId) return;
+    if (scope === 'global') {
+        if (Array.isArray(form.data.active_weapon_buffs)) {
+            form.data.active_weapon_buffs = form.data.active_weapon_buffs.filter((b) => b.id !== buffId);
+        }
+        return;
+    }
+    const target = (form.data.equipment_items || []).find((i) => i.uid === itemUid);
+    if (target && Array.isArray(target.active_buffs)) {
+        target.active_buffs = target.active_buffs.filter((b) => b.id !== buffId);
+    }
+};
+
+const confirmWeaponBuffPicker = (weaponUid) => {
+    const target = (form.data.equipment_items || []).find((i) => i.uid === weaponUid);
+    if (!target || !weaponBuffPicker.pendingBuff) {
+        weaponBuffPicker.open = false;
+        return;
+    }
+    const buff = {
+        ...weaponBuffPicker.pendingBuff,
+        ...(weaponBuffPicker.elements.length > 0 ? { damage_type: weaponBuffPicker.chosenElement } : {}),
+    };
+    if (!Array.isArray(target.active_buffs)) target.active_buffs = [];
+    if (buff.source_spell_id) {
+        target.active_buffs = target.active_buffs.filter((b) => b.source_spell_id !== buff.source_spell_id);
+    }
+    target.active_buffs.push(buff);
+    toast?.success(
+        t('weaponBuffs.appliedSpellToWeaponToast', {
+            spell: isRtl.value && buff.label_fa ? buff.label_fa : buff.label,
+            weapon: localizeItemName(target),
+        })
+    );
+    weaponBuffPicker.open = false;
+    weaponBuffPicker.pendingBuff = null;
+};
+
+let pendingConsumeOnHitItemUid = null;
 
 const rollAbility = (abilityKey) => {
     recordRoll({ kind: 'ability', key: abilityKey }, 20, getAbilityModifier(form.data.stats[abilityKey]));
@@ -3245,6 +3372,9 @@ const castSpell = async (payload) => {
         };
         const prev = form.data.concentration_spell || form.data.spellbook?.active_concentration;
         const isDifferent = prev && prev.name && prev.name !== spell.name;
+        if (isDifferent) {
+            removeBuffsForSpell(form.data, prev);
+        }
         form.data.concentration_spell = { ...concObj };
         if (form.data.spellbook) {
             form.data.spellbook.active_concentration = { ...concObj };
@@ -3252,6 +3382,51 @@ const castSpell = async (payload) => {
         concentrationPrompt.value = null;
         if (isDifferent) {
             toast?.info(t('spells.concentrationReplacedToast', { name: localizeItemName(spell) }));
+        }
+    }
+
+    // Auto-apply weapon buff spells (Divine Favor, Hex, Smites, Magic Weapon, Elemental Weapon, Shillelagh)
+    if (canEdit.value) {
+        const mappedBuff = getWeaponBuffFromSpell(spell, effectiveLevel, payload?._chosenElement);
+        if (mappedBuff) {
+            if (mappedBuff.scope === 'global') {
+                if (!Array.isArray(form.data.active_weapon_buffs)) form.data.active_weapon_buffs = [];
+                if (mappedBuff.buff.source_spell_id) {
+                    form.data.active_weapon_buffs = form.data.active_weapon_buffs.filter(
+                        (b) => b.source_spell_id !== mappedBuff.buff.source_spell_id
+                    );
+                }
+                form.data.active_weapon_buffs.push(mappedBuff.buff);
+                toast?.success(
+                    t('weaponBuffs.appliedGlobalSpellToast', {
+                        spell: localizeItemName(spell),
+                    })
+                );
+            } else if (mappedBuff.scope === 'weapon') {
+                const weapons = equippedWeapons.value || [];
+                if (weapons.length === 1 && !mappedBuff.requiresElement) {
+                    const target = weapons[0];
+                    if (!Array.isArray(target.active_buffs)) target.active_buffs = [];
+                    if (mappedBuff.buff.source_spell_id) {
+                        target.active_buffs = target.active_buffs.filter(
+                            (b) => b.source_spell_id !== mappedBuff.buff.source_spell_id
+                        );
+                    }
+                    target.active_buffs.push(mappedBuff.buff);
+                    toast?.success(
+                        t('weaponBuffs.appliedSpellToWeaponToast', {
+                            spell: localizeItemName(spell),
+                            weapon: localizeItemName(target),
+                        })
+                    );
+                } else if (weapons.length >= 1) {
+                    weaponBuffPicker.title = localizeItemName(spell);
+                    weaponBuffPicker.elements = mappedBuff.requiresElement ? mappedBuff.elementOptions || [] : [];
+                    weaponBuffPicker.chosenElement = weaponBuffPicker.elements[0] || 'fire';
+                    weaponBuffPicker.pendingBuff = mappedBuff.buff;
+                    weaponBuffPicker.open = true;
+                }
+            }
         }
     }
 
@@ -3417,12 +3592,18 @@ const clearDiceHistory = () => {
 };
 
 const rollWeapon = async (item) => {
-    const calc = calculateWeaponStats(item, form.data.stats, profBonus.value);
+    const calc = calculateWeaponStats(item, form.data.stats, profBonus.value, {
+        globalBuffs: form.data.active_weapon_buffs || [],
+        sheetData: form.data,
+    });
     const actionType = resolveItemActionType(item);
     const isPrimaryCombatAction = isMyCombatTurn.value && actionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    // Weapon with attack bonus: roll attack + paired damage together in one card/log entry
+    const baseMagical = isWeaponMagical(item) || Boolean(calc.isMagical);
+    const baseSilvered = isWeaponSilvered(item);
+
+    // Weapon with attack bonus: roll attack + base damage + all buff components together
     if (calc.attackBonus !== null) {
         if (isPrimaryCombatAction && !requireCombatTargetForAttack()) return;
 
@@ -3435,6 +3616,12 @@ const rollWeapon = async (item) => {
         );
 
         let dmgInfo = { normal: null, critTotal: 0, display: null };
+        const damageComponents = [];
+        const breakdownParts = [];
+        let combinedNormalTotal = 0;
+        let combinedCritTotal = 0;
+        let combinedDisplayTotal = 0;
+
         if (calc.parsedDice) {
             const flat = calc.totalFlatBonus;
             const expr = `${calc.parsedDice.count}d${calc.parsedDice.sides}${
@@ -3442,16 +3629,69 @@ const rollWeapon = async (item) => {
             }`;
             dmgInfo = computeNormalAndCritDamage(expr, { isCrit: entry.isCrit });
             if (dmgInfo.display) {
-                entry.pairedDamage = {
-                    formula: dmgInfo.display.formula,
-                    total: dmgInfo.display.total,
-                    damageType: item.damage_type || '',
-                    isHealing: false,
-                };
+                const baseNormal = dmgInfo.normal ? dmgInfo.normal.total : 0;
+                const baseCrit = dmgInfo.critTotal || baseNormal;
+                combinedNormalTotal += baseNormal;
+                combinedCritTotal += baseCrit;
+                combinedDisplayTotal += dmgInfo.display.total;
+
+                damageComponents.push({
+                    label: localizeItemName(item),
+                    damage_total: baseNormal,
+                    crit_damage_total: baseCrit,
+                    damage_type: item.damage_type || null,
+                    is_magical: baseMagical,
+                    is_silvered: baseSilvered,
+                });
+
+                const typeTxt = item.damage_type ? ` ${item.damage_type}` : '';
+                breakdownParts.push(`${dmgInfo.display.formula}${typeTxt} (${dmgInfo.display.total})`);
             }
         }
 
+        // Roll each extra buff damage component (crit doubles buff dice too!)
+        for (const comp of calc.extra_damage_components || []) {
+            if (!comp?.dice) continue;
+            const cInfo = computeNormalAndCritDamage(comp.dice, { isCrit: entry.isCrit });
+            if (!cInfo.display) continue;
+            const cNormal = cInfo.normal ? cInfo.normal.total : 0;
+            const cCrit = cInfo.critTotal || cNormal;
+            combinedNormalTotal += cNormal;
+            combinedCritTotal += cCrit;
+            combinedDisplayTotal += cInfo.display.total;
+
+            damageComponents.push({
+                label: comp.label || 'Buff',
+                damage_total: cNormal,
+                crit_damage_total: cCrit,
+                damage_type: comp.damage_type || item.damage_type || null,
+                is_magical: Boolean(comp.is_magical),
+                is_silvered: false,
+            });
+
+            const cType = comp.damage_type ? ` ${comp.damage_type}` : '';
+            breakdownParts.push(`${cInfo.display.formula}${cType} (${cInfo.display.total})`);
+        }
+
+        if (breakdownParts.length > 0) {
+            const fullFormula =
+                breakdownParts.length > 1
+                    ? `${breakdownParts.join(' + ')} = ${combinedDisplayTotal}`
+                    : dmgInfo.display.formula;
+            entry.pairedDamage = {
+                formula: fullFormula,
+                total: combinedDisplayTotal,
+                damageType: item.damage_type || '',
+                isHealing: false,
+            };
+        }
+
+        const hasOneShot = (calc.activeBuffs || []).some((b) => b?.consume_on_hit);
+
         if (isPrimaryCombatAction) {
+            if (hasOneShot) {
+                pendingConsumeOnHitItemUid = item.uid;
+            }
             commitSheetRoll(entry, { skipBroadcast: true });
             const atkSign =
                 calc.attackBonus === 0
@@ -3460,7 +3700,7 @@ const rollWeapon = async (item) => {
                       ? ` + ${calc.attackBonus}`
                       : ` - ${Math.abs(calc.attackBonus)}`;
             const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
-                dmgInfo.display ? ` | ${dmgInfo.display.formula} = ${dmgInfo.display.total}` : ''
+                breakdownParts.length > 0 ? ` | ${breakdownParts.join(' + ')} = ${combinedDisplayTotal}` : ''
             }`;
 
             await submitCombatDraft({
@@ -3473,16 +3713,25 @@ const rollWeapon = async (item) => {
                 attack_natural_d20: entry.natural,
                 attack_bonus: calc.attackBonus,
                 attack_total: entry.total,
-                damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
-                crit_damage_total: dmgInfo.critTotal,
+                damage_total: combinedNormalTotal,
+                crit_damage_total: combinedCritTotal,
                 damage_type: item.damage_type || null,
-                is_magical: isWeaponMagical(item),
-                is_silvered: isWeaponSilvered(item),
+                damage_components: damageComponents.length > 0 ? damageComponents : null,
+                is_magical: baseMagical,
+                is_silvered: baseSilvered,
                 formula,
                 is_crit: entry.isCrit,
                 is_fumble: entry.isFumble,
             });
             return;
+        }
+
+        // Outside active Fight Mode, auto-consume one-shot buffs immediately
+        if (hasOneShot && canEdit.value) {
+            const consumed = consumeOnHitBuffs(item, form.data);
+            if (consumed.length > 0) {
+                toast?.info(t('weaponBuffs.consumedToast', { name: consumed.join(', ') }));
+            }
         }
 
         commitSheetRoll(entry);
@@ -4108,12 +4357,22 @@ const requestCombatReroll = async () => {
 const endCombatTurn = async () => {
     if (!form.campaign_id || submittingTurn.value || !activeCombat.value?.pending_action) return;
     submittingTurn.value = true;
+    const prevOutcome = activeCombat.value?.pending_action?.outcome || '';
     try {
         const { data } = await api.post(`/campaigns/${form.campaign_id}/combat/end-turn`);
         activeCombat.value = data.combat || null;
         combatantsList.value = data.combatants || [];
         activeCombatantId.value = data.active_combatant_id ?? null;
         combatStripRefreshNonce.value += 1;
+        // Consume one-shot smite/coating buffs ONLY after a confirmed hit/crit
+        if (pendingConsumeOnHitItemUid && (prevOutcome === 'hit' || prevOutcome === 'crit')) {
+            const targetItem = (form.data.equipment_items || []).find((i) => i.uid === pendingConsumeOnHitItemUid);
+            const consumed = consumeOnHitBuffs(targetItem, form.data);
+            if (consumed.length > 0) {
+                toast?.info(t('weaponBuffs.consumedToast', { name: consumed.join(', ') }));
+            }
+        }
+        pendingConsumeOnHitItemUid = null;
         if (data?.concentration_check) {
             onCombatConcentrationCheck(data.concentration_check);
         }

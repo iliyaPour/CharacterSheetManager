@@ -323,6 +323,13 @@ class CampaignCombatController extends Controller
             'attack_total' => ['nullable', 'integer', 'min:-50', 'max:999'],
             'damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'crit_damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'damage_components' => ['sometimes', 'nullable', 'array', 'max:12'],
+            'damage_components.*.damage_total' => ['required_with:damage_components', 'integer', 'min:0', 'max:9999'],
+            'damage_components.*.crit_damage_total' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'damage_components.*.damage_type' => ['nullable', 'string', 'max:60'],
+            'damage_components.*.is_magical' => ['sometimes', 'boolean'],
+            'damage_components.*.is_silvered' => ['sometimes', 'boolean'],
+            'damage_components.*.label' => ['nullable', 'string', 'max:100'],
             'damage_dice' => ['nullable', 'string', 'max:60'],
             'damage_type' => ['nullable', 'string', 'max:60'],
             'advantage_state' => ['sometimes', 'nullable', Rule::in(['normal', 'advantage', 'disadvantage'])],
@@ -1374,6 +1381,14 @@ class CampaignCombatController extends Controller
         $ignoreResistances = is_array($validated['ignore_resistances'] ?? null)
             ? array_values(array_map(fn ($t) => strtolower(trim((string) $t)), $validated['ignore_resistances']))
             : [];
+        $rawComponents = is_array($validated['damage_components'] ?? null) && count($validated['damage_components']) > 0
+            ? $validated['damage_components']
+            : null;
+        $targetTraits = [
+            'resistances' => $target ? ($target->resistances ?? []) : [],
+            'immunities' => $target ? ($target->immunities ?? []) : [],
+            'vulnerabilities' => $target ? ($target->vulnerabilities ?? []) : [],
+        ];
 
         $traitEval = [
             'multiplier' => 1.0,
@@ -1382,11 +1397,7 @@ class CampaignCombatController extends Controller
             'auto_trait_reason' => null,
         ];
         if ($target !== null && ! in_array($rollType, ['heal', 'utility'], true)) {
-            $traitEval = DamageTraitService::resolveDamageMultiplier([
-                'resistances' => $target->resistances ?? [],
-                'immunities' => $target->immunities ?? [],
-                'vulnerabilities' => $target->vulnerabilities ?? [],
-            ], $damageType, [
+            $traitEval = DamageTraitService::resolveDamageMultiplier($targetTraits, $damageType, [
                 'is_magical' => $isMagical,
                 'is_silvered' => $isSilvered,
                 'ignore_resistances' => $ignoreResistances,
@@ -1404,19 +1415,60 @@ class CampaignCombatController extends Controller
             $targetAc = $target ? (int) $target->ac : null;
             $effectiveAc = $targetAc !== null ? $targetAc + $coverBonus : null;
 
+            $damageBreakdown = null;
+            $resolveAttackDmg = function (bool $useCrit) use (
+                $rawComponents,
+                $target,
+                $targetTraits,
+                $isMagical,
+                $isSilvered,
+                $ignoreResistances,
+                $normalDamage,
+                $critDamage,
+                $traitEval
+            ) {
+                if ($rawComponents !== null) {
+                    $multi = DamageTraitService::resolveMultiComponentDamage(
+                        $target ? $targetTraits : [],
+                        $rawComponents,
+                        [
+                            'use_crit' => $useCrit,
+                            'default_is_magical' => $isMagical,
+                            'default_is_silvered' => $isSilvered,
+                            'ignore_resistances' => $ignoreResistances,
+                        ]
+                    );
+                    return [
+                        'base' => $multi['base_total'],
+                        'resolved' => $multi['resolved_total'],
+                        'breakdown' => $multi['breakdown'],
+                    ];
+                }
+                $base = $useCrit ? $critDamage : $normalDamage;
+                return [
+                    'base' => $base,
+                    'resolved' => (int) max(0, floor($base * $traitEval['multiplier'])),
+                    'breakdown' => null,
+                ];
+            };
+
             if ($resolutionMode === 'semi_auto' && $target !== null) {
                 if ($isCrit) {
                     $outcome = 'crit';
-                    $baseDamage = $critDamage;
-                    $resolvedDamage = (int) max(0, floor($baseDamage * $traitEval['multiplier']));
+                    $calc = $resolveAttackDmg(true);
+                    $baseDamage = $calc['base'];
+                    $resolvedDamage = $calc['resolved'];
+                    $damageBreakdown = $calc['breakdown'];
                 } elseif ($isFumble) {
                     $outcome = 'fumble_miss';
                     $baseDamage = 0;
                     $resolvedDamage = 0;
                 } elseif ($attackTotal !== null && $effectiveAc !== null && $attackTotal >= $effectiveAc) {
                     $outcome = 'hit';
-                    $baseDamage = $normalDamage;
-                    $resolvedDamage = (int) max(0, floor($baseDamage * $traitEval['multiplier']));
+                    $calc = $resolveAttackDmg(false);
+                    $baseDamage = $calc['base'];
+                    $resolvedDamage = $calc['resolved'];
+                    $damageBreakdown = $calc['breakdown'];
                 } else {
                     $outcome = 'miss';
                     $baseDamage = $normalDamage;
@@ -1424,8 +1476,10 @@ class CampaignCombatController extends Controller
                 }
             } else {
                 $outcome = $isCrit ? 'crit' : ($isFumble ? 'fumble_miss' : 'pending');
-                $baseDamage = $isCrit ? $critDamage : $normalDamage;
-                $resolvedDamage = $isFumble ? 0 : (int) max(0, floor($baseDamage * $traitEval['multiplier']));
+                $calc = $resolveAttackDmg($isCrit);
+                $baseDamage = $calc['base'];
+                $resolvedDamage = $isFumble ? 0 : $calc['resolved'];
+                $damageBreakdown = $isFumble ? null : $calc['breakdown'];
             }
 
             return [
@@ -1436,6 +1490,7 @@ class CampaignCombatController extends Controller
                 'crit_damage_total' => $critDamage,
                 'base_damage' => $baseDamage,
                 'resolved_damage' => $resolvedDamage,
+                'damage_breakdown' => $damageBreakdown,
                 'damage_multiplier' => $traitEval['multiplier'],
                 'trait_applied' => in_array($outcome, ['miss', 'fumble_miss'], true) ? null : $traitEval['trait_applied'],
                 'ignored_resistance' => in_array($outcome, ['miss', 'fumble_miss'], true) ? false : $traitEval['ignored_resistance'],

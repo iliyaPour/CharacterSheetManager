@@ -277,6 +277,70 @@ class DamageTraitService
     }
 
     /**
+     * Evaluate multiple damage components independently (e.g. Slashing base weapon + Fire buff).
+     * Exact D&D 5e rule: floor(damage * multiplier) per component.
+     *
+     * @param  array{resistances?: array, immunities?: array, vulnerabilities?: array}  $targetTraits
+     * @param  array<int, array{damage_total?: int, crit_damage_total?: int, damage_type?: ?string, is_magical?: bool, is_silvered?: bool, label?: ?string}>  $components
+     * @param  array{use_crit?: bool, default_is_magical?: bool, default_is_silvered?: bool, ignore_resistances?: array}  $options
+     * @return array{base_total: int, resolved_total: int, breakdown: array}
+     */
+    public static function resolveMultiComponentDamage(
+        array $targetTraits,
+        array $components,
+        array $options = []
+    ): array {
+        $useCrit = (bool) ($options['use_crit'] ?? false);
+        $defaultMag = (bool) ($options['default_is_magical'] ?? false);
+        $defaultSilv = (bool) ($options['default_is_silvered'] ?? false);
+        $ignoreList = is_array($options['ignore_resistances'] ?? null) ? $options['ignore_resistances'] : [];
+
+        $baseTotal = 0;
+        $resolvedTotal = 0;
+        $breakdown = [];
+
+        foreach ($components as $comp) {
+            if (! is_array($comp)) {
+                continue;
+            }
+            $normal = max(0, (int) ($comp['damage_total'] ?? 0));
+            $crit = array_key_exists('crit_damage_total', $comp) && $comp['crit_damage_total'] !== null
+                ? max(0, (int) $comp['crit_damage_total'])
+                : $normal;
+            $base = $useCrit ? $crit : $normal;
+            $dType = isset($comp['damage_type']) ? strtolower(trim((string) $comp['damage_type'])) : null;
+            $isMag = array_key_exists('is_magical', $comp) ? (bool) $comp['is_magical'] : $defaultMag;
+            $isSilv = array_key_exists('is_silvered', $comp) ? (bool) $comp['is_silvered'] : $defaultSilv;
+
+            $eval = self::resolveDamageMultiplier($targetTraits, $dType, [
+                'is_magical' => $isMag,
+                'is_silvered' => $isSilv,
+                'ignore_resistances' => $ignoreList,
+            ]);
+
+            $resolved = (int) max(0, floor($base * $eval['multiplier']));
+            $baseTotal += $base;
+            $resolvedTotal += $resolved;
+
+            $breakdown[] = [
+                'label' => isset($comp['label']) ? (string) $comp['label'] : null,
+                'damage_type' => $dType,
+                'base_damage' => $base,
+                'resolved_damage' => $resolved,
+                'multiplier' => $eval['multiplier'],
+                'trait_applied' => $eval['trait_applied'],
+                'ignored_resistance' => $eval['ignored_resistance'],
+            ];
+        }
+
+        return [
+            'base_total' => $baseTotal,
+            'resolved_total' => $resolvedTotal,
+            'breakdown' => $breakdown,
+        ];
+    }
+
+    /**
      * Find any conditions blocked by a combatant's condition_immunities.
      */
     public static function findBlockedConditions(array $conditionImmunities, array $conditions): array

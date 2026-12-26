@@ -2007,4 +2007,22 @@ export default {
         selectBtn: 'Select',
         selectedBtn: 'Selected',
     },
+
+    weaponBuffs: {
+        addBuffBtn: '+ Buff',
+        customBtn: 'Custom...',
+        customLabelPlaceholder: 'Buff name',
+        hitBonusPlaceholder: '+Hit',
+        dicePlaceholder: 'Dice (1d6)',
+        magicalLabel: 'Magical',
+        consumeOnHitLabel: 'Consume on hit',
+        applyBtn: 'Apply',
+        removeAria: 'Remove buff',
+        chooseElementLabel: 'Choose Element',
+        chooseWeaponLabel: 'Choose Equipped Weapon',
+        addedToast: '{buff} applied to {weapon}!',
+        appliedGlobalSpellToast: '{spell} applied to your weapon attacks!',
+        appliedSpellToWeaponToast: '{spell} applied to {weapon}!',
+        consumedToast: 'Consumed on hit: {name}',
+    },
 };

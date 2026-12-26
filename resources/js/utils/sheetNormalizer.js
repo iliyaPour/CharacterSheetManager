@@ -207,6 +207,7 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
     attacks_notes: '',
     currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
     equipment_items: [],
+    active_weapon_buffs: [],
     equipment_notes: '',
     inventory: '',
     personality_traits: '',
@@ -491,7 +492,11 @@ export const normalizeSheetData = (
             ? incoming.equipment_items.map((item, idx) => ({
                   ...item,
                   uid: item?.uid || `eq-loaded-${idx}-${Date.now()}`,
+                  active_buffs: Array.isArray(item?.active_buffs) ? item.active_buffs : [],
               }))
+            : [],
+        active_weapon_buffs: Array.isArray(incoming.active_weapon_buffs)
+            ? incoming.active_weapon_buffs
             : [],
         equipment_notes: equipmentNotes,
         inventory: typeof incoming.inventory === 'string' ? incoming.inventory : equipmentNotes,
