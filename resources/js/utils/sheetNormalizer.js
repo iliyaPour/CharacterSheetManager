@@ -4,6 +4,7 @@ import {
     inferDefaultCastingAbilityFromClasses,
 } from './spellCalc.js';
 import { normalizeClassEntries } from './classUtils.js';
+import { normalizeItemCharges } from './itemCharges.js';
 
 export const ABILITY_KEYS = [
     { key: 'str', short: 'STR' },
@@ -493,6 +494,7 @@ export const normalizeSheetData = (
                   ...item,
                   uid: item?.uid || `eq-loaded-${idx}-${Date.now()}`,
                   active_buffs: Array.isArray(item?.active_buffs) ? item.active_buffs : [],
+                  charges: normalizeItemCharges(item?.charges),
               }))
             : [],
         active_weapon_buffs: Array.isArray(incoming.active_weapon_buffs)

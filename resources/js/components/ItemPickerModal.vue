@@ -868,6 +868,73 @@
                                 </div>
                             </div>
 
+                            <!-- Charges & Recharge Tracking -->
+                            <div class="rounded-2xl bg-slate-950/65 border border-slate-800/90 p-3.5 space-y-3">
+                                <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer">
+                                    <input
+                                        v-model="customForm.has_charges"
+                                        type="checkbox"
+                                        class="w-4 h-4 rounded accent-amber-500"
+                                    />
+                                    <span>{{ t('charges.hasChargesLabel') }}</span>
+                                </label>
+
+                                <div v-if="customForm.has_charges" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                    <div>
+                                        <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                            {{ t('charges.maxLabel') }}
+                                        </label>
+                                        <input
+                                            v-model.number="customForm.charges_max"
+                                            type="number"
+                                            dir="ltr"
+                                            min="1"
+                                            max="999"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold text-center"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                            {{ t('charges.currentLabel') }}
+                                        </label>
+                                        <input
+                                            v-model.number="customForm.charges_current"
+                                            type="number"
+                                            dir="ltr"
+                                            min="0"
+                                            :max="Math.max(1, Number(customForm.charges_max) || 1)"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold text-center"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                            {{ t('charges.rechargeRuleLabel') }}
+                                        </label>
+                                        <select
+                                            v-model="customForm.charges_rule"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs"
+                                        >
+                                            <option value="none">{{ t('charges.rules.none') }}</option>
+                                            <option value="short_rest">{{ t('charges.rules.short_rest') }}</option>
+                                            <option value="long_rest">{{ t('charges.rules.long_rest') }}</option>
+                                            <option value="dawn">{{ t('charges.rules.dawn') }}</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                            {{ t('charges.rechargeDiceLabel') }}
+                                        </label>
+                                        <input
+                                            v-model.trim="customForm.charges_dice"
+                                            type="text"
+                                            dir="ltr"
+                                            :placeholder="t('charges.rechargeDicePlaceholder')"
+                                            class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
                             <div>
                                 <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                                     {{ t('armory.descEnLabel') }}
@@ -964,6 +1031,11 @@ const customForm = reactive({
     magic_bonus: 0,
     ac_bonus: 0,
     properties: [],
+    has_charges: false,
+    charges_max: 10,
+    charges_current: 10,
+    charges_rule: 'dawn',
+    charges_dice: '1d6+1',
     description: '',
 });
 
@@ -1244,6 +1316,21 @@ const selectHomebrewItem = (item) => {
         magic_bonus: Number(item.magic_bonus) || 0,
         ac_bonus: Number(item.ac_bonus) || 0,
         properties: Array.isArray(item.properties) ? [...item.properties] : [],
+        charges:
+            item.charges && Number(item.charges.max) > 0
+                ? {
+                      max: Math.max(1, Math.min(999, Math.floor(Number(item.charges.max)))),
+                      current: Math.max(
+                          0,
+                          Math.min(
+                              Math.max(1, Math.floor(Number(item.charges.max))),
+                              Math.floor(Number(item.charges.current ?? item.charges.max))
+                          )
+                      ),
+                      recharge_rule: item.charges.recharge_rule || 'dawn',
+                      recharge_dice: item.charges.recharge_dice || null,
+                  }
+                : null,
         description: item.description || null,
         description_fa: item.description_fa || null,
     });
@@ -1265,6 +1352,9 @@ const submitCustomItem = () => {
         return;
     }
 
+    const maxCh = Math.max(1, Math.min(999, Math.floor(Number(customForm.charges_max) || 1)));
+    const curCh = Math.max(0, Math.min(maxCh, Math.floor(Number(customForm.charges_current ?? maxCh))));
+
     emit('add', {
         source: 'custom',
         source_id: null,
@@ -1277,6 +1367,14 @@ const submitCustomItem = () => {
         magic_bonus: Number(customForm.magic_bonus) || 0,
         ac_bonus: Number(customForm.ac_bonus) || 0,
         properties: [...customForm.properties],
+        charges: customForm.has_charges
+            ? {
+                  max: maxCh,
+                  current: curCh,
+                  recharge_rule: customForm.charges_rule || 'dawn',
+                  recharge_dice: customForm.charges_dice || null,
+              }
+            : null,
         description: customForm.description.trim() || null,
         description_fa: null,
     });
@@ -1288,6 +1386,11 @@ const submitCustomItem = () => {
     customForm.magic_bonus = 0;
     customForm.ac_bonus = 0;
     customForm.properties = [];
+    customForm.has_charges = false;
+    customForm.charges_max = 10;
+    customForm.charges_current = 10;
+    customForm.charges_rule = 'dawn';
+    customForm.charges_dice = '1d6+1';
     customForm.description = '';
 };
 

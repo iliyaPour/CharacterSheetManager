@@ -251,6 +251,86 @@
                     <span>{{ t('equipment.useRollBtn') }}</span>
                 </button>
 
+                <!-- Interactive Charges Strip -->
+                <div
+                    v-if="item.charges && item.charges.max > 0"
+                    class="inline-flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900/90 border max-w-full min-w-0"
+                    :class="item.charges.current <= 0 ? 'border-rose-500/45' : 'border-sky-500/35'"
+                >
+                    <!-- Optional clickable pips for max <= 10 -->
+                    <div
+                        v-if="item.charges.max <= 10"
+                        dir="ltr"
+                        class="hidden sm:inline-flex items-center gap-0.5 shrink-0"
+                    >
+                        <button
+                            v-for="pip in item.charges.max"
+                            :key="`${item.uid}-ch-${pip}`"
+                            type="button"
+                            :disabled="!canEdit"
+                            @click="$emit('adjustCharge', { uid: item.uid, value: pip === item.charges.current ? pip - 1 : pip })"
+                            class="w-2.5 h-2.5 rounded-full border transition cursor-pointer disabled:cursor-default"
+                            :class="
+                                pip <= item.charges.current
+                                    ? 'bg-sky-400 border-sky-300'
+                                    : 'bg-slate-950 border-slate-700 hover:border-sky-400/50'
+                            "
+                            :aria-label="`${pip}/${item.charges.max}`"
+                        ></button>
+                    </div>
+
+                    <!-- Compact numeric stepper (works cleanly for any max incl. 50+) -->
+                    <div dir="ltr" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold tabular-nums shrink-0">
+                        <button
+                            v-if="canEdit"
+                            type="button"
+                            :disabled="item.charges.current <= 0"
+                            @click="$emit('adjustCharge', { uid: item.uid, delta: -1 })"
+                            class="w-5 h-5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            :aria-label="t('charges.decreaseAria')"
+                        >
+                            −
+                        </button>
+                        <span
+                            class="px-1 whitespace-nowrap"
+                            :class="item.charges.current <= 0 ? 'text-rose-300' : 'text-sky-200'"
+                        >
+                            {{ item.charges.current }} / {{ item.charges.max }}
+                        </span>
+                        <button
+                            v-if="canEdit"
+                            type="button"
+                            :disabled="item.charges.current >= item.charges.max"
+                            @click="$emit('adjustCharge', { uid: item.uid, delta: 1 })"
+                            class="w-5 h-5 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                            :aria-label="t('charges.increaseAria')"
+                        >
+                            +
+                        </button>
+                    </div>
+
+                    <!-- Recharge hint pill -->
+                    <span
+                        v-if="item.charges.recharge_rule !== 'none'"
+                        class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800 text-slate-300 whitespace-nowrap"
+                    >
+                        {{ t('charges.ruleShort.' + item.charges.recharge_rule) }}:
+                        <span dir="ltr" class="font-mono text-sky-300 inline-block">
+                            {{ item.charges.recharge_dice || t('charges.fullLabel') }}
+                        </span>
+                    </span>
+
+                    <!-- Recharge Button -->
+                    <button
+                        v-if="canEdit && item.charges.current < item.charges.max"
+                        type="button"
+                        @click="$emit('rechargeItem', item.uid)"
+                        class="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500 border border-sky-400/50 text-sky-200 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer whitespace-nowrap"
+                    >
+                        {{ t('charges.rechargeBtn') }}
+                    </button>
+                </div>
+
                 <!-- Gear Management Controls (Full Inventory View) -->
                 <template v-if="!compact">
                     <!-- Quantity Stepper -->
@@ -512,6 +592,8 @@ const emit = defineEmits([
     'remove',
     'addBuff',
     'removeBuff',
+    'adjustCharge',
+    'rechargeItem',
 ]);
 
 const buffMenuOpen = ref(false);

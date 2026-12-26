@@ -169,6 +169,15 @@
                                     <span>{{ t('rulesSystem.fedHydratedLabel') }}</span>
                                 </label>
 
+                                <label class="flex items-center gap-2 text-xs font-semibold text-sky-200 cursor-pointer">
+                                    <input
+                                        v-model="rechargeDawnItems"
+                                        type="checkbox"
+                                        class="rounded border-slate-600 bg-slate-900 text-sky-500"
+                                    />
+                                    <span>{{ t('charges.longRestDawnToggle') }}</span>
+                                </label>
+
                                 <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs text-emerald-300 font-semibold">
                                     {{
                                         t('rulesSystem.longRestPreviewRecovery', {
@@ -231,6 +240,7 @@ const emit = defineEmits(['close', 'rollOneHitDie', 'finishShortRest', 'confirmL
 const activeTab = ref('short');
 const dieSides = ref(8);
 const fedAndHydrated = ref(true);
+const rechargeDawnItems = ref(true);
 const lastHealRoll = ref(null);
 
 watch(
@@ -240,6 +250,7 @@ watch(
         activeTab.value = props.initialTab === 'long' ? 'long' : 'short';
         dieSides.value = props.defaultSides || 8;
         fedAndHydrated.value = true;
+        rechargeDawnItems.value = true;
         lastHealRoll.value = null;
     }
 );
@@ -277,7 +288,10 @@ const longRestPreview = computed(() =>
 
 const completeLongRest = () => {
     if (!longRestPreview.value.canBenefit) return;
-    emit('confirmLongRest', { fedAndHydrated: fedAndHydrated.value });
+    emit('confirmLongRest', {
+        fedAndHydrated: fedAndHydrated.value,
+        rechargeDawnItems: rechargeDawnItems.value,
+    });
     emit('close');
 };
 

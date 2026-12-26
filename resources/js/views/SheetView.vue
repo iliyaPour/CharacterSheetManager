@@ -1159,6 +1159,8 @@
                     @remove-equipment-item="removeEquipmentItem"
                     @add-weapon-buff="handleAddWeaponBuff"
                     @remove-weapon-buff="handleRemoveWeaponBuff"
+                    @adjust-item-charge="adjustItemCharge"
+                    @recharge-item="rechargeItem"
                     @roll-class-resource="rollClassResource"
                     @use-lay-on-hands="useLayOnHands"
                     @roll-divine-smite="rollDivineSmite"
@@ -1486,6 +1488,11 @@ import {
     removeBuffsForSpell,
     consumeOnHitBuffs,
 } from '../utils/weaponBuffs';
+import {
+    normalizeItemCharges,
+    rechargeSingleItem,
+    rechargeItemsForRest,
+} from '../utils/itemCharges';
 import {
     computeLevelUpHighlights,
     getNewCounts,
@@ -2024,7 +2031,7 @@ const openRestModal = (tab = 'short') => {
     restModalOpen.value = true;
 };
 
-const executeLongRest = ({ fedAndHydrated = true } = {}) => {
+const executeLongRest = ({ fedAndHydrated = true, rechargeDawnItems = true } = {}) => {
     const recovery = calculateLongRestRecovery({
         totalHitDice: totalHitDiceCount.value,
         spentHitDice: Number(form.data.hit_dice?.spent) || 0,
@@ -2070,8 +2077,16 @@ const executeLongRest = ({ fedAndHydrated = true } = {}) => {
         form.data.death_saves.failures = 0;
     }
 
+    const restRules = rechargeDawnItems ? ['short_rest', 'long_rest', 'dawn'] : ['short_rest', 'long_rest'];
+    const recharged = rechargeItemsForRest(form.data.equipment_items, { rules: restRules });
+    const rechargedLine = recharged.length
+        ? ` — ${t('charges.restRechargedSummary', {
+              items: recharged.map((r) => `${localizeItemName(r.item)} +${r.recovered}`).join(', '),
+          })}`
+        : '';
+
     toast?.success(
-        t('rulesSystem.longRestExactToast', { recovered: recovery.hitDiceRecovered }),
+        `${t('rulesSystem.longRestExactToast', { recovered: recovery.hitDiceRecovered })}${rechargedLine}`,
         t('rest.longRestToastTitle')
     );
     scheduleCombatHpSync({ immediate: true });
@@ -2128,7 +2143,59 @@ const completeShortRestResources = () => {
         }
     }
 
-    toast?.success(t('rulesSystem.shortRestResourcesDoneToast'));
+    const rechargedShort = rechargeItemsForRest(form.data.equipment_items, { rules: ['short_rest'] });
+    const rechargedShortLine = rechargedShort.length
+        ? ` — ${t('charges.restRechargedSummary', {
+              items: rechargedShort.map((r) => `${localizeItemName(r.item)} +${r.recovered}`).join(', '),
+          })}`
+        : '';
+
+    toast?.success(`${t('rulesSystem.shortRestResourcesDoneToast')}${rechargedShortLine}`);
+};
+
+const adjustItemCharge = ({ uid, delta, value }) => {
+    if (!canEdit.value || !Array.isArray(form.data.equipment_items)) return;
+    const item = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!item?.charges) return;
+    const ch = normalizeItemCharges(item.charges);
+    if (!ch) return;
+    const next = value !== undefined ? Number(value) : ch.current + (Number(delta) || 0);
+    ch.current = Math.max(0, Math.min(ch.max, Math.floor(next)));
+    item.charges = ch;
+};
+
+const rechargeItem = (uid) => {
+    if (!canEdit.value || !Array.isArray(form.data.equipment_items)) return;
+    const item = form.data.equipment_items.find((i) => i.uid === uid);
+    if (!item?.charges) return;
+    const res = rechargeSingleItem(item);
+    if (!res || res.recovered <= 0) return;
+
+    if (res.rolls.length > 0) {
+        commitSheetRoll({
+            id: nextRollId++,
+            kind: 'class_resource',
+            label: `${localizeItemName(item)} (${t('charges.rechargeBtn')})`,
+            sides: res.sides || 6,
+            mode: 'normal',
+            rolls: res.rolls,
+            chosenIndex: 0,
+            natural: res.rolls.reduce((a, b) => a + b, 0),
+            modifier: res.flatBonus || 0,
+            total: res.rolledTotal,
+            isCrit: false,
+            isFumble: false,
+        });
+    }
+
+    toast?.success(
+        t('charges.rechargedToast', {
+            name: localizeItemName(item),
+            amount: res.recovered,
+            current: res.after,
+            max: item.charges.max,
+        })
+    );
 };
 
 const toggleDeathSavePip = ({ field, index }) => {
@@ -3874,6 +3941,8 @@ const addEquipmentItem = (catalogItem) => {
         category: catalogItem.category || null,
         is_ranged: Boolean(catalogItem.is_ranged),
         is_martial: Boolean(catalogItem.is_martial),
+        active_buffs: [],
+        charges: normalizeItemCharges(catalogItem.charges),
         damage_dice: catalogItem.damage_dice || null,
         damage_type: catalogItem.damage_type || null,
         versatile_dice: catalogItem.versatile_dice || null,

@@ -1267,6 +1267,8 @@
                         @use-consumable="$emit('useConsumable', $event)"
                         @add-buff="$emit('addWeaponBuff', $event)"
                         @remove-buff="$emit('removeWeaponBuff', $event)"
+                        @adjust-charge="$emit('adjustItemCharge', $event)"
+                        @recharge-item="$emit('rechargeItem', $event)"
                     />
                 </div>
 
@@ -1429,6 +1431,8 @@
                         @remove="$emit('removeEquipmentItem', $event)"
                         @add-buff="$emit('addWeaponBuff', $event)"
                         @remove-buff="$emit('removeWeaponBuff', $event)"
+                        @adjust-charge="$emit('adjustItemCharge', $event)"
+                        @recharge-item="$emit('rechargeItem', $event)"
                     />
                 </div>
 
@@ -1778,6 +1782,8 @@ defineEmits([
     'removeEquipmentItem',
     'addWeaponBuff',
     'removeWeaponBuff',
+    'adjustItemCharge',
+    'rechargeItem',
     'rollClassResource',
     'useLayOnHands',
     'rollDivineSmite',

@@ -2025,4 +2025,32 @@ export default {
         appliedSpellToWeaponToast: '{spell} روی {weapon} اعمال شد!',
         consumedToast: 'پس از اصابت مصرف شد: {name}',
     },
+
+    charges: {
+        hasChargesLabel: 'دارای شارژ',
+        maxLabel: 'حداکثر شارژ',
+        currentLabel: 'فعلی',
+        rechargeRuleLabel: 'زمان شارژ مجدد',
+        rechargeDiceLabel: 'فرمول شارژ مجدد',
+        rechargeDicePlaceholder: 'کامل / مثلاً 1d6+1',
+        rechargeBtn: 'شارژ مجدد',
+        fullLabel: 'کامل',
+        decreaseAria: 'مصرف ۱ شارژ',
+        increaseAria: 'افزودن ۱ شارژ',
+        longRestDawnToggle: 'شارژ مجدد آیتم‌های سپیده‌دم / روزانه',
+        rechargedToast: '{name}: +{amount} شارژ ({current} / {max})',
+        restRechargedSummary: 'شارژ مجدد: {items}',
+        rules: {
+            none: 'فقط دستی',
+            short_rest: 'استراحت کوتاه',
+            long_rest: 'استراحت بلند',
+            dawn: 'سپیده‌دم / روزانه',
+        },
+        ruleShort: {
+            none: 'دستی',
+            short_rest: 'استراحت کوتاه',
+            long_rest: 'استراحت بلند',
+            dawn: 'سپیده‌دم',
+        },
+    },
 };

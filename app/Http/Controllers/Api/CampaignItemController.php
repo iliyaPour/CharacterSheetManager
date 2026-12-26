@@ -99,6 +99,11 @@ class CampaignItemController extends Controller
             'ac_bonus' => ['nullable', 'integer', 'min:-5', 'max:15'],
             'properties' => ['nullable', 'array'],
             'properties.*' => ['string', 'max:60'],
+            'charges' => ['nullable', 'array'],
+            'charges.max' => ['required_with:charges', 'integer', 'min:1', 'max:999'],
+            'charges.current' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'charges.recharge_rule' => ['nullable', Rule::in(['none', 'short_rest', 'long_rest', 'dawn'])],
+            'charges.recharge_dice' => ['nullable', 'string', 'max:40', 'regex:/^(\d+d\d+(\s*[+-]\s*\d+)?|\d+)?$/i'],
             'description' => ['nullable', 'string', 'max:2000'],
             'description_fa' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -106,6 +111,25 @@ class CampaignItemController extends Controller
         $validated['magic_bonus'] = $validated['magic_bonus'] ?? 0;
         $validated['ac_bonus'] = $validated['ac_bonus'] ?? 0;
         $validated['properties'] = array_values($validated['properties'] ?? []);
+
+        if (isset($validated['charges']) && is_array($validated['charges'])) {
+            $max = max(1, min(999, (int) $validated['charges']['max']));
+            $cur = array_key_exists('current', $validated['charges']) && $validated['charges']['current'] !== null
+                ? max(0, min($max, (int) $validated['charges']['current']))
+                : $max;
+            $dice = isset($validated['charges']['recharge_dice'])
+                ? trim((string) $validated['charges']['recharge_dice'])
+                : '';
+
+            $validated['charges'] = [
+                'max' => $max,
+                'current' => $cur,
+                'recharge_rule' => $validated['charges']['recharge_rule'] ?? 'dawn',
+                'recharge_dice' => $dice !== '' ? $dice : null,
+            ];
+        } else {
+            $validated['charges'] = null;
+        }
 
         return $validated;
     }

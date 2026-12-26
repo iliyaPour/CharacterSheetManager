@@ -17,12 +17,14 @@ class CampaignItem extends Model
         'magic_bonus',
         'ac_bonus',
         'properties',
+        'charges',
         'description',
         'description_fa',
     ];
 
     protected $casts = [
         'properties' => 'array',
+        'charges' => 'array',
         'magic_bonus' => 'integer',
         'ac_bonus' => 'integer',
     ];

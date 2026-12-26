@@ -2025,4 +2025,32 @@ export default {
         appliedSpellToWeaponToast: '{spell} applied to {weapon}!',
         consumedToast: 'Consumed on hit: {name}',
     },
+
+    charges: {
+        hasChargesLabel: 'Has Charges',
+        maxLabel: 'Max Charges',
+        currentLabel: 'Current',
+        rechargeRuleLabel: 'Recharge Timing',
+        rechargeDiceLabel: 'Recharge Formula',
+        rechargeDicePlaceholder: 'Full / e.g. 1d6+1',
+        rechargeBtn: 'Recharge',
+        fullLabel: 'Full',
+        decreaseAria: 'Spend 1 charge',
+        increaseAria: 'Add 1 charge',
+        longRestDawnToggle: 'Also recharge Dawn / Daily items',
+        rechargedToast: '{name} recharged +{amount} ({current} / {max})',
+        restRechargedSummary: 'Recharged: {items}',
+        rules: {
+            none: 'Manual Only',
+            short_rest: 'Short Rest',
+            long_rest: 'Long Rest',
+            dawn: 'Dawn / Daily',
+        },
+        ruleShort: {
+            none: 'Manual',
+            short_rest: 'Short Rest',
+            long_rest: 'Long Rest',
+            dawn: 'Dawn',
+        },
+    },
 };

@@ -180,6 +180,73 @@
                             </div>
                         </div>
 
+                        <!-- Charges & Recharge Tracking -->
+                        <div class="rounded-2xl bg-slate-950/65 border border-slate-800/90 p-3.5 space-y-3">
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-200 cursor-pointer">
+                                <input
+                                    v-model="form.has_charges"
+                                    type="checkbox"
+                                    class="w-4 h-4 rounded accent-amber-500"
+                                />
+                                <span>{{ t('charges.hasChargesLabel') }}</span>
+                            </label>
+
+                            <div v-if="form.has_charges" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                        {{ t('charges.maxLabel') }}
+                                    </label>
+                                    <input
+                                        v-model.number="form.charges_max"
+                                        type="number"
+                                        dir="ltr"
+                                        min="1"
+                                        max="999"
+                                        class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold text-center"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                        {{ t('charges.currentLabel') }}
+                                    </label>
+                                    <input
+                                        v-model.number="form.charges_current"
+                                        type="number"
+                                        dir="ltr"
+                                        min="0"
+                                        :max="Math.max(1, Number(form.charges_max) || 1)"
+                                        class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono font-bold text-center"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                        {{ t('charges.rechargeRuleLabel') }}
+                                    </label>
+                                    <select
+                                        v-model="form.charges_rule"
+                                        class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs"
+                                    >
+                                        <option value="none">{{ t('charges.rules.none') }}</option>
+                                        <option value="short_rest">{{ t('charges.rules.short_rest') }}</option>
+                                        <option value="long_rest">{{ t('charges.rules.long_rest') }}</option>
+                                        <option value="dawn">{{ t('charges.rules.dawn') }}</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                                        {{ t('charges.rechargeDiceLabel') }}
+                                    </label>
+                                    <input
+                                        v-model.trim="form.charges_dice"
+                                        type="text"
+                                        dir="ltr"
+                                        :placeholder="t('charges.rechargeDicePlaceholder')"
+                                        class="fantasy-input w-full px-2.5 py-1.5 rounded-xl text-xs font-mono"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="grid sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -287,6 +354,11 @@ const form = reactive({
     magic_bonus: 0,
     ac_bonus: 0,
     properties: [],
+    has_charges: false,
+    charges_max: 10,
+    charges_current: 10,
+    charges_rule: 'dawn',
+    charges_dice: '1d6+1',
     description: '',
     description_fa: '',
 });
@@ -303,6 +375,19 @@ const syncForm = () => {
         form.magic_bonus = Number(props.item.magic_bonus) || 0;
         form.ac_bonus = Number(props.item.ac_bonus) || 0;
         form.properties = Array.isArray(props.item.properties) ? [...props.item.properties] : [];
+        if (props.item.charges && Number(props.item.charges.max) > 0) {
+            form.has_charges = true;
+            form.charges_max = Number(props.item.charges.max) || 10;
+            form.charges_current = Math.min(form.charges_max, Math.max(0, Number(props.item.charges.current ?? form.charges_max)));
+            form.charges_rule = props.item.charges.recharge_rule || 'dawn';
+            form.charges_dice = props.item.charges.recharge_dice || '';
+        } else {
+            form.has_charges = false;
+            form.charges_max = 10;
+            form.charges_current = 10;
+            form.charges_rule = 'dawn';
+            form.charges_dice = '1d6+1';
+        }
         form.description = props.item.description || '';
         form.description_fa = props.item.description_fa || '';
     } else {
@@ -315,6 +400,11 @@ const syncForm = () => {
         form.magic_bonus = 0;
         form.ac_bonus = 0;
         form.properties = [];
+        form.has_charges = false;
+        form.charges_max = 10;
+        form.charges_current = 10;
+        form.charges_rule = 'dawn';
+        form.charges_dice = '1d6+1';
         form.description = '';
         form.description_fa = '';
     }
@@ -341,13 +431,26 @@ const submit = async () => {
     saving.value = true;
     error.value = '';
 
+    const maxCh = Math.max(1, Math.min(999, Math.floor(Number(form.charges_max) || 1)));
+    const curCh = Math.max(0, Math.min(maxCh, Math.floor(Number(form.charges_current ?? maxCh))));
     const payload = {
-        ...form,
+        name: form.name,
         name_fa: form.name_fa || null,
+        type: form.type,
+        attack_stat: form.attack_stat,
         damage_dice: form.damage_dice || null,
         damage_type: form.damage_type || null,
         magic_bonus: Number(form.magic_bonus) || 0,
         ac_bonus: Number(form.ac_bonus) || 0,
+        properties: [...form.properties],
+        charges: form.has_charges
+            ? {
+                  max: maxCh,
+                  current: curCh,
+                  recharge_rule: form.charges_rule || 'dawn',
+                  recharge_dice: form.charges_dice || null,
+              }
+            : null,
         description: form.description || null,
         description_fa: form.description_fa || null,
     };
