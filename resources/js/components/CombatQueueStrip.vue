@@ -834,6 +834,207 @@
             </form>
         </div>
 
+        <!-- Active Ally / Summon Action & Turn Control Bar (Works on Campaign View & Sheet View) -->
+        <div
+            v-if="canControlActiveAlly && activeCombatant"
+            class="px-4 py-3 border-t border-emerald-500/35 bg-emerald-950/20 space-y-3 text-start"
+        >
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <AppIcon name="shield" icon-class="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span class="text-xs font-bold text-emerald-200 truncate">
+                        {{ t('allies.controlBarTitle', { name: displayName(activeCombatant) }) }}
+                    </span>
+                    <span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/45 text-emerald-300">
+                        {{ t('allies.badge') }}
+                    </span>
+                    <!-- Interactive Action / Bonus / Reaction dots -->
+                    <div class="inline-flex items-center gap-1" dir="ltr">
+                        <button
+                            v-for="dot in [
+                                { key: 'action_used', label: 'A', cls: 'bg-emerald-400 border-emerald-300' },
+                                { key: 'bonus_used', label: 'B', cls: 'bg-amber-400 border-amber-300' },
+                                { key: 'reaction_used', label: 'R', cls: 'bg-sky-400 border-sky-300' },
+                            ]"
+                            :key="dot.key"
+                            type="button"
+                            @click="toggleEconomy(activeCombatant, dot.key)"
+                            class="w-5 h-5 rounded-full text-[9px] font-mono font-extrabold border flex items-center justify-center transition cursor-pointer"
+                            :class="
+                                activeCombatant[dot.key]
+                                    ? 'bg-slate-900 border-slate-700 text-slate-500 line-through'
+                                    : `${dot.cls} text-slate-950`
+                            "
+                        >
+                            {{ dot.label }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <!-- Roll mode -->
+                    <div dir="ltr" class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[10px] font-bold">
+                        <button
+                            v-for="m in ['normal', 'advantage', 'disadvantage']"
+                            :key="'ally-mode-' + m"
+                            type="button"
+                            @click="monsterRollMode = m"
+                            class="px-2 py-1 rounded-md transition cursor-pointer"
+                            :class="
+                                monsterRollMode === m
+                                    ? m === 'advantage'
+                                        ? 'bg-emerald-500/25 text-emerald-300'
+                                        : m === 'disadvantage'
+                                          ? 'bg-rose-500/25 text-rose-300'
+                                          : 'bg-amber-500/25 text-amber-300'
+                                    : 'text-slate-400 hover:text-slate-200'
+                            "
+                        >
+                            {{ m === 'normal' ? t('dice.modeNormal') : m === 'advantage' ? t('dice.modeAdv') : t('dice.modeDis') }}
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        :disabled="advancing"
+                        @click="endActiveAllyTurn"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45"
+                    >
+                        <span>{{ t('combat.endTurnBtn') }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="advancing"
+                        @click="skipActiveAllyTurn"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold transition cursor-pointer disabled:opacity-45"
+                    >
+                        <span>{{ t('combat.skipTurnBtn') }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Target Selector -->
+            <div class="flex flex-wrap items-center gap-2">
+                <label class="text-[11px] font-semibold text-slate-300 shrink-0">
+                    {{ t('combat.selectTargetLabel') }}:
+                </label>
+                <select
+                    v-model="allyTargetId"
+                    class="fantasy-input px-3 py-1.5 rounded-xl text-xs min-w-[180px]"
+                >
+                    <option :value="null" disabled>{{ t('combat.noTargetOption') }}</option>
+                    <optgroup v-if="allyEnemyTargets.length > 0" :label="t('combat.dmTargetGroupMonsters')">
+                        <option
+                            v-for="foe in allyEnemyTargets"
+                            :key="'af-' + foe.id"
+                            :value="foe.id"
+                        >
+                            {{ displayName(foe) }} ({{ statusLabel(foe.hp_status) }}{{ foe.hp_current !== null ? ` • ${foe.hp_current}/${foe.hp_max}` : '' }})
+                        </option>
+                    </optgroup>
+                    <optgroup v-if="allyFriendlyTargets.length > 0" :label="t('allies.targetGroupAllies')">
+                        <option
+                            v-for="fr in allyFriendlyTargets"
+                            :key="'al-' + fr.id"
+                            :value="fr.id"
+                        >
+                            {{ displayName(fr) }}{{ fr.hp_current !== null ? ` (${fr.hp_current}/${fr.hp_max})` : '' }}
+                        </option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <!-- Ally Action Buttons + Ad-Hoc Toggle -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    v-for="(act, aIdx) in activeCombatant.actions || []"
+                    :key="`ally-act-${aIdx}`"
+                    type="button"
+                    :disabled="applyingDamage || !allyTargetId"
+                    @click="executeAllyAction(activeCombatant, act)"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-45"
+                    :class="
+                        inferActionRollType(act) === 'heal'
+                            ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-400/50 text-emerald-200 hover:text-slate-950'
+                            : 'bg-teal-500/15 hover:bg-teal-500 border-teal-400/50 text-teal-200 hover:text-slate-950'
+                    "
+                >
+                    <AppIcon :name="inferActionRollType(act) === 'heal' ? 'heart' : 'sword'" icon-class="w-3.5 h-3.5" />
+                    <span>{{ localizeItemName(act) || act.name }}</span>
+                    <span dir="ltr" class="font-mono text-[10px] opacity-90 inline-block">
+                        {{ act.hit_bonus !== null && act.hit_bonus !== undefined ? `(${Number(act.hit_bonus) >= 0 ? '+' : ''}${act.hit_bonus}${act.damage_dice ? ` · ${act.damage_dice}` : ''})` : act.damage_dice ? `(${act.damage_dice})` : '' }}
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="allyAdHocOpen = !allyAdHocOpen"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer"
+                    :class="
+                        allyAdHocOpen
+                            ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200'
+                    "
+                >
+                    <AppIcon :name="allyAdHocOpen ? 'x' : 'plus'" icon-class="w-3.5 h-3.5" />
+                    <span>{{ t('allies.adHocBtn') }}</span>
+                </button>
+            </div>
+
+            <!-- Inline Ad-Hoc Ally Action Form -->
+            <form
+                v-if="!activeCombatant.actions || activeCombatant.actions.length === 0 || allyAdHocOpen"
+                @submit.prevent="rollAllyAdHoc(activeCombatant)"
+                class="rounded-xl bg-slate-950/75 border border-emerald-500/30 p-3 grid grid-cols-2 sm:grid-cols-6 gap-2 items-end"
+            >
+                <div class="col-span-2 sm:col-span-2 space-y-1">
+                    <label class="block text-[10px] text-slate-400">{{ t('combat.adHocNameLabel') }}</label>
+                    <input
+                        v-model.trim="allyAdHocForm.name"
+                        type="text"
+                        dir="auto"
+                        :placeholder="t('combat.adHocNamePlaceholder')"
+                        class="fantasy-input w-full px-2.5 py-1.5 rounded-lg text-xs"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] text-slate-400">{{ t('allies.rollTypeLabel') }}</label>
+                    <select v-model="allyAdHocForm.roll_type" class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs">
+                        <option value="attack">{{ t('combat.outcomeHit') }}</option>
+                        <option value="heal">{{ t('combat.outcomeHeal') }}</option>
+                        <option value="damage">{{ t('equipment.damageLabel') }}</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] text-slate-400">{{ t('combat.adHocAtkBonusLabel') }}</label>
+                    <input
+                        v-model.number="allyAdHocForm.hit_bonus"
+                        type="number"
+                        dir="ltr"
+                        :disabled="allyAdHocForm.roll_type !== 'attack'"
+                        class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono text-center disabled:opacity-45"
+                    />
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] text-slate-400">{{ t('combat.adHocDamageLabel') }}</label>
+                    <input
+                        v-model.trim="allyAdHocForm.damage_dice"
+                        type="text"
+                        dir="ltr"
+                        :placeholder="t('combat.adHocDamagePlaceholder')"
+                        class="fantasy-input w-full px-2 py-1.5 rounded-lg text-xs font-mono"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    :disabled="applyingDamage || !allyTargetId"
+                    class="col-span-2 sm:col-span-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer disabled:opacity-45"
+                >
+                    {{ t('combat.adHocRollBtn') }}
+                </button>
+            </form>
+        </div>
+
         <!-- DM Edit Combatant Modal -->
         <Teleport to="body">
             <div
@@ -1381,6 +1582,160 @@ const adHocForm = reactive({
     damage_type: '',
     save_to_monster: false,
 });
+
+const allyTargetId = ref(null);
+const allyAdHocOpen = ref(false);
+const allyAdHocForm = reactive({
+    name: '',
+    roll_type: 'attack',
+    hit_bonus: 0,
+    damage_dice: '1d8+2',
+    damage_type: '',
+});
+
+const isActiveAlly = computed(() =>
+    Boolean(activeCombatant.value && activeCombatant.value.role === 'ally')
+);
+
+const canControlActiveAlly = computed(() => {
+    if (!isActiveAlly.value) return false;
+    if (props.isDm) return true;
+    const ownerUserId = activeCombatant.value?.owner_user_id;
+    if (ownerUserId != null && currentUser.value?.id != null) {
+        return Number(ownerUserId) === Number(currentUser.value.id);
+    }
+    // Legacy unowned ally fallback
+    return ownerUserId == null && activeCombatant.value?.owner_sheet_id == null;
+});
+
+const allyEnemyTargets = computed(() => combatants.value.filter((c) => c.is_monster));
+const allyFriendlyTargets = computed(() => combatants.value.filter((c) => !c.is_monster));
+
+watch(
+    () => [activeCombatantId.value, allyEnemyTargets.value.length, allyFriendlyTargets.value.length],
+    () => {
+        allyAdHocOpen.value = false;
+        const all = [...allyEnemyTargets.value, ...allyFriendlyTargets.value];
+        if (!all.some((u) => u.id === allyTargetId.value)) {
+            const standingFoe = allyEnemyTargets.value.find((u) => (u.hp_current ?? 1) > 0);
+            allyTargetId.value = (standingFoe || allyEnemyTargets.value[0] || allyFriendlyTargets.value[0])?.id ?? null;
+        }
+    },
+    { immediate: true }
+);
+
+const executeAllyAction = async (attacker, action) => {
+    if (!canControlActiveAlly.value || applyingDamage.value || !allyTargetId.value) return;
+    const target = combatants.value.find((u) => u.id === allyTargetId.value);
+    if (!target) return;
+
+    const actionName = localizeItemName(action) || action.name;
+    const actorName = displayName(attacker);
+    const rollType = inferActionRollType(action);
+    const isAttackRoll = rollType === 'attack';
+
+    let natural = null;
+    let rolls = [];
+    let hitTotal = null;
+    let bonus = 0;
+
+    if (isAttackRoll) {
+        bonus = Number(action.hit_bonus) || 0;
+        const use2 = monsterRollMode.value !== 'normal';
+        rolls = use2 ? [randomDie(20), randomDie(20)] : [randomDie(20)];
+        natural =
+            monsterRollMode.value === 'advantage'
+                ? Math.max(...rolls)
+                : monsterRollMode.value === 'disadvantage'
+                  ? Math.min(...rolls)
+                  : rolls[0];
+        hitTotal = natural + bonus;
+    }
+
+    const normalDmg =
+        rollType !== 'utility' && action.damage_dice ? rollDamageOrFlat(action.damage_dice) : null;
+    const critExtra =
+        isAttackRoll && normalDmg && !normalDmg.isFlat
+            ? rollDiceExpression(action.damage_dice, { isCrit: false })
+            : null;
+    const critTotal =
+        normalDmg && critExtra
+            ? Math.max(0, normalDmg.total + critExtra.rolls.reduce((s, v) => s + v, 0))
+            : normalDmg
+              ? normalDmg.total
+              : 0;
+
+    const actionType = ['action', 'bonus', 'reaction'].includes(action.type) ? action.type : 'action';
+    applyingDamage.value = true;
+    try {
+        const payload = {
+            actor_name: actorName,
+            target_id: target.id,
+            action_name: actionName,
+            action_type: actionType,
+            roll_type: rollType,
+            advantage_state: monsterRollMode.value,
+            attack_natural_d20: natural,
+            attack_bonus: isAttackRoll ? bonus : null,
+            attack_total: hitTotal,
+            damage_total: normalDmg ? normalDmg.total : 0,
+            crit_damage_total: critTotal,
+            damage_dice: rollType !== 'utility' ? action.damage_dice || null : null,
+            damage_type: rollType === 'heal' ? 'healing' : action.damage_type || null,
+            formula: isAttackRoll
+                ? `1d20 [${rolls.join(', ')}]${bonus >= 0 ? ` + ${bonus}` : ` - ${Math.abs(bonus)}`}${normalDmg ? ` | ${normalDmg.formula}` : ''}`
+                : normalDmg?.formula || action.description || '',
+        };
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/draft-action`, payload);
+        applyPayload(data);
+        toast?.success(t('combat.actionDraftedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.draftError'));
+    } finally {
+        applyingDamage.value = false;
+    }
+};
+
+const rollAllyAdHoc = async (attacker) => {
+    const actionName = String(allyAdHocForm.name || '').trim() || t('combat.adHocNamePlaceholder');
+    await executeAllyAction(attacker, {
+        name: actionName,
+        type: 'action',
+        roll_type: allyAdHocForm.roll_type,
+        hit_bonus: allyAdHocForm.roll_type === 'attack' ? Number(allyAdHocForm.hit_bonus) || 0 : null,
+        damage_dice: String(allyAdHocForm.damage_dice || '').trim() || null,
+        damage_type: allyAdHocForm.roll_type === 'heal' ? 'healing' : allyAdHocForm.damage_type || null,
+    });
+};
+
+const endActiveAllyTurn = async () => {
+    if (advancing.value || !canControlActiveAlly.value) return;
+    advancing.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/end-turn`);
+        applyPayload(data);
+        emit('hp-updated');
+        toast?.success(t('combat.turnCommittedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.endTurnError'));
+    } finally {
+        advancing.value = false;
+    }
+};
+
+const skipActiveAllyTurn = async () => {
+    if (advancing.value || !canControlActiveAlly.value) return;
+    advancing.value = true;
+    try {
+        const { data } = await api.post(`/campaigns/${props.campaignId}/combat/skip-turn`);
+        applyPayload(data);
+        toast?.info(t('combat.turnSkippedToast'));
+    } catch (err) {
+        toast?.error(translateApiMessage(err.response?.data?.message, 'combat.skipTurnError'));
+    } finally {
+        advancing.value = false;
+    }
+};
 
 const getHpStep = (unitId) => {
     const val = hpStepMap[unitId];

@@ -1734,9 +1734,18 @@ class CampaignCombatController extends Controller
             return true;
         }
 
-        return $combatant->role === 'ally'
-            && $combatant->ownerSheet
-            && (int) $combatant->ownerSheet->user_id === (int) $user->id;
+        if ($combatant->role === 'ally') {
+            if ($combatant->ownerSheet && (int) $combatant->ownerSheet->user_id === (int) $user->id) {
+                return true;
+            }
+            // Legacy fallback: allow any campaign member to control an unowned ally row
+            if ($combatant->owner_sheet_id === null && $combatant->character_sheet_id === null) {
+                $combatant->loadMissing('combat.campaign');
+                return (bool) $combatant->combat?->campaign?->isMember($user);
+            }
+        }
+
+        return false;
     }
 
     private function resolveActiveCombatant(CampaignCombat $combat): ?CampaignCombatant

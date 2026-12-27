@@ -1909,6 +1909,10 @@ export default {
         skipTurnLabel: 'HP tracking only (skip turn)',
         addBtn: 'Add Ally',
         addedToast: 'Ally added to combat!',
+        controlBarTitle: '{name} — Ally Actions',
+        targetGroupAllies: 'Allies & Self',
+        adHocBtn: '+ Ad-Hoc Attack / Roll',
+        rollTypeLabel: 'Roll Type',
     },
 
     features: {

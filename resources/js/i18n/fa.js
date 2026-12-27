@@ -1909,6 +1909,10 @@ export default {
         skipTurnLabel: 'فقط پیگیری جان (رد شدن از نوبت)',
         addBtn: 'افزودن همراه',
         addedToast: 'همراه به نبرد اضافه شد!',
+        controlBarTitle: '{name} — اکشن‌های همراه',
+        targetGroupAllies: 'متحدان و خود',
+        adHocBtn: '+ حمله / رول سفارشی',
+        rollTypeLabel: 'نوع رول',
     },
 
     features: {
