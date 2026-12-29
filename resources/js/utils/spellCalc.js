@@ -124,6 +124,141 @@ export const normalizePactMagic = (rawPact) => {
     return { max, slot_level: slotLevel, used };
 };
 
+export const resolveEffectivePactMagic = (
+    spellbook,
+    classEntries = [],
+    fallbackClass = '',
+    fallbackLevel = 1
+) => {
+    const stored = spellbook?.pact_magic;
+    if (stored && Number(stored.max) > 0) {
+        return normalizePactMagic(stored);
+    }
+
+    let entries = Array.isArray(classEntries) ? classEntries : [];
+    if (entries.length === 0 && typeof fallbackClass === 'string' && /warlock/i.test(fallbackClass)) {
+        const match = fallbackClass.match(/warlock\s*(\d+)/i);
+        const warlockLvl = match
+            ? Math.max(1, Math.min(20, Number(match[1]) || 1))
+            : Math.max(1, Math.min(20, Number(fallbackLevel) || 1));
+        entries = [{ classId: 'warlock', level: warlockLvl }];
+    }
+
+    if (entries.length > 0) {
+        const derived = calculateSpellSlots(entries)?.pactMagic;
+        if (derived && derived.slots > 0) {
+            const max = Math.max(0, Math.min(4, Number(derived.slots) || 0));
+            const slotLevel = Math.max(1, Math.min(5, Number(derived.slotLevel) || 1));
+            const used = Math.max(0, Math.min(max, Number(stored?.used) || 0));
+            return { max, slot_level: slotLevel, used };
+        }
+    }
+
+    return { max: 0, slot_level: 1, used: 0 };
+};
+
+export const canCastSpellWithPact = (baseLevel, pactState) => {
+    const lvl = Math.max(0, Number(baseLevel) || 0);
+    const max = Math.max(0, Number(pactState?.max) || 0);
+    const slotLevel = Math.max(0, Number(pactState?.slot_level) || 0);
+    const used = Math.max(0, Number(pactState?.used) || 0);
+    return lvl >= 1 && max > 0 && lvl <= slotLevel && max - used > 0;
+};
+
+export const resolveSpellSlotUsage = ({
+    baseLevel,
+    requestedLevel = null,
+    slotsMap = null,
+    pactState = null,
+    preferPact = false,
+} = {}) => {
+    const base = Math.max(0, Number(baseLevel) || 0);
+    if (base === 0) {
+        return {
+            canCast: true,
+            source: null,
+            effectiveCastLevel: 0,
+            max: 0,
+            left: 0,
+            isPact: false,
+        };
+    }
+
+    const req = Math.max(base, Math.min(9, Number(requestedLevel ?? base) || base));
+    const std = slotsMap?.[String(req)];
+    const stdMax = Math.max(0, Number(std?.max) || 0);
+    const stdLeft = Math.max(0, stdMax - (Number(std?.used) || 0));
+
+    const pactMax = Math.max(0, Number(pactState?.max) || 0);
+    const pactLevel = Math.max(0, Number(pactState?.slot_level) || 0);
+    const pactLeft = Math.max(0, pactMax - (Number(pactState?.used) || 0));
+    const pactEligible = pactMax > 0 && req <= pactLevel;
+
+    if (preferPact && pactEligible && pactLeft > 0) {
+        return {
+            canCast: true,
+            source: 'pact',
+            effectiveCastLevel: pactLevel,
+            max: pactMax,
+            left: pactLeft,
+            isPact: true,
+        };
+    }
+
+    if (stdLeft > 0) {
+        return {
+            canCast: true,
+            source: 'standard',
+            effectiveCastLevel: req,
+            max: stdMax,
+            left: stdLeft,
+            isPact: false,
+        };
+    }
+
+    if (pactEligible && pactLeft > 0) {
+        return {
+            canCast: true,
+            source: 'pact',
+            effectiveCastLevel: pactLevel,
+            max: pactMax,
+            left: pactLeft,
+            isPact: true,
+        };
+    }
+
+    if (stdMax > 0) {
+        return {
+            canCast: false,
+            source: 'standard',
+            effectiveCastLevel: req,
+            max: stdMax,
+            left: 0,
+            isPact: false,
+        };
+    }
+
+    if (pactEligible) {
+        return {
+            canCast: false,
+            source: 'pact',
+            effectiveCastLevel: pactLevel,
+            max: pactMax,
+            left: 0,
+            isPact: true,
+        };
+    }
+
+    return {
+        canCast: false,
+        source: null,
+        effectiveCastLevel: req,
+        max: 0,
+        left: 0,
+        isPact: false,
+    };
+};
+
 export const inferDefaultCastingAbilityFromClasses = (classEntries = [], fallbackClass = '') => {
     if (Array.isArray(classEntries) && classEntries.length > 0) {
         const sorted = [...classEntries]

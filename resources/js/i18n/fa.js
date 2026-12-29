@@ -953,6 +953,7 @@ export default {
         healingLabel: 'درمان',
         castBtn: 'اجرا (Cast)',
         castRollBtn: 'اجرا / تاس',
+        castPactBtn: 'اجرا (پیمان L{level})',
         removeTitle: 'حذف اسپل',
         addToSpellbookBtn: 'افزودن به دفتر اسپل',
         addedToast: '«{name}» به دفتر اسپل اضافه شد.',

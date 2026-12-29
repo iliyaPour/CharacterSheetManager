@@ -1538,6 +1538,8 @@ import {
     getDefaultSpellSlots,
     inferHitDieSides,
     normalizeSpellbook,
+    resolveEffectivePactMagic,
+    resolveSpellSlotUsage,
     syncSpellSlotsFromClasses,
     calculateSpellcastingStats,
     calculateSpellEffects,
@@ -2320,13 +2322,14 @@ const syncSlotsFromClasses = () => {
 const togglePactSlotPip = (pipIdx) => {
     if (!canEdit.value || !form.data.spellbook) return;
     if (!form.data.spellbook.pact_magic || Number(form.data.spellbook.pact_magic.max) <= 0) {
-        const calc = calculateSpellSlots(form.data.classes || []);
-        if (calc.pactMagic) {
-            form.data.spellbook.pact_magic = {
-                max: calc.pactMagic.slots,
-                slot_level: calc.pactMagic.slotLevel,
-                used: 0,
-            };
+        const resolved = resolveEffectivePactMagic(
+            form.data.spellbook,
+            form.data.classes,
+            form.class,
+            form.level
+        );
+        if (resolved.max > 0) {
+            form.data.spellbook.pact_magic = { ...resolved };
         }
     }
     const pact = form.data.spellbook.pact_magic;
@@ -3391,36 +3394,48 @@ const castSpell = async (payload) => {
     const baseLevel = Math.max(0, Number(spell?.level) || 0);
     const asRitual = Boolean(payload?.asRitual) && Boolean(spell?.ritual);
     const isFree = baseLevel === 0 || Boolean(spell?.at_will) || Boolean(spell?.free_cast) || asRitual;
-    const effectiveLevel =
+    const requestedLevel =
         baseLevel === 0 ? 0 : Math.max(baseLevel, Math.min(9, Number(payload?.castLevel ?? baseLevel) || baseLevel));
 
     const spellActionType = resolveSpellActionType(spell);
     const isPrimaryCombatAction = isMyCombatTurn.value && spellActionType === 'action';
     if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
 
-    // Zero-slot cast guard for leveled spells (runs BEFORE dice roll, slot deduction, concentration, or combat draft)
-    let deductSource = null;
-    if (canEdit.value && !isFree && effectiveLevel >= 1) {
-        const stdSlot = form.data.spellbook?.slots?.[String(effectiveLevel)];
-        const stdLeft = stdSlot ? Math.max(0, (Number(stdSlot.max) || 0) - (Number(stdSlot.used) || 0)) : 0;
-        const pact = form.data.spellbook?.pact_magic;
-        const pactMax = Number(pact?.max) || 0;
-        const pactLvl = Number(pact?.slot_level) || 0;
-        const pactLeft = Math.max(0, pactMax - (Number(pact?.used) || 0));
+    const pactState = resolveEffectivePactMagic(
+        form.data.spellbook,
+        form.data.classes,
+        form.class,
+        form.level
+    );
+    const slotResolution = isFree
+        ? { canCast: true, source: null, effectiveCastLevel: requestedLevel, max: 0, left: 0, isPact: false }
+        : resolveSpellSlotUsage({
+              baseLevel,
+              requestedLevel,
+              slotsMap: form.data.spellbook?.slots,
+              pactState,
+              preferPact: Boolean(payload?.usePactSlot),
+          });
 
-        if (payload?.usePactSlot && pactMax > 0 && effectiveLevel === pactLvl && pactLeft > 0) {
-            deductSource = 'pact';
-        } else if (stdLeft > 0) {
-            deductSource = 'standard';
-        } else if (pactMax > 0 && effectiveLevel === pactLvl && pactLeft > 0) {
-            deductSource = 'pact';
-        } else {
-            toast?.warning(t('spells.noSlotsWarningToast', { level: effectiveLevel }));
-            return;
-        }
+    const effectiveLevel = slotResolution.effectiveCastLevel;
+    const deductSource = canEdit.value && !isFree && baseLevel >= 1 ? slotResolution.source : null;
+
+    // Zero-slot cast guard for leveled spells (runs BEFORE dice roll, slot deduction, concentration, or combat draft)
+    if (canEdit.value && !isFree && baseLevel >= 1 && !slotResolution.canCast) {
+        toast?.warning(t('spells.noSlotsWarningToast', { level: effectiveLevel }));
+        return;
     }
 
-    if (canEdit.value && deductSource === 'pact' && form.data.spellbook?.pact_magic) {
+    const totalLvl = Math.max(1, Number(form.level) || 1);
+    const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel, totalLvl, form.data);
+
+    // Ensure Fight Mode attack target is selected before spending any slot or setting concentration
+    if (isPrimaryCombatAction && effects.hasAttackRoll && !requireCombatTargetForAttack()) return;
+
+    if (canEdit.value && deductSource === 'pact' && form.data.spellbook) {
+        if (!form.data.spellbook.pact_magic || Number(form.data.spellbook.pact_magic.max) <= 0) {
+            form.data.spellbook.pact_magic = { ...pactState };
+        }
         form.data.spellbook.pact_magic.used = Math.min(
             Number(form.data.spellbook.pact_magic.max) || 0,
             (Number(form.data.spellbook.pact_magic.used) || 0) + 1
@@ -3497,13 +3512,8 @@ const castSpell = async (payload) => {
         }
     }
 
-    const totalLvl = Math.max(1, Number(form.level) || 1);
-    const effects = calculateSpellEffects(spell, spellStats.value, effectiveLevel, totalLvl, form.data);
-
     // 1. Spell Attack (+ optional paired damage rolled together in a single card)
     if (effects.hasAttackRoll) {
-        if (isPrimaryCombatAction && !requireCombatTargetForAttack()) return;
-
         const attackEntry = createRollEntry(
             nextRollId++,
             { kind: 'spell_attack', spell },

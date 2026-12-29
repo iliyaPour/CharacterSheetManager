@@ -446,7 +446,7 @@ import SpellCard from './SpellCard.vue';
 import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
 import { isSpellNew } from '../utils/newUnlocks';
-import { CASTING_ABILITIES } from '../utils/spellCalc';
+import { CASTING_ABILITIES, resolveEffectivePactMagic } from '../utils/spellCalc';
 import { calculateSpellSlots } from '../data/yadollahClasses';
 
 const { t, localizeItemName } = useI18n();
@@ -504,25 +504,14 @@ const casterMeta = computed(() => {
     return calculateSpellSlots(classes);
 });
 
-const pactSlotState = computed(() => {
-    const stored = props.data.spellbook?.pact_magic;
-    if (stored && Number(stored.max) > 0) {
-        return {
-            max: Number(stored.max) || 0,
-            slot_level: Number(stored.slot_level) || 1,
-            used: Math.max(0, Number(stored.used) || 0),
-        };
-    }
-    const derived = casterMeta.value?.pactMagic;
-    if (derived && derived.slots > 0) {
-        return {
-            max: derived.slots,
-            slot_level: derived.slotLevel,
-            used: Math.min(derived.slots, Math.max(0, Number(stored?.used) || 0)),
-        };
-    }
-    return { max: 0, slot_level: 1, used: 0 };
-});
+const pactSlotState = computed(() =>
+    resolveEffectivePactMagic(
+        props.data.spellbook,
+        props.data.classes,
+        props.sheetProxy?.class || props.data.spellbook?.spellcasting_class || '',
+        props.totalLevel
+    )
+);
 
 const isConcentratingOn = (spell) => {
     const active = props.data.spellbook?.active_concentration;
@@ -586,6 +575,15 @@ const slotBadgeForLevel = (lvl) => {
     const pact = pactSlotState.value;
 
     if (stdMax > 0) {
+        if (stdLeft <= 0 && pact.max > 0 && lvl <= pact.slot_level) {
+            const pactLeft = Math.max(0, pact.max - pact.used);
+            if (pactLeft > 0) {
+                return {
+                    text: `${stdLeft} / ${stdMax} · ${t('spells.pactTag')} L${pact.slot_level} (${pactLeft}/${pact.max})`,
+                    cls: 'bg-violet-500/20 border-violet-400/45 text-violet-200',
+                };
+            }
+        }
         return {
             text: `${stdLeft} / ${stdMax}`,
             cls:

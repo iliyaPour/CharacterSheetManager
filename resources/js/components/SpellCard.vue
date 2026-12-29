@@ -312,33 +312,51 @@
                 <button
                     type="button"
                     :disabled="isSlotBlocked || (primaryActionLocked && !isBonusOrReaction)"
-                    @click="$emit('cast', { spell, castLevel: selectedCastLevel, usePactSlot: isSelectedUsingPact })"
+                    @click="$emit('cast', { spell, castLevel: effectiveSelectedCastLevel, usePactSlot: isSelectedUsingPact })"
                     class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                     :class="
                         isSlotBlocked
                             ? 'bg-slate-900 border-rose-500/30 text-rose-300/80'
-                            : effects.isHealing
-                              ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-500/40 text-emerald-300 hover:text-slate-950'
-                              : 'bg-amber-500/15 hover:bg-amber-500 border-amber-500/40 text-amber-300 hover:text-slate-950'
+                            : isSelectedUsingPact && !isFreeSpell
+                              ? 'bg-violet-500/20 hover:bg-violet-500 border-violet-400/50 text-violet-200 hover:text-slate-950'
+                              : effects.isHealing
+                                ? 'bg-emerald-500/15 hover:bg-emerald-500 border-emerald-500/40 text-emerald-300 hover:text-slate-950'
+                                : 'bg-amber-500/15 hover:bg-amber-500 border-amber-500/40 text-amber-300 hover:text-slate-950'
                     "
                 >
                     <AppIcon :name="effects.isHealing ? 'heart' : 'sparkles'" icon-class="w-3.5 h-3.5" />
-                    <span>
-                        {{
-                            isSlotBlocked
-                                ? t('spells.noSlotsRemainingBtn')
-                                : effects.parsedDice || effects.isFixedHeal
-                                  ? t('spells.castRollBtn')
-                                  : t('spells.castBtn')
-                        }}
-                    </span>
-                    <span
-                        v-if="!isSlotBlocked && !spell.at_will && !spell.free_cast && baseLevel >= 1 && selectedRemainingSlots !== null"
-                        dir="ltr"
-                        class="font-mono text-[11px] tabular-nums inline-block opacity-85"
-                    >
-                        ({{ selectedRemainingSlots }}/{{ selectedMaxSlots }}{{ isSelectedUsingPact ? ` ${t('spells.pactTag')}` : '' }})
-                    </span>
+                    <template v-if="isSlotBlocked">
+                        <span>{{ t('spells.noSlotsRemainingBtn') }}</span>
+                    </template>
+                    <template v-else-if="!isFreeSpell && isSelectedUsingPact">
+                        <span>{{ t('spells.castBtn') }}</span>
+                        <span dir="ltr" class="font-mono text-[11px] font-extrabold inline-block">
+                            ({{ t('spells.pactTag') }} L{{ effectiveSelectedCastLevel }})
+                        </span>
+                        <span
+                            v-if="selectedRemainingSlots !== null"
+                            dir="ltr"
+                            class="font-mono text-[11px] tabular-nums inline-block opacity-85"
+                        >
+                            · {{ selectedRemainingSlots }}/{{ selectedMaxSlots }}
+                        </span>
+                    </template>
+                    <template v-else>
+                        <span>
+                            {{
+                                effects.parsedDice || effects.isFixedHeal
+                                    ? t('spells.castRollBtn')
+                                    : t('spells.castBtn')
+                            }}
+                        </span>
+                        <span
+                            v-if="!isFreeSpell && baseLevel >= 1 && selectedRemainingSlots !== null"
+                            dir="ltr"
+                            class="font-mono text-[11px] tabular-nums inline-block opacity-85"
+                        >
+                            ({{ selectedRemainingSlots }}/{{ selectedMaxSlots }})
+                        </span>
+                    </template>
                 </button>
 
                 <button
@@ -361,7 +379,7 @@ import { ref, computed, watch } from 'vue';
 import AppIcon from './AppIcon.vue';
 import NewUnlockBadge from './NewUnlockBadge.vue';
 import { useI18n } from '../composables/useI18n';
-import { calculateSpellEffects } from '../utils/spellCalc';
+import { calculateSpellEffects, resolveSpellSlotUsage } from '../utils/spellCalc';
 
 const { isRtl, t, localizeDamageType } = useI18n();
 
@@ -423,7 +441,9 @@ const initialCastLevel = () => {
     const base = Math.max(0, Number(props.spell?.level) || 0);
     if (base >= 1 && pactMax.value > 0 && base <= pactLevel.value) {
         const std = props.slotsMap?.[String(base)];
-        if (!std || Number(std.max) <= 0) {
+        const stdMax = Number(std?.max) || 0;
+        const stdLeft = Math.max(0, stdMax - (Number(std?.used) || 0));
+        if (stdMax <= 0 || (stdLeft <= 0 && pactLeft.value > 0)) {
             return pactLevel.value;
         }
     }
@@ -454,7 +474,7 @@ const spellDescriptionDir = computed(() => {
     return 'ltr';
 });
 
-watch([baseLevel, pactLevel], () => {
+watch([baseLevel, pactLevel, pactMax], () => {
     selectedCastLevel.value = initialCastLevel();
 });
 
@@ -465,30 +485,23 @@ const upcastLevels = computed(() => {
     return out;
 });
 
-const slotStateAt = (lvl) => {
-    const std = props.slotsMap?.[String(lvl)];
-    const stdMax = Number(std?.max) || 0;
-    const stdLeft = Math.max(0, stdMax - (Number(std?.used) || 0));
-    const pactEligible = pactMax.value > 0 && lvl === pactLevel.value;
-    const usePact = pactEligible && (stdMax <= 0 || (stdLeft <= 0 && pactLeft.value > 0));
-    if (usePact) {
-        return { max: pactMax.value, left: pactLeft.value, isPact: true };
-    }
-    if (stdMax > 0) {
-        return { max: stdMax, left: stdLeft, isPact: false };
-    }
-    if (pactEligible) {
-        return { max: pactMax.value, left: pactLeft.value, isPact: true };
-    }
-    return { max: 0, left: 0, isPact: false };
-};
+const slotStateAt = (lvl) =>
+    resolveSpellSlotUsage({
+        baseLevel: baseLevel.value,
+        requestedLevel: lvl,
+        slotsMap: props.slotsMap,
+        pactState: props.pactMagic,
+    });
 
-const isSelectedUsingPact = computed(() => slotStateAt(selectedCastLevel.value).isPact);
-const selectedMaxSlots = computed(() => slotStateAt(selectedCastLevel.value).max);
+const selectedSlotState = computed(() => slotStateAt(selectedCastLevel.value));
+const isSelectedUsingPact = computed(() => selectedSlotState.value.isPact);
+const effectiveSelectedCastLevel = computed(() =>
+    baseLevel.value === 0 ? 0 : selectedSlotState.value.effectiveCastLevel
+);
+const selectedMaxSlots = computed(() => selectedSlotState.value.max);
 const selectedRemainingSlots = computed(() => {
     if (baseLevel.value < 1) return null;
-    const st = slotStateAt(selectedCastLevel.value);
-    return st.max > 0 ? st.left : 0;
+    return selectedSlotState.value.max > 0 ? selectedSlotState.value.left : 0;
 });
 
 const isFreeSpell = computed(
@@ -496,7 +509,7 @@ const isFreeSpell = computed(
 );
 
 const isSlotBlocked = computed(
-    () => props.canEdit && !isFreeSpell.value && (selectedRemainingSlots.value ?? 0) <= 0
+    () => props.canEdit && !isFreeSpell.value && !selectedSlotState.value.canCast
 );
 
 const alternateAvailableSlot = computed(() => {
@@ -504,7 +517,9 @@ const alternateAvailableSlot = computed(() => {
     for (let lvl = Math.max(1, baseLevel.value); lvl <= 9; lvl++) {
         if (lvl === selectedCastLevel.value) continue;
         const st = slotStateAt(lvl);
-        if (st.left > 0) return { level: lvl, left: st.left, isPact: st.isPact };
+        if (st.canCast && st.left > 0) {
+            return { level: st.effectiveCastLevel, left: st.left, isPact: st.isPact };
+        }
     }
     return null;
 });
@@ -512,14 +527,18 @@ const alternateAvailableSlot = computed(() => {
 const slotSummaryText = (lvl) => {
     const st = slotStateAt(lvl);
     if (st.max <= 0) return '';
-    return st.isPact ? ` (${st.left}/${st.max} ${t('spells.pactTag')})` : ` (${st.left}/${st.max})`;
+    if (st.isPact) {
+        const upcastArrow = lvl < st.effectiveCastLevel ? ` → L${st.effectiveCastLevel}` : '';
+        return `${upcastArrow} (${st.left}/${st.max} ${t('spells.pactTag')})`;
+    }
+    return ` (${st.left}/${st.max})`;
 };
 
 const effects = computed(() =>
     calculateSpellEffects(
         props.spell,
         props.spellStats,
-        selectedCastLevel.value,
+        effectiveSelectedCastLevel.value,
         props.totalLevel,
         props.sheetData
     )

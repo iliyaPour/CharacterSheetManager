@@ -953,6 +953,7 @@ export default {
         healingLabel: 'Healing',
         castBtn: 'Cast',
         castRollBtn: 'Cast / Roll',
+        castPactBtn: 'Cast (Pact L{level})',
         removeTitle: 'Remove spell',
         addToSpellbookBtn: 'Add to Spellbook',
         addedToast: 'Added "{name}" to spellbook.',
