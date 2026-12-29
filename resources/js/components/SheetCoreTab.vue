@@ -915,6 +915,12 @@
                                     {{ t('classSystem.resources.rage_damage') }} {{ res.badgeValue }}
                                 </span>
                                 <span
+                                    v-if="res.key === 'barbarian_rages' && data.rage_active"
+                                    class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/25 border border-rose-400/60 text-rose-100 font-bold"
+                                >
+                                    {{ t('classSystem.resources.rage_bps_tag') }}
+                                </span>
+                                <span
                                     v-else-if="res.badgeValue && res.key === 'artificer' || (res.badgeValue && res.key === 'infused_items')"
                                     class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold"
                                 >
@@ -935,8 +941,36 @@
                                 </span>
                             </div>
 
-                            <!-- Roll button / Unlimited badge / Counter -->
+                            <!-- Roll button / Rage Toggle / Unlimited badge / Counter -->
                             <div class="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    v-if="res.key === 'barbarian_rages' && canEdit"
+                                    type="button"
+                                    @click="emit('toggleRage', res)"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer"
+                                    :class="
+                                        data.rage_active
+                                            ? 'bg-rose-500 hover:bg-rose-400 border-rose-300 text-white shadow-[0_0_14px_-2px_rgba(244,63,94,0.8)]'
+                                            : 'bg-rose-500/15 hover:bg-rose-500/30 border-rose-500/40 text-rose-200'
+                                    "
+                                >
+                                    <AppIcon name="flame" icon-class="w-3 h-3" />
+                                    <span>
+                                        {{
+                                            data.rage_active
+                                                ? t('classSystem.resources.rage_on_btn')
+                                                : t('classSystem.resources.rage_off_btn')
+                                        }}
+                                    </span>
+                                    <span
+                                        v-if="data.rage_active && res.badgeValue"
+                                        dir="ltr"
+                                        class="font-mono text-[10px] inline-block opacity-95"
+                                    >
+                                        ({{ res.badgeValue }})
+                                    </span>
+                                </button>
+
                                 <span
                                     v-if="res.kind === 'unlimited'"
                                     class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold"
@@ -1247,6 +1281,40 @@
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <!-- Built-in 1-Click Monk Unarmed Strike -->
+                <div
+                    v-if="monkUnarmedStrike"
+                    class="rounded-xl bg-emerald-950/20 border border-emerald-500/35 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <span class="text-xs font-bold text-emerald-200">
+                            {{ t('classSystem.resources.unarmed_strike') }}
+                        </span>
+                        <span
+                            v-if="monkUnarmedStrike.isMagical"
+                            class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-200"
+                        >
+                            {{ t('classSystem.resources.ki_empowered_tag') }}
+                        </span>
+                        <span
+                            dir="ltr"
+                            class="text-[11px] font-mono text-slate-300 inline-block tabular-nums"
+                        >
+                            {{ monkUnarmedStrike.formattedAttack }} · {{ monkUnarmedStrike.damageFormula }}
+                        </span>
+                    </div>
+
+                    <button
+                        type="button"
+                        :disabled="primaryActionLocked"
+                        @click="emit('rollUnarmedStrike')"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 border border-emerald-400/50 text-emerald-200 hover:text-slate-950 text-[11px] font-bold transition cursor-pointer disabled:opacity-45 shrink-0"
+                    >
+                        <AppIcon name="d20" icon-class="w-3 h-3" />
+                        <span>{{ t('equipment.unifiedRollBtn') }}</span>
+                    </button>
                 </div>
 
                 <!-- Equipped Smart Weapons -->
@@ -1785,6 +1853,8 @@ const emit = defineEmits([
     'adjustItemCharge',
     'rechargeItem',
     'rollClassResource',
+    'toggleRage',
+    'rollUnarmedStrike',
     'useLayOnHands',
     'rollDivineSmite',
     'rollBreathWeapon',
@@ -2203,6 +2273,31 @@ const parsedHitDiceMax = computed(() => {
 const classResources = computed(() =>
     buildClassResources(props.data.classes || [], props.data.stats || {})
 );
+
+const monkUnarmedStrike = computed(() => {
+    const monkEntry = (props.data.classes || []).find(
+        (e) => String(e?.classId || '').toLowerCase() === 'monk'
+    );
+    if (!monkEntry) return null;
+    const monkLvl = Math.max(1, Math.min(20, Number(monkEntry.level) || 1));
+    const maRes = classResources.value.find((r) => r.key === 'martial_arts');
+    const maDie = maRes?.die || '1d4';
+    const mod = Math.max(
+        getAbilityModifier(props.data.stats?.str),
+        getAbilityModifier(props.data.stats?.dex)
+    );
+    const atkBonus = mod + (Number(props.profBonus) || 2);
+    const modStr = mod === 0 ? '' : mod > 0 ? `+${mod}` : `${mod}`;
+    return {
+        monkLvl,
+        die: maDie,
+        mod,
+        atkBonus,
+        formattedAttack: formatSignedModifier(atkBonus),
+        damageFormula: `${maDie}${modStr}`,
+        isMagical: monkLvl >= 6,
+    };
+});
 
 const ensureUsedMap = () => {
     if (!props.data.class_resources_used || typeof props.data.class_resources_used !== 'object') {

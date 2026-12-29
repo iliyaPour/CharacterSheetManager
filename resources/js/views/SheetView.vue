@@ -1184,6 +1184,8 @@
                     @adjust-item-charge="adjustItemCharge"
                     @recharge-item="rechargeItem"
                     @roll-class-resource="rollClassResource"
+                    @toggle-rage="toggleBarbarianRage"
+                    @roll-unarmed-strike="rollUnarmedStrike"
                     @use-lay-on-hands="useLayOnHands"
                     @roll-divine-smite="rollDivineSmite"
                     @roll-breath-weapon="rollBreathWeapon"
@@ -2072,6 +2074,7 @@ const executeLongRest = ({ fedAndHydrated = true, rechargeDawnItems = true } = {
     const max = Math.max(1, Number(form.data.hp.max) || 1);
     form.data.hp.current = max;
     form.data.hp.temp = 0;
+    form.data.rage_active = false;
 
     if (form.data.hit_dice) {
         form.data.hit_dice.spent = recovery.newSpentHitDice;
@@ -2737,6 +2740,107 @@ const applyPickedBackground = ({ background, appendTraits }) => {
     );
 };
 
+const toggleBarbarianRage = (res) => {
+    if (!canEdit.value) return;
+    if (form.data.rage_active) {
+        form.data.rage_active = false;
+        toast?.info(t('classSystem.resources.rage_ended_toast'));
+        scheduleCombatHpSync({ immediate: true });
+        return;
+    }
+
+    if (!form.data.class_resources_used || typeof form.data.class_resources_used !== 'object') {
+        form.data.class_resources_used = {};
+    }
+    const isUnlimited = res?.kind === 'unlimited';
+    const maxUses = Number(res?.max) || 0;
+    const used = Math.max(0, Number(form.data.class_resources_used.barbarian_rages) || 0);
+    if (!isUnlimited && maxUses > 0 && used >= maxUses) {
+        toast?.warning(t('classSystem.resources.rage_depleted_toast'));
+        return;
+    }
+
+    if (!isUnlimited && maxUses > 0) {
+        form.data.class_resources_used.barbarian_rages = used + 1;
+    }
+    form.data.rage_active = true;
+    const bonus = Math.max(2, parseInt(String(res?.badgeValue || '2').replace(/[^\d]/g, ''), 10) || 2);
+    toast?.success(t('classSystem.resources.rage_activated_toast', { bonus }));
+    scheduleCombatHpSync({ immediate: true });
+};
+
+const rollUnarmedStrike = async () => {
+    const monkEntry = (form.data.classes || []).find(
+        (e) => String(e?.classId || '').toLowerCase() === 'monk'
+    );
+    const monkLvl = monkEntry ? Math.max(1, Math.min(20, Number(monkEntry.level) || 1)) : 1;
+    const maRes = buildClassResources(form.data.classes || [], form.data.stats || {}).find(
+        (r) => r.key === 'martial_arts'
+    );
+    const maDie = maRes?.die || '1d4';
+    const parsed = parseDiceExpression(maDie);
+    if (!parsed) return;
+
+    const isPrimaryCombatAction = isMyCombatTurn.value;
+    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
+    if (isPrimaryCombatAction && !requireCombatTargetForAttack()) return;
+
+    const strMod = getAbilityModifier(form.data.stats?.str);
+    const dexMod = getAbilityModifier(form.data.stats?.dex);
+    const mod = Math.max(strMod, dexMod);
+    const atkBonus = mod + profBonus.value;
+    const isMagical = monkLvl >= 6;
+    const label = t('classSystem.resources.unarmed_strike');
+
+    const entry = createRollEntry(
+        nextRollId++,
+        { kind: 'custom_attack', label },
+        20,
+        atkBonus,
+        rollMode.value
+    );
+    const expr = `${parsed.count}d${parsed.sides}${mod === 0 ? '' : mod > 0 ? `+${mod}` : `-${Math.abs(mod)}`}`;
+    const dmgInfo = computeNormalAndCritDamage(expr, { isCrit: entry.isCrit });
+    if (dmgInfo.display) {
+        entry.pairedDamage = {
+            formula: dmgInfo.display.formula,
+            total: dmgInfo.display.total,
+            damageType: 'Bludgeoning',
+            isHealing: false,
+        };
+    }
+
+    if (isPrimaryCombatAction) {
+        commitSheetRoll(entry, { skipBroadcast: true });
+        const atkSign = atkBonus === 0 ? '' : atkBonus > 0 ? ` + ${atkBonus}` : ` - ${Math.abs(atkBonus)}`;
+        const formula = `1d20 [${entry.rolls.join(', ')}]${atkSign}${
+            dmgInfo.display ? ` | ${dmgInfo.display.formula} = ${dmgInfo.display.total}` : ''
+        }`;
+        await submitCombatDraft({
+            actor_name: form.name?.trim() || ownerName.value,
+            target_id: combatTargetId.value,
+            action_name: label,
+            action_type: 'action',
+            roll_type: 'attack',
+            is_weapon_attack: true,
+            advantage_state: advantageStateForPayload(),
+            attack_natural_d20: entry.natural,
+            attack_bonus: atkBonus,
+            attack_total: entry.total,
+            damage_total: dmgInfo.normal ? dmgInfo.normal.total : 0,
+            crit_damage_total: dmgInfo.critTotal,
+            damage_type: 'Bludgeoning',
+            is_magical: isMagical,
+            formula,
+            is_crit: entry.isCrit,
+            is_fumble: entry.isFumble,
+        });
+        return;
+    }
+
+    commitSheetRoll(entry);
+};
+
 const rollClassResource = (res) => {
     if (!res?.die) return;
     const parsed = parseDiceExpression(String(res.die));
@@ -2799,6 +2903,65 @@ const handleRollFeature = async ({ feature, applySelfHeal = false } = {}) => {
             ? t('features.usedWithDcToast', { name: label, ability: String(cfg.save_ability || '').toUpperCase(), dc: cfg.dc })
             : t('features.usedToast', { name: label });
         toast?.success(msg);
+        if (form.campaign_id && cost > 0) {
+            const costTag = resKey === 'ki_points' ? `-${cost} Ki` : `-${cost} ${resKey}`;
+            api.post(`/campaigns/${form.campaign_id}/rolls`, {
+                character_name: canEdit.value ? (form.name?.trim() || ownerName.value) : null,
+                roll_label: label,
+                formula: cfg.dc ? `${costTag} • ${String(cfg.save_ability || '').toUpperCase()} DC ${cfg.dc}` : costTag,
+                total: Number(cfg.dc) || 0,
+                is_crit: false,
+                is_fumble: false,
+                is_private: isPrivateRoll.value,
+            }).then(({ data }) => {
+                if (data) latestBroadcastRoll.value = data;
+            }).catch(() => {});
+        }
+        return;
+    }
+
+    if (cfg.kind === 'flurry') {
+        const parsed = cfg.dice ? parseDiceExpression(String(cfg.dice)) : null;
+        if (!parsed) return;
+        const mod = Number(cfg.mod_value) || 0;
+        const hitBonus = Number(cfg.hit_bonus) || (mod + profBonus.value);
+        const monkEntry = (form.data.classes || []).find(
+            (e) => String(e?.classId || '').toLowerCase() === 'monk'
+        );
+        const isMagical = (Number(monkEntry?.level) || 0) >= 6;
+        const dmgExpr = `${parsed.count}d${parsed.sides}${mod === 0 ? '' : mod > 0 ? `+${mod}` : `-${Math.abs(mod)}`}`;
+
+        const strike1 = createRollEntry(nextRollId++, { kind: 'custom_attack', label: `${label} (#1)` }, 20, hitBonus, rollMode.value);
+        const dmg1 = computeNormalAndCritDamage(dmgExpr, { isCrit: strike1.isCrit });
+        if (dmg1.display) {
+            strike1.pairedDamage = { formula: dmg1.display.formula, total: dmg1.display.total, damageType: 'Bludgeoning', isHealing: false };
+        }
+        commitSheetRoll(strike1);
+
+        const strike2 = createRollEntry(nextRollId++, { kind: 'custom_attack', label: `${label} (#2)` }, 20, hitBonus, rollMode.value);
+        const dmg2 = computeNormalAndCritDamage(dmgExpr, { isCrit: strike2.isCrit });
+        if (dmg2.display) {
+            strike2.pairedDamage = { formula: dmg2.display.formula, total: dmg2.display.total, damageType: 'Bludgeoning', isHealing: false };
+        }
+        commitSheetRoll(strike2);
+
+        if (isMyCombatTurn.value && combatTargetId.value && !activeCombat.value?.pending_action) {
+            const combined = (dmg1.display?.total || 0) + (dmg2.display?.total || 0);
+            await submitCombatDraft({
+                actor_name: form.name?.trim() || ownerName.value,
+                target_id: combatTargetId.value,
+                action_name: t('classSystem.resources.flurry_of_blows_label'),
+                action_type: 'bonus',
+                roll_type: 'damage',
+                is_weapon_attack: false,
+                damage_total: combined,
+                damage_type: 'Bludgeoning',
+                is_magical: isMagical,
+                formula: `#1: d20(${strike1.natural})+${hitBonus}=${strike1.total} (${dmg1.display?.total || 0}) | #2: d20(${strike2.natural})+${hitBonus}=${strike2.total} (${dmg2.display?.total || 0})`,
+                is_crit: strike1.isCrit || strike2.isCrit,
+                is_fumble: strike1.isFumble && strike2.isFumble,
+            });
+        }
         return;
     }
 

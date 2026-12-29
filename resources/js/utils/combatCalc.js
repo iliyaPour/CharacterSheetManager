@@ -124,6 +124,25 @@ export const parseDiceExpression = (expr) => {
 
 import { calculateWeaponRoll } from '../data/yadollahEquipment.js';
 import { getEffectiveBuffsForWeapon } from './weaponBuffs.js';
+import { normalizeClassEntries } from './classUtils.js';
+
+export const getBarbarianRageDamageBonus = (sheetData = null, fallbackClass = '', fallbackLevel = 1) => {
+    if (!sheetData?.rage_active) return 0;
+    const entries = normalizeClassEntries(sheetData?.classes, fallbackClass, fallbackLevel);
+    const barb = entries.find((e) => String(e.classId || '').toLowerCase() === 'barbarian');
+    if (!barb) return 0;
+    const lvl = Math.max(1, Math.min(20, Number(barb.level) || 1));
+    if (lvl >= 16) return 4;
+    if (lvl >= 9) return 3;
+    return 2;
+};
+
+const isMeleeWeaponItem = (item) => {
+    if (item?.is_ranged === true) return false;
+    const cat = String(item?.category || item?.weapon_category || '').toLowerCase();
+    if (cat.includes('ranged')) return false;
+    return true;
+};
 
 export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = null) => {
     const attackStat = item?.attack_stat || 'none';
@@ -194,10 +213,15 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = 
 
         const usedStat = yRoll.abilityUsed.toLowerCase();
         const abilityMod = usedStat === 'dex' ? dexMod : strMod;
+        const rageDamageBonus =
+            usedStat === 'str' && isMeleeWeaponItem(item)
+                ? getBarbarianRageDamageBonus(sheetData)
+                : 0;
+        const effectiveDamageBonus = yRoll.damageBonus + rageDamageBonus;
         const parsedDice = parseDiceExpression(yRoll.damageDice || '');
         const totalFlatBonus = parsedDice
-            ? parsedDice.flatBonus + yRoll.damageBonus
-            : yRoll.damageBonus;
+            ? parsedDice.flatBonus + effectiveDamageBonus
+            : effectiveDamageBonus;
 
         let baseDice = '';
         let damageFormula = '';
@@ -217,9 +241,10 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = 
             abilityMod,
             magicBonus,
             styleDamageBonus,
+            rageDamageBonus,
             attackBonus: yRoll.attackBonus,
             formattedAttack: formatSignedMod(yRoll.attackBonus),
-            damageBonus: yRoll.damageBonus,
+            damageBonus: effectiveDamageBonus,
             totalFlatBonus,
             baseDice,
             damageFormula,
@@ -268,7 +293,11 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = 
     const attackBonus = isWeaponLike ? abilityMod + profAdd + magicBonus : null;
     const formattedAttack = attackBonus !== null ? formatSignedMod(attackBonus) : null;
 
-    const damageBonus = isWeaponLike ? abilityMod + magicBonus + styleDamageBonus : 0;
+    const rageDamageBonus =
+        isWeaponLike && usedStat === 'str' && isMeleeWeaponItem(item)
+            ? getBarbarianRageDamageBonus(sheetData)
+            : 0;
+    const damageBonus = isWeaponLike ? abilityMod + magicBonus + styleDamageBonus + rageDamageBonus : 0;
     const effectiveDiceStr =
         buffOverrideDice ||
         (twoHanded && item?.versatile_dice ? item.versatile_dice : item?.damage_dice || '');
@@ -299,6 +328,7 @@ export const calculateWeaponStats = (item, stats = {}, profBonus = 2, options = 
         abilityMod,
         magicBonus,
         styleDamageBonus,
+        rageDamageBonus,
         attackBonus,
         formattedAttack,
         damageBonus,

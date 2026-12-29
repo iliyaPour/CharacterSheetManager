@@ -139,6 +139,13 @@ class DamageTraitService
             }
         }
 
+        // Active Barbarian Rage grants resistance to Bludgeoning, Piercing, and Slashing damage
+        if (! empty($data['rage_active'])) {
+            $resistances[] = 'bludgeoning';
+            $resistances[] = 'piercing';
+            $resistances[] = 'slashing';
+        }
+
         // Active Conditions check (Petrified grants resistance to all damage & immunity to poison)
         $conditions = is_array($data['conditions'] ?? null) ? $data['conditions'] : [];
         $normalizedConditions = array_map(fn ($c) => strtolower(trim((string) $c)), $conditions);

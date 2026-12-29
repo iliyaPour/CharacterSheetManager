@@ -80,6 +80,7 @@ function resolveModFormulaToken(token, ctx) {
 
     if (t === 'str_mod') return ctx.mods.str;
     if (t === 'dex_mod') return ctx.mods.dex;
+    if (t === 'max_str_dex') return Math.max(ctx.mods.str, ctx.mods.dex);
     if (t === 'con_mod') return ctx.mods.con;
     if (t === 'int_mod') return ctx.mods.int;
     if (t === 'wis_mod') return ctx.mods.wis;
@@ -154,11 +155,11 @@ function resolveRollConfig(rawCfg, ctx, actionType = 'passive') {
     else if (rawKind === 'save') kind = dice ? 'damage' : 'use_save';
     else if (rawKind === 'utility') kind = dice ? 'check' : 'use';
 
-    const hitBonus = kind === 'attack_damage' ? modValue + ctx.pb : null;
+    const hitBonus = kind === 'attack_damage' || kind === 'flurry' ? modValue + ctx.pb : null;
 
     const parts = [];
-    if (kind === 'attack_damage') {
-        parts.push(`${fmtSigned(hitBonus)} to hit`);
+    if (kind === 'attack_damage' || kind === 'flurry') {
+        parts.push(`${kind === 'flurry' ? '2× ' : ''}${fmtSigned(hitBonus)} to hit`);
     }
     if (dice) {
         const modSuffix = modValue > 0 ? `+${modValue}` : modValue < 0 ? `${modValue}` : '';
@@ -332,6 +333,75 @@ export function getCharacterFeatures(sheet = {}, derivedStats = null) {
                     });
                 }
             }
+        }
+    }
+
+    // 1b. Quick-Actionable Monk Ki Features (L2+: Flurry of Blows, Patient Defense, Step of the Wind)
+    if ((classLevelMap.monk || 0) >= 2) {
+        const kiActions = [
+            {
+                id: 'monk-flurry-of-blows',
+                name: 'Flurry of Blows',
+                name_fa: 'رگبار ضربات (Flurry of Blows)',
+                level_unlocked: 2,
+                yadollah_page: 158,
+                action_type: 'bonus',
+                uses_key: 'ki',
+                summary: 'Immediately after the Attack action, spend 1 Ki to make 2 unarmed strikes as a Bonus Action.',
+                summary_fa: 'بلافاصله پس از اکشن Attack، با خرج ۱ Ki دو ضربه بدون سلاح به عنوان بونس اکشن بزنید.',
+                roll_config: {
+                    kind: 'flurry',
+                    dice: 'scaled_martial_arts',
+                    mod_formula: 'max_str_dex',
+                    damage_type: 'Bludgeoning',
+                    label: 'Flurry of Blows',
+                    resource_key: 'ki',
+                    resource_cost: 1,
+                },
+            },
+            {
+                id: 'monk-patient-defense',
+                name: 'Patient Defense',
+                name_fa: 'دفاع صبورانه (Patient Defense)',
+                level_unlocked: 2,
+                yadollah_page: 158,
+                action_type: 'bonus',
+                uses_key: 'ki',
+                summary: 'Spend 1 Ki to take the Dodge action as a Bonus Action on your turn.',
+                summary_fa: 'با خرج ۱ Ki، اکشن جاخالی (Dodge) را به عنوان بونس اکشن انجام دهید.',
+                roll_config: {
+                    kind: 'use',
+                    label: 'Patient Defense (Dodge)',
+                    resource_key: 'ki',
+                    resource_cost: 1,
+                },
+            },
+            {
+                id: 'monk-step-of-the-wind',
+                name: 'Step of the Wind',
+                name_fa: 'گام باد (Step of the Wind)',
+                level_unlocked: 2,
+                yadollah_page: 158,
+                action_type: 'bonus',
+                uses_key: 'ki',
+                summary: 'Spend 1 Ki to take the Disengage or Dash action as a Bonus Action; jump distance is doubled this turn.',
+                summary_fa: 'با خرج ۱ Ki، اکشن Disengage یا Dash را به عنوان بونس اکشن انجام دهید؛ مسافت پرش دو برابر می‌شود.',
+                roll_config: {
+                    kind: 'use',
+                    label: 'Step of the Wind',
+                    resource_key: 'ki',
+                    resource_cost: 1,
+                },
+            },
+        ];
+        for (const item of kiActions) {
+            pushFeature({
+                ...item,
+                source: 'class',
+                source_label: 'Monk 2',
+                source_label_fa: 'مانک 2',
+                roll_config: resolveRollConfig(item.roll_config, ctx, item.action_type),
+            });
         }
     }
 

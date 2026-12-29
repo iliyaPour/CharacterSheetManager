@@ -169,6 +169,7 @@ export const createDefaultSheetData = (className = '', level = 1, ownerName = ''
         player_name: ownerName || '',
         classes: normalizedClasses,
         class_resources_used: {},
+        rage_active: false,
         feats: [],
         custom_features: [],
         selected_maneuvers: [],
@@ -396,6 +397,7 @@ export const normalizeSheetData = (
         ...incoming,
         classes: normalizedClasses,
         class_resources_used: classResourcesUsed,
+        rage_active: Boolean(incoming.rage_active),
         feats: Array.isArray(incoming.feats)
             ? incoming.feats.map((f, idx) => ({
                   ...f,
