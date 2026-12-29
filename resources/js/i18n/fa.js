@@ -1595,6 +1595,7 @@ export default {
             indomitable: 'شکست‌ناپذیر (Indomitable)',
             ki_points: 'امتیاز کی (Ki)',
             martial_arts: 'هنرهای رزمی',
+            martial_arts_roll_title: 'هنرهای رزمی / ضربه بدون سلاح',
             lay_on_hands: 'شفا با دست (Lay on Hands)',
             lay_on_hands_amount: 'مقدار',
             lay_on_hands_heal_self: 'درمان خود',

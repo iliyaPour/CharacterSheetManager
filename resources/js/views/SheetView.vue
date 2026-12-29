@@ -2718,20 +2718,31 @@ const rollClassResource = (res) => {
     if (!res?.die) return;
     const parsed = parseDiceExpression(String(res.die));
     if (!parsed) return;
+    const isMartialArts = res.key === 'martial_arts';
+    const extraMod = isMartialArts
+        ? Math.max(
+              getAbilityModifier(form.data.stats?.str),
+              getAbilityModifier(form.data.stats?.dex)
+          )
+        : 0;
+    const modifier = parsed.flatBonus + extraMod;
     const rolls = Array.from({ length: parsed.count }, () => randomDie(parsed.sides));
     const diceSum = rolls.reduce((sum, val) => sum + val, 0);
-    const total = Math.max(0, diceSum + parsed.flatBonus);
+    const total = Math.max(0, diceSum + modifier);
     commitSheetRoll({
         id: nextRollId++,
         kind: 'class_resource',
-        label: t('classSystem.resources.' + res.key),
+        label: isMartialArts
+            ? t('classSystem.resources.martial_arts_roll_title')
+            : t('classSystem.resources.' + res.key),
         sides: parsed.sides,
         mode: 'normal',
         rolls,
         chosenIndex: 0,
         natural: diceSum,
-        modifier: parsed.flatBonus,
+        modifier,
         total,
+        ...(isMartialArts ? { damageType: 'Bludgeoning' } : {}),
         isCrit: false,
         isFumble: false,
     });

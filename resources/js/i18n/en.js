@@ -1595,6 +1595,7 @@ export default {
             indomitable: 'Indomitable',
             ki_points: 'Ki Points',
             martial_arts: 'Martial Arts',
+            martial_arts_roll_title: 'Martial Arts / Unarmed Strike',
             lay_on_hands: 'Lay on Hands',
             lay_on_hands_amount: 'Amount',
             lay_on_hands_heal_self: 'Heal Self',

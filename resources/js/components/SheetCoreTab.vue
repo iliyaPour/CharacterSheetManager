@@ -952,7 +952,7 @@
                                 >
                                     <AppIcon name="d20" icon-class="w-3 h-3" />
                                     <span dir="ltr" class="font-mono inline-block">
-                                        {{ t('classSystem.useRollBtn', { die: res.die }) }}
+                                        {{ t('classSystem.useRollBtn', { die: resourceRollDieLabel(res) }) }}
                                     </span>
                                 </button>
                             </div>
@@ -1760,7 +1760,7 @@ const props = defineProps({
     },
 });
 
-defineEmits([
+const emit = defineEmits([
     'rollAbility',
     'rollSavingThrow',
     'rollSkill',
@@ -2238,6 +2238,19 @@ const resetResource = (res) => {
     if (!props.canEdit) return;
     const map = ensureUsedMap();
     map[res.key] = 0;
+};
+
+const resourceRollDieLabel = (res) => {
+    if (!res?.die) return '';
+    if (res.key === 'martial_arts') {
+        const mod = Math.max(
+            getAbilityModifier(props.data.stats?.str),
+            getAbilityModifier(props.data.stats?.dex)
+        );
+        if (mod > 0) return `${res.die}+${mod}`;
+        if (mod < 0) return `${res.die}${mod}`;
+    }
+    return res.die;
 };
 
 const triggerResourceRoll = (res) => {
