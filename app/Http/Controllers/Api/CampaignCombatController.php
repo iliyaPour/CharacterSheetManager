@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignCombat;
 use App\Models\CampaignCombatant;
 use App\Models\CampaignMonster;
+use App\Models\CharacterSheet;
 use App\Models\User;
 use App\Services\DamageTraitService;
 use Illuminate\Http\Request;
@@ -344,6 +345,7 @@ class CampaignCombatController extends Controller
             'formula' => ['nullable', 'string', 'max:240'],
             'is_crit' => ['sometimes', 'boolean'],
             'is_fumble' => ['sometimes', 'boolean'],
+            'is_weapon_attack' => ['sometimes', 'boolean'],
             'action_type' => ['sometimes', 'nullable', Rule::in(['action', 'bonus', 'reaction'])],
             'status' => ['sometimes', Rule::in(['draft', 'reroll_requested'])],
         ]);
@@ -364,26 +366,49 @@ class CampaignCombatController extends Controller
             return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
         }
 
-        // Anti-cheat lock: block overwriting an existing draft unless DM approved reroll
-        if ($existingPending !== null) {
-            if (! $combat->reroll_allowed) {
-                $actorLabel = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
-                $attemptedAction = trim((string) ($validated['action_name'] ?? $existingPending['action_name'] ?? 'Action'));
-                $this->recordCampaignRoll(
-                    $campaign,
-                    $user,
-                    $actorLabel,
-                    "[Flagged] Unauthorized reroll attempt: {$attemptedAction}",
-                    'LOCKED',
-                    0
-                );
+        $attacksMax = $this->computeAttacksPerAction($activeCombatant?->characterSheet);
+        $economyType = $validated['action_type'] ?? 'action';
+        $isWeaponAttack = $economyType === 'action'
+            && ($validated['roll_type'] ?? '') === 'attack'
+            && (bool) ($validated['is_weapon_attack'] ?? true);
 
-                return response()->json([
-                    'message' => 'Action roll is already locked. Request DM approval to reroll.',
-                ], 403);
-            }
+        $existingWasWeaponAttack = is_array($existingPending) && (
+            array_key_exists('is_weapon_attack', $existingPending)
+                ? (bool) $existingPending['is_weapon_attack']
+                : (($existingPending['action_type'] ?? 'action') === 'action' && ($existingPending['roll_type'] ?? '') === 'attack')
+        );
+        $existingAttacksUsed = is_array($existingPending)
+            ? (int) ($existingPending['attacks_used_this_turn'] ?? ($existingWasWeaponAttack ? 1 : 0))
+            : 0;
 
-            // Consume single-use DM reroll approval
+        $isReroll = $existingPending !== null && (bool) $combat->reroll_allowed;
+        $canChainExtraAttack = $existingPending !== null
+            && ! $isReroll
+            && $isWeaponAttack
+            && $existingWasWeaponAttack
+            && $existingAttacksUsed > 0
+            && $existingAttacksUsed < $attacksMax;
+
+        // Anti-cheat lock: block overwriting an existing draft unless DM approved reroll or Extra Attack remains
+        if ($existingPending !== null && ! $isReroll && ! $canChainExtraAttack) {
+            $actorLabel = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
+            $attemptedAction = trim((string) ($validated['action_name'] ?? $existingPending['action_name'] ?? 'Action'));
+            $this->recordCampaignRoll(
+                $campaign,
+                $user,
+                $actorLabel,
+                "[Flagged] Unauthorized reroll attempt: {$attemptedAction}",
+                'LOCKED',
+                0
+            );
+
+            return response()->json([
+                'message' => 'Action roll is already locked. Request DM approval to reroll.',
+            ], 403);
+        }
+
+        // Consume single-use DM reroll approval
+        if ($isReroll) {
             $combat->reroll_allowed = false;
         }
 
@@ -413,13 +438,24 @@ class CampaignCombatController extends Controller
 
         $actorName = trim((string) ($validated['actor_name'] ?? '')) ?: ($activeCombatant?->name ?? $user->name);
 
-        $combat->pending_action = array_merge([
+        if ($canChainExtraAttack) {
+            $nextAttacksUsed = $existingAttacksUsed + 1;
+        } elseif ($isReroll) {
+            $nextAttacksUsed = $isWeaponAttack ? max(1, $existingAttacksUsed) : $existingAttacksUsed;
+        } elseif ($isWeaponAttack) {
+            $nextAttacksUsed = 1;
+        } else {
+            $nextAttacksUsed = 0;
+        }
+
+        $newDraft = array_merge([
             'actor_name' => $actorName,
             'target_id' => $targetId,
             'target_name' => $targetName,
             'action_name' => trim((string) $validated['action_name']),
             'roll_type' => $validated['roll_type'],
-            'action_type' => $validated['action_type'] ?? 'action',
+            'action_type' => $economyType,
+            'is_weapon_attack' => $isWeaponAttack,
             'advantage_state' => $validated['advantage_state'] ?? 'normal',
             'attack_natural_d20' => isset($validated['attack_natural_d20']) ? (int) $validated['attack_natural_d20'] : null,
             'attack_bonus' => isset($validated['attack_bonus']) ? (int) $validated['attack_bonus'] : null,
@@ -430,19 +466,41 @@ class CampaignCombatController extends Controller
             'damage_type' => ! empty($validated['damage_type']) ? trim((string) $validated['damage_type']) : null,
             'formula' => ! empty($validated['formula']) ? trim((string) $validated['formula']) : null,
             'status' => 'draft',
+            'attacks_used_this_turn' => $nextAttacksUsed,
+            'attacks_max_this_turn' => $attacksMax,
         ], $resolution);
 
+        $attackLog = [];
+        if ($isWeaponAttack) {
+            $entry = $this->extractAttackLogEntry($newDraft);
+            if ($canChainExtraAttack) {
+                $existingLog = is_array($existingPending['attack_log'] ?? null) && count($existingPending['attack_log']) > 0
+                    ? $existingPending['attack_log']
+                    : [$this->extractAttackLogEntry($existingPending)];
+                $existingLog[] = $entry;
+                $attackLog = array_values($existingLog);
+            } elseif ($isReroll && is_array($existingPending['attack_log'] ?? null) && count($existingPending['attack_log']) > 0) {
+                $existingLog = array_values($existingPending['attack_log']);
+                $existingLog[count($existingLog) - 1] = $entry;
+                $attackLog = $existingLog;
+            } else {
+                $attackLog = [$entry];
+            }
+        }
+        $newDraft['attack_log'] = $attackLog;
+
+        $combat->pending_action = $newDraft;
         $combat->save();
 
         // Auto-mark matching turn action economy flag on the acting combatant
         if ($activeCombatant) {
-            $economyType = $validated['action_type'] ?? 'action';
-            $economyColumn = match ($economyType) {
-                'bonus' => 'bonus_used',
-                'reaction' => 'reaction_used',
-                default => 'action_used',
-            };
-            $activeCombatant->update([$economyColumn => true]);
+            if ($economyType === 'bonus') {
+                $activeCombatant->update(['bonus_used' => true]);
+            } elseif ($economyType === 'reaction') {
+                $activeCombatant->update(['reaction_used' => true]);
+            } elseif (! $isWeaponAttack || $nextAttacksUsed >= $attacksMax) {
+                $activeCombatant->update(['action_used' => true]);
+            }
         }
 
         return response()->json($this->buildPayload($campaign, $combat->fresh(), $user));
@@ -568,6 +626,17 @@ class CampaignCombatController extends Controller
         $pending['resolved_damage'] = $resolved;
         $pending['damage_total'] = $resolved;
 
+        if (is_array($pending['attack_log'] ?? null) && count($pending['attack_log']) > 0) {
+            $log = array_values($pending['attack_log']);
+            $lastIdx = count($log) - 1;
+            $log[$lastIdx]['outcome'] = $pending['outcome'] ?? ($log[$lastIdx]['outcome'] ?? null);
+            $log[$lastIdx]['is_crit'] = (bool) ($pending['is_crit'] ?? false);
+            $log[$lastIdx]['is_fumble'] = (bool) ($pending['is_fumble'] ?? false);
+            $log[$lastIdx]['resolved_damage'] = $resolved;
+            $log[$lastIdx]['damage_total'] = $resolved;
+            $pending['attack_log'] = $log;
+        }
+
         $combat->pending_action = $pending;
         $combat->save();
 
@@ -622,87 +691,98 @@ class CampaignCombatController extends Controller
             $pending = is_array($combat->pending_action) ? $combat->pending_action : null;
 
             if ($pending) {
-                $outcome = (string) ($pending['outcome'] ?? '');
-                $isMiss = in_array($outcome, ['miss', 'fumble_miss', 'save_zero'], true);
-                $rawAmount = array_key_exists('resolved_damage', $pending)
-                    ? max(0, (int) $pending['resolved_damage'])
-                    : max(0, (int) ($pending['damage_total'] ?? 0));
-                $amount = $isMiss ? 0 : $rawAmount;
-                $isHeal = ($pending['roll_type'] ?? '') === 'heal';
-                $targetName = $pending['target_name'] ?? null;
+                $attackEntries = is_array($pending['attack_log'] ?? null) && count($pending['attack_log']) > 0
+                    ? array_values($pending['attack_log'])
+                    : [$pending];
+                $totalEntries = count($attackEntries);
+                $actorName = $pending['actor_name'] ?? ($activeCombatant?->name ?? $user->name);
 
-                if (! empty($pending['target_id'])) {
-                    /** @var CampaignCombatant|null $target */
-                    $target = $combat->combatants()->with('characterSheet')->find($pending['target_id']);
-                    if ($target) {
-                        $targetName = $target->name;
-                        if (! $isMiss) {
-                            $nextHp = $isHeal
-                                ? min($target->hp_max, $target->hp_current + $amount)
-                                : max(0, $target->hp_current - $amount);
+                foreach ($attackEntries as $idx => $entry) {
+                    $outcome = (string) ($entry['outcome'] ?? '');
+                    $isMiss = in_array($outcome, ['miss', 'fumble_miss', 'save_zero'], true);
+                    $rawAmount = array_key_exists('resolved_damage', $entry)
+                        ? max(0, (int) $entry['resolved_damage'])
+                        : max(0, (int) ($entry['damage_total'] ?? 0));
+                    $amount = $isMiss ? 0 : $rawAmount;
+                    $isHeal = ($entry['roll_type'] ?? $pending['roll_type'] ?? '') === 'heal';
+                    $targetName = $entry['target_name'] ?? null;
 
-                            $target->update(['hp_current' => $nextHp]);
+                    if (! empty($entry['target_id'])) {
+                        /** @var CampaignCombatant|null $target */
+                        $target = $combat->combatants()->with('characterSheet')->find($entry['target_id']);
+                        if ($target) {
+                            $targetName = $target->name;
+                            if (! $isMiss) {
+                                $nextHp = $isHeal
+                                    ? min($target->hp_max, $target->hp_current + $amount)
+                                    : max(0, $target->hp_current - $amount);
 
-                            if ($target->characterSheet) {
-                                $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
+                                $target->update(['hp_current' => $nextHp]);
 
-                                // Flag Concentration Save check if concentrating player took > 0 damage
-                                if (! $isHeal && $amount > 0) {
-                                    $sheetData = is_array($target->characterSheet->data) ? $target->characterSheet->data : [];
-                                    if (! empty($sheetData['concentration_spell'])) {
-                                        $concentrationCheck = [
-                                            'target_combatant_id' => $target->id,
-                                            'character_sheet_id' => $target->character_sheet_id,
-                                            'damage_taken' => $amount,
-                                            'dc' => max(10, (int) floor($amount / 2)),
-                                        ];
+                                if ($target->characterSheet) {
+                                    $this->syncSheetHp($target->characterSheet, $nextHp, $target->hp_max);
+
+                                    // Flag Concentration Save check if concentrating player took > 0 damage
+                                    if (! $isHeal && $amount > 0) {
+                                        $sheetData = is_array($target->characterSheet->data) ? $target->characterSheet->data : [];
+                                        if (! empty($sheetData['concentration_spell'])) {
+                                            $dc = max(10, (int) floor($amount / 2));
+                                            if ($concentrationCheck === null || $dc > $concentrationCheck['dc']) {
+                                                $concentrationCheck = [
+                                                    'target_combatant_id' => $target->id,
+                                                    'character_sheet_id' => $target->character_sheet_id,
+                                                    'damage_taken' => $amount,
+                                                    'dc' => $dc,
+                                                ];
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+
+                    $actionName = $entry['action_name'] ?? ($pending['action_name'] ?? 'Action');
+                    $suffix = $totalEntries > 1 ? ' (' . ($idx + 1) . "/{$totalEntries})" : '';
+                    $label = $targetName ? "{$actionName}{$suffix} → {$targetName}" : "{$actionName}{$suffix}";
+                    $dmgType = ! empty($entry['damage_type']) ? " {$entry['damage_type']}" : '';
+                    $traitTag = match ($entry['trait_applied'] ?? null) {
+                        'immune' => ' (IMMUNE)',
+                        'resist' => ' (RESISTED ×½)',
+                        'vulnerable' => ' (VULNERABLE ×2)',
+                        'resist_and_vuln' => ' (RESIST+VULN ×1)',
+                        default => ! empty($entry['ignored_resistance']) ? ' (RESIST IGNORED)' : '',
+                    };
+
+                    $formula = match ($outcome) {
+                        'crit' => "CRIT! Nat 20 → {$amount}{$dmgType}{$traitTag}",
+                        'fumble_miss' => 'MISS! Nat 1 (Auto-Miss)',
+                        'miss' => isset($entry['attack_total']) ? "MISS! {$entry['attack_total']} vs AC" : 'MISS!',
+                        'hit' => isset($entry['attack_total']) ? "HIT! {$entry['attack_total']} vs AC → {$amount}{$dmgType}{$traitTag}" : "HIT! → {$amount}{$dmgType}{$traitTag}",
+                        'save_half' => strtoupper((string) ($entry['save_ability'] ?? $pending['save_ability'] ?? 'SAVE')) . ' DC ' . ($entry['save_dc'] ?? $pending['save_dc'] ?? '') . " — Saved (Half: {$amount}{$dmgType}{$traitTag})",
+                        'save_zero' => strtoupper((string) ($entry['save_ability'] ?? $pending['save_ability'] ?? 'SAVE')) . ' DC ' . ($entry['save_dc'] ?? $pending['save_dc'] ?? '') . ' — Saved (0 DMG)',
+                        'save_fail' => strtoupper((string) ($entry['save_ability'] ?? $pending['save_ability'] ?? 'SAVE')) . ' DC ' . ($entry['save_dc'] ?? $pending['save_dc'] ?? '') . " — Failed ({$amount}{$dmgType}{$traitTag})",
+                        'heal' => "HEAL → +{$amount} HP",
+                        default => $entry['formula'] ?? (
+                            isset($entry['attack_total'])
+                                ? "Hit {$entry['attack_total']} | Dmg {$amount}{$traitTag}"
+                                : "Dmg {$amount}{$traitTag}"
+                        ),
+                    };
+
+                    $total = $isMiss ? 0 : ($amount > 0 ? $amount : (int) ($entry['attack_total'] ?? 0));
+
+                    $this->recordCampaignRoll(
+                        $campaign,
+                        $user,
+                        $actorName,
+                        $label,
+                        $formula,
+                        $total,
+                        (bool) ($entry['is_crit'] ?? false),
+                        (bool) ($entry['is_fumble'] ?? false)
+                    );
                 }
-
-                $actorName = $pending['actor_name'] ?? ($activeCombatant?->name ?? $user->name);
-                $actionName = $pending['action_name'] ?? 'Action';
-                $label = $targetName ? "{$actionName} → {$targetName}" : $actionName;
-                $dmgType = ! empty($pending['damage_type']) ? " {$pending['damage_type']}" : '';
-                $traitTag = match ($pending['trait_applied'] ?? null) {
-                    'immune' => ' (IMMUNE)',
-                    'resist' => ' (RESISTED ×½)',
-                    'vulnerable' => ' (VULNERABLE ×2)',
-                    'resist_and_vuln' => ' (RESIST+VULN ×1)',
-                    default => ! empty($pending['ignored_resistance']) ? ' (RESIST IGNORED)' : '',
-                };
-
-                $formula = match ($outcome) {
-                    'crit' => "CRIT! Nat 20 → {$amount}{$dmgType}{$traitTag}",
-                    'fumble_miss' => 'MISS! Nat 1 (Auto-Miss)',
-                    'miss' => isset($pending['attack_total']) ? "MISS! {$pending['attack_total']} vs AC" : 'MISS!',
-                    'hit' => isset($pending['attack_total']) ? "HIT! {$pending['attack_total']} vs AC → {$amount}{$dmgType}{$traitTag}" : "HIT! → {$amount}{$dmgType}{$traitTag}",
-                    'save_half' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (Half: {$amount}{$dmgType}{$traitTag})",
-                    'save_zero' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Saved (0 DMG)",
-                    'save_fail' => strtoupper((string) ($pending['save_ability'] ?? 'SAVE')) . " DC {$pending['save_dc']} — Failed ({$amount}{$dmgType}{$traitTag})",
-                    'heal' => "HEAL → +{$amount} HP",
-                    default => $pending['formula'] ?? (
-                        isset($pending['attack_total'])
-                            ? "Hit {$pending['attack_total']} | Dmg {$amount}{$traitTag}"
-                            : "Dmg {$amount}{$traitTag}"
-                    ),
-                };
-
-                $total = $isMiss ? 0 : ($amount > 0 ? $amount : (int) ($pending['attack_total'] ?? 0));
-
-                $this->recordCampaignRoll(
-                    $campaign,
-                    $user,
-                    $actorName,
-                    $label,
-                    $formula,
-                    $total,
-                    (bool) ($pending['is_crit'] ?? false),
-                    (bool) ($pending['is_fumble'] ?? false)
-                );
             }
 
             $this->advanceCombatCursor($combat);
@@ -1222,7 +1302,7 @@ class CampaignCombatController extends Controller
         }
 
         $allRaw = $combat->combatants()
-            ->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id', 'monster:id,name_fa'])
+            ->with(['characterSheet:id,user_id,class,level,data', 'ownerSheet:id,user_id', 'monster:id,name_fa'])
             ->get();
         $allSorted = $this->sortCombatants($allRaw);
 
@@ -1318,6 +1398,11 @@ class CampaignCombatController extends Controller
 
         // Strip monster AC snapshots from pending_action for non-DM viewers when show_monster_ac is false
         $combatData = $combat->toArray();
+        $combatData['attacks_max_this_turn'] = $activeCombatant
+            ? $this->computeAttacksPerAction($activeCombatant->characterSheet)
+            : 1;
+        $combatData['attacks_used_this_turn'] = (int) ($combatData['pending_action']['attacks_used_this_turn'] ?? 0);
+
         if (! $isDm && ! $showMonsterAc && is_array($combatData['pending_action'] ?? null)) {
             $targetId = $combatData['pending_action']['target_id'] ?? null;
             $targetRow = $targetId ? $allSorted->firstWhere('id', (int) $targetId) : null;
@@ -1751,7 +1836,7 @@ class CampaignCombatController extends Controller
     private function resolveActiveCombatant(CampaignCombat $combat): ?CampaignCombatant
     {
         $allSorted = $this->sortCombatants(
-            $combat->combatants()->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id'])->get()
+            $combat->combatants()->with(['characterSheet:id,user_id,class,level,data', 'ownerSheet:id,user_id'])->get()
         );
 
         if ($allSorted->isEmpty()) {
@@ -1775,7 +1860,7 @@ class CampaignCombatController extends Controller
     private function advanceCombatCursor(CampaignCombat $combat): void
     {
         $allSorted = $this->sortCombatants(
-            $combat->combatants()->with(['characterSheet:id,user_id', 'ownerSheet:id,user_id'])->get()
+            $combat->combatants()->with(['characterSheet:id,user_id,class,level,data', 'ownerSheet:id,user_id'])->get()
         );
         $count = $allSorted->count();
 
@@ -1812,6 +1897,109 @@ class CampaignCombatController extends Controller
                 'movement_used' => false,
             ]);
         }
+    }
+
+    private function extractAttackLogEntry(array $draft): array
+    {
+        return [
+            'actor_name' => $draft['actor_name'] ?? null,
+            'target_id' => $draft['target_id'] ?? null,
+            'target_name' => $draft['target_name'] ?? null,
+            'action_name' => $draft['action_name'] ?? 'Attack',
+            'roll_type' => $draft['roll_type'] ?? 'attack',
+            'attack_total' => $draft['attack_total'] ?? null,
+            'outcome' => $draft['outcome'] ?? null,
+            'resolved_damage' => (int) ($draft['resolved_damage'] ?? $draft['damage_total'] ?? 0),
+            'damage_total' => (int) ($draft['damage_total'] ?? $draft['resolved_damage'] ?? 0),
+            'damage_type' => $draft['damage_type'] ?? null,
+            'trait_applied' => $draft['trait_applied'] ?? null,
+            'ignored_resistance' => (bool) ($draft['ignored_resistance'] ?? false),
+            'formula' => $draft['formula'] ?? null,
+            'is_crit' => (bool) ($draft['is_crit'] ?? false),
+            'is_fumble' => (bool) ($draft['is_fumble'] ?? false),
+        ];
+    }
+
+    private function computeAttacksPerAction(?CharacterSheet $sheet): int
+    {
+        if (! $sheet) {
+            return 1;
+        }
+
+        $data = is_array($sheet->data) ? $sheet->data : [];
+        $entries = [];
+
+        if (is_array($data['classes'] ?? null) && count($data['classes']) > 0) {
+            foreach ($data['classes'] as $entry) {
+                if (! is_array($entry)) {
+                    continue;
+                }
+                $clsId = strtolower(trim((string) ($entry['classId'] ?? $entry['class'] ?? $entry['name'] ?? '')));
+                $lvl = max(1, min(20, (int) ($entry['level'] ?? 1)));
+                $subId = strtolower(trim((string) ($entry['subclassId'] ?? '')));
+                if ($clsId !== '') {
+                    $entries[] = ['classId' => $clsId, 'level' => $lvl, 'subclassId' => $subId];
+                }
+            }
+        } elseif (! empty($sheet->class)) {
+            $raw = trim((string) $sheet->class);
+            $parts = preg_split('/[\/,&+]+/', $raw) ?: [];
+            $parts = array_values(array_filter(array_map('trim', $parts)));
+            foreach ($parts as $part) {
+                if (preg_match('/^(.+?)(?:\s+(\d+))?$/', $part, $m)) {
+                    $namePart = strtolower(trim($m[1]));
+                    $lvl = isset($m[2]) && $m[2] !== '' ? max(1, min(20, (int) $m[2])) : max(1, min(20, (int) ($sheet->level ?? 1)));
+                    $entries[] = ['classId' => $namePart, 'level' => $lvl, 'subclassId' => ''];
+                }
+            }
+        }
+
+        $maxAttacks = 1;
+
+        foreach ($entries as $e) {
+            $clsId = $e['classId'];
+            $lvl = $e['level'];
+            $subId = $e['subclassId'];
+
+            if ($clsId === 'fighter') {
+                if ($lvl >= 20) {
+                    $maxAttacks = max($maxAttacks, 4);
+                } elseif ($lvl >= 11) {
+                    $maxAttacks = max($maxAttacks, 3);
+                } elseif ($lvl >= 5) {
+                    $maxAttacks = max($maxAttacks, 2);
+                }
+            } elseif (in_array($clsId, ['paladin', 'barbarian', 'monk', 'ranger'], true)) {
+                if ($lvl >= 5) {
+                    $maxAttacks = max($maxAttacks, 2);
+                }
+            } elseif ($clsId === 'artificer') {
+                if ($lvl >= 5 && in_array($subId, ['battle-smith', 'armorer'], true)) {
+                    $maxAttacks = max($maxAttacks, 2);
+                }
+            } elseif ($clsId === 'bard') {
+                if ($lvl >= 6 && in_array($subId, ['valor', 'swords'], true)) {
+                    $maxAttacks = max($maxAttacks, 2);
+                }
+            } elseif ($clsId === 'wizard') {
+                if ($lvl >= 6 && $subId === 'bladesinging') {
+                    $maxAttacks = max($maxAttacks, 2);
+                }
+            }
+        }
+
+        $invocations = is_array($data['invocations'] ?? null) ? $data['invocations'] : [];
+        foreach ($invocations as $inv) {
+            $key = is_string($inv)
+                ? strtolower(trim($inv))
+                : strtolower(trim((string) ($inv['id'] ?? $inv['name'] ?? '')));
+            if ($key === 'thirsting-blade' || $key === 'thirsting blade') {
+                $maxAttacks = max($maxAttacks, 2);
+                break;
+            }
+        }
+
+        return $maxAttacks;
     }
 
     private function preserveActiveTurnIndex(CampaignCombat $combat, int $activeCombatantId): void

@@ -330,6 +330,20 @@
                     <span class="font-bold text-white">
                         {{ combat.pending_action.actor_name }}
                     </span>
+                    <span
+                        v-if="(combat.pending_action.attacks_max_this_turn ?? 1) > 1 && (combat.pending_action.attacks_used_this_turn ?? 0) > 0"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0"
+                        :class="
+                            combat.pending_action.attacks_used_this_turn >= combat.pending_action.attacks_max_this_turn
+                                ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                                : 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                        "
+                    >
+                        <span>{{ t('combat.attacksCounterLabel') }}:</span>
+                        <span dir="ltr" class="font-mono tabular-nums inline-block">
+                            {{ combat.pending_action.attacks_used_this_turn }} / {{ combat.pending_action.attacks_max_this_turn }}
+                        </span>
+                    </span>
                     <span class="text-slate-400">→</span>
                     <span class="font-semibold text-amber-200">
                         {{ combat.pending_action.action_name }}

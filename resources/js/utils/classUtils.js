@@ -369,6 +369,61 @@ export function buildClassResources(classEntries = [], stats = {}) {
     return resources;
 }
 
+/**
+ * Compute D&D 5e Attacks per Action (Extra Attack feature).
+ * Does not stack across multiclass classes; returns 1, 2, 3, or 4.
+ */
+export function computeAttacksPerAction(sheet = {}) {
+    const data = sheet?.data && typeof sheet.data === 'object' ? sheet.data : sheet || {};
+    const classEntries = normalizeClassEntries(
+        data.classes,
+        sheet?.class || data.class || '',
+        sheet?.level || data.level || 1
+    );
+
+    let maxAttacks = 1;
+
+    for (const entry of classEntries) {
+        const clsId = String(entry.classId || '').toLowerCase();
+        const lvl = clampLevel(entry.level);
+        const subId = entry.subclassId ? String(entry.subclassId).toLowerCase() : '';
+
+        if (clsId === 'fighter') {
+            if (lvl >= 20) maxAttacks = Math.max(maxAttacks, 4);
+            else if (lvl >= 11) maxAttacks = Math.max(maxAttacks, 3);
+            else if (lvl >= 5) maxAttacks = Math.max(maxAttacks, 2);
+        } else if (['paladin', 'barbarian', 'monk', 'ranger'].includes(clsId)) {
+            if (lvl >= 5) maxAttacks = Math.max(maxAttacks, 2);
+        } else if (clsId === 'artificer') {
+            if (lvl >= 5 && ['battle-smith', 'armorer'].includes(subId)) {
+                maxAttacks = Math.max(maxAttacks, 2);
+            }
+        } else if (clsId === 'bard') {
+            if (lvl >= 6 && ['valor', 'swords'].includes(subId)) {
+                maxAttacks = Math.max(maxAttacks, 2);
+            }
+        } else if (clsId === 'wizard') {
+            if (lvl >= 6 && subId === 'bladesinging') {
+                maxAttacks = Math.max(maxAttacks, 2);
+            }
+        }
+    }
+
+    const invocations = Array.isArray(data.invocations) ? data.invocations : [];
+    const hasThirstingBlade = invocations.some((inv) => {
+        if (!inv) return false;
+        const key = String(typeof inv === 'string' ? inv : inv.id || inv.name || '')
+            .trim()
+            .toLowerCase();
+        return key === 'thirsting-blade' || key === 'thirsting blade';
+    });
+    if (hasThirstingBlade) {
+        maxAttacks = Math.max(maxAttacks, 2);
+    }
+
+    return maxAttacks;
+}
+
 export function computeDerivedClassStats(sheet = {}) {
     const data = sheet?.data && typeof sheet.data === 'object' ? sheet.data : sheet || {};
     const classEntries = normalizeClassEntries(

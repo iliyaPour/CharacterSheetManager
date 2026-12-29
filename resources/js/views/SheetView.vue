@@ -64,6 +64,22 @@
                             <span>{{ t('combat.yourTurnTitle') }}</span>
                         </span>
                         <span
+                            v-if="attacksPerAction > 1"
+                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold"
+                            :class="
+                                attacksUsedThisTurn >= attacksPerAction
+                                    ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
+                                    : attacksUsedThisTurn > 0
+                                      ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                      : 'bg-slate-900/90 border-slate-700 text-slate-300'
+                            "
+                        >
+                            <span>{{ t('combat.attacksCounterLabel') }}:</span>
+                            <span dir="ltr" class="font-mono tabular-nums inline-block">
+                                {{ attacksUsedThisTurn }} / {{ attacksPerAction }}
+                            </span>
+                        </span>
+                        <span
                             v-if="hasPrimaryActionDrafted"
                             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 text-[11px] font-semibold"
                         >
@@ -72,7 +88,13 @@
                         </span>
                     </div>
                     <p class="text-xs text-slate-300">
-                        {{ hasPrimaryActionDrafted ? t('combat.actionLockedHint') : t('combat.yourTurnSubtitle') }}
+                        {{
+                            hasRemainingExtraAttacks
+                                ? t('combat.extraAttackReadyHint')
+                                : hasPrimaryActionDrafted
+                                  ? t('combat.actionLockedHint')
+                                  : t('combat.yourTurnSubtitle')
+                        }}
                     </p>
                 </div>
 
@@ -1196,7 +1218,7 @@
                     :total-level="Number(form.level) || 1"
                     :sheet-proxy="sheetProxy"
                     :can-edit="canEdit"
-                    :primary-action-locked="hasPrimaryActionDrafted"
+                    :primary-action-locked="hasPrimaryActionDrafted || hasRemainingExtraAttacks"
                     @dismiss-unlock="handleDismissUnlock"
                     @clear-unlock-category="handleClearUnlockCategory"
                     @select-casting-ability="selectCastingAbility"
@@ -1519,6 +1541,7 @@ import {
     getTotalClassLevel,
     getClassDisplayBadges,
     buildClassResources,
+    computeAttacksPerAction,
 } from '../utils/classUtils';
 import { calculateWeaponStats, parseDiceExpression } from '../utils/combatCalc';
 import {
@@ -2820,8 +2843,10 @@ const handleRollFeature = async ({ feature, applySelfHeal = false } = {}) => {
                 actor_name: form.name?.trim() || ownerName.value,
                 target_id: combatTargetId.value,
                 action_name: feature.name,
+                action_type: cfg.action_economy || 'action',
                 action_economy: cfg.action_economy || 'action',
                 roll_type: 'attack',
+                is_weapon_attack: (cfg.action_economy || 'action') === 'action',
                 attack_total: atkTotal,
                 damage_total: dmgTotal,
                 damage_type: cfg.damage_type || 'bludgeoning',
@@ -3410,7 +3435,7 @@ const castSpell = async (payload) => {
 
     const spellActionType = resolveSpellActionType(spell);
     const isPrimaryCombatAction = isMyCombatTurn.value && spellActionType === 'action';
-    if (isPrimaryCombatAction && hasPrimaryActionDrafted.value) return;
+    if (isPrimaryCombatAction && (hasPrimaryActionDrafted.value || hasRemainingExtraAttacks.value)) return;
 
     const pactState = resolveEffectivePactMagic(
         form.data.spellbook,
@@ -3565,6 +3590,7 @@ const castSpell = async (payload) => {
                 action_name: localizeItemName(spell),
                 action_type: spellActionType,
                 roll_type: 'attack',
+                is_weapon_attack: false,
                 advantage_state: advantageStateForPayload(),
                 attack_natural_d20: attackEntry.natural,
                 attack_bonus: atkMod,
@@ -3797,6 +3823,7 @@ const rollWeapon = async (item) => {
                 action_name: localizeItemName(item),
                 action_type: actionType,
                 roll_type: 'attack',
+                is_weapon_attack: true,
                 advantage_state: advantageStateForPayload(),
                 attack_natural_d20: entry.natural,
                 attack_bonus: calc.attackBonus,
@@ -3913,6 +3940,7 @@ const rollCustom = async (row) => {
             action_name: actionLabel,
             action_type: 'action',
             roll_type: 'attack',
+            is_weapon_attack: true,
             advantage_state: advantageStateForPayload(),
             attack_natural_d20: entry.natural,
             attack_bonus: atkBonus,
@@ -4278,13 +4306,40 @@ const monsterTargets = computed(() => combatantsList.value.filter((c) => c.is_mo
 const allyTargets = computed(() => combatantsList.value.filter((c) => !c.is_monster));
 const allCombatTargets = computed(() => [...monsterTargets.value, ...allyTargets.value]);
 
-const hasPrimaryActionDrafted = computed(() =>
+const attacksPerAction = computed(() => {
+    const serverMax = Number(activeCombat.value?.attacks_max_this_turn ?? 0);
+    const localMax = computeAttacksPerAction({
+        class: form.class,
+        level: form.level,
+        data: form.data,
+    });
+    return isMyCombatTurn.value && serverMax > 0 ? Math.max(serverMax, localMax) : localMax;
+});
+
+const attacksUsedThisTurn = computed(() => {
+    if (!isMyCombatTurn.value) return 0;
+    const raw = activeCombat.value?.pending_action?.attacks_used_this_turn ?? activeCombat.value?.attacks_used_this_turn ?? 0;
+    return Math.max(0, Number(raw) || 0);
+});
+
+const hasRemainingExtraAttacks = computed(() =>
     Boolean(
         isMyCombatTurn.value &&
             activeCombat.value?.pending_action &&
-            !activeCombat.value?.reroll_allowed
+            !activeCombat.value?.reroll_allowed &&
+            attacksPerAction.value > 1 &&
+            attacksUsedThisTurn.value > 0 &&
+            attacksUsedThisTurn.value < attacksPerAction.value &&
+            !selfCombatant.value?.action_used
     )
 );
+
+const hasPrimaryActionDrafted = computed(() => {
+    if (!isMyCombatTurn.value || !activeCombat.value?.pending_action) return false;
+    if (activeCombat.value?.reroll_allowed) return false;
+    if (hasRemainingExtraAttacks.value) return false;
+    return true;
+});
 
 watch(
     allCombatTargets,

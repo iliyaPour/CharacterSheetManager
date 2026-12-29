@@ -1512,6 +1512,9 @@ export default {
         bonusReactionBadge: 'Bonus / Reaction Available',
         actionLockedHint:
             'Primary Action drafted. Bonus Actions & Reactions remain highlighted below, or click End Turn.',
+        attacksCounterLabel: 'Attacks',
+        extraAttackReadyHint:
+            'Extra Attack ready! Roll your remaining weapon attack(s) or click End Turn.',
     },
 
     classSystem: {

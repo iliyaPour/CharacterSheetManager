@@ -1512,6 +1512,9 @@ export default {
         bonusReactionBadge: 'بونس اکشن / ری‌اکشن باز است',
         actionLockedHint:
             'اکشن اصلی ثبت شده است. بونس اکشن‌ها و ری‌اکشن‌ها در زیر روشن هستند یا پایان نوبت را بزنید.',
+        attacksCounterLabel: 'حملات',
+        extraAttackReadyHint:
+            'حمله اضافه آماده است! حمله بعدی خود را بزنید یا پایان نوبت را انتخاب کنید.',
     },
 
     classSystem: {

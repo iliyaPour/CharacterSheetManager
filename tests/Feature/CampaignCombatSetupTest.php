@@ -349,7 +349,7 @@ class CampaignCombatSetupTest extends TestCase
             'name' => 'Lyra',
             'race' => 'Elf',
             'class' => 'Paladin',
-            'level' => 5,
+            'level' => 3,
             'data' => [
                 'stats' => ['str' => 16, 'dex' => 14, 'con' => 14, 'int' => 10, 'wis' => 12, 'cha' => 16],
                 'hp' => ['current' => 40, 'max' => 40],
