@@ -33,33 +33,6 @@
                     <RemindersMenu />
 
                     <router-link
-                        v-if="currentUser?.is_admin === true"
-                        to="/admin"
-                        class="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-xl border transition whitespace-nowrap"
-                        :class="
-                            route.name === 'admin'
-                                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
-                                : 'bg-violet-500/10 border-violet-500/30 text-violet-300 hover:bg-violet-500/20 hover:text-violet-100'
-                        "
-                    >
-                        <AppIcon name="shield" icon-class="w-4 h-4" />
-                        <span>{{ t('app.admin') }}</span>
-                    </router-link>
-
-                    <router-link
-                        to="/"
-                        class="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-xl border transition whitespace-nowrap"
-                        :class="
-                            route.name === 'dashboard'
-                                ? 'bg-amber-500/12 border-amber-500/35 text-amber-300'
-                                : 'border-transparent text-slate-300 hover:text-white hover:bg-slate-800/60'
-                        "
-                    >
-                        <AppIcon name="compass" icon-class="w-4 h-4" />
-                        <span>{{ t('app.dashboard') }}</span>
-                    </router-link>
-
-                    <router-link
                         to="/sheets/create"
                         class="inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-1.5 rounded-xl transition shadow-sm whitespace-nowrap"
                         :class="
@@ -72,28 +45,137 @@
                         <span>{{ t('app.newSheet') }}</span>
                     </router-link>
 
-                    <button
-                        v-if="currentUser"
-                        type="button"
-                        @click="accountModalOpen = true"
-                        class="hidden lg:flex items-center gap-2 ps-2.5 pe-3 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-amber-500/45 text-xs text-slate-300 hover:text-amber-200 transition cursor-pointer"
-                        :title="t('account.modalTitle')"
-                    >
-                        <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-[11px] uppercase shrink-0">
-                            {{ currentUser.name?.charAt(0) || 'A' }}
-                        </span>
-                        <span class="max-w-[130px] truncate font-medium">{{ currentUser.name }}</span>
-                    </button>
+                    <!-- Profile Dropdown Trigger & Menu -->
+                    <div ref="profileMenuRef" class="relative shrink-0">
+                        <button
+                            type="button"
+                            @click="profileMenuOpen = !profileMenuOpen"
+                            :aria-expanded="profileMenuOpen"
+                            aria-haspopup="menu"
+                            :aria-label="t('app.profileMenuAria')"
+                            class="inline-flex items-center gap-2 ps-2 pe-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 border text-xs text-slate-200 hover:text-amber-200 transition cursor-pointer"
+                            :class="
+                                profileMenuOpen
+                                    ? 'border-amber-500/60 bg-slate-800 text-amber-200'
+                                    : currentUser?.is_admin
+                                      ? 'border-violet-500/40 hover:border-violet-400/70'
+                                      : 'border-slate-800 hover:border-amber-500/45'
+                            "
+                        >
+                            <span
+                                class="w-6 h-6 rounded-full font-bold flex items-center justify-center text-[11px] uppercase shrink-0 border"
+                                :class="
+                                    currentUser?.is_admin
+                                        ? 'bg-violet-500/20 border-violet-400/45 text-violet-200'
+                                        : 'bg-amber-500/20 border-amber-500/35 text-amber-300'
+                                "
+                            >
+                                {{ currentUser?.name?.charAt(0) || 'A' }}
+                            </span>
+                            <span class="max-w-[130px] truncate font-medium">
+                                {{ currentUser?.name || t('common.loading') }}
+                            </span>
+                            <AppIcon
+                                name="chevron-down"
+                                icon-class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0"
+                                :class="profileMenuOpen ? 'rotate-180 text-amber-300' : ''"
+                            />
+                        </button>
 
-                    <button
-                        type="button"
-                        @click="logout"
-                        class="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-transparent hover:border-rose-500/25 transition cursor-pointer whitespace-nowrap"
-                        :title="t('app.signOutTitle')"
-                    >
-                        <AppIcon name="logout" icon-class="w-4 h-4" />
-                        <span>{{ t('app.logout') }}</span>
-                    </button>
+                        <Transition
+                            enter-active-class="transition duration-150 ease-out"
+                            enter-from-class="opacity-0 scale-95 -translate-y-1"
+                            enter-to-class="opacity-100 scale-100 translate-y-0"
+                            leave-active-class="transition duration-100 ease-in"
+                            leave-from-class="opacity-100 scale-100 translate-y-0"
+                            leave-to-class="opacity-0 scale-95 -translate-y-1"
+                        >
+                            <div
+                                v-if="profileMenuOpen"
+                                role="menu"
+                                class="absolute top-full end-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0d111a]/95 backdrop-blur-xl border border-slate-700/80 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9)] overflow-hidden z-50 text-start"
+                            >
+                                <!-- User Summary Header -->
+                                <div v-if="currentUser" class="px-4 py-3 border-b border-slate-800/80 bg-slate-900/50 space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-sm font-bold text-white truncate">
+                                            {{ currentUser.name }}
+                                        </p>
+                                        <span
+                                            v-if="currentUser.is_admin === true"
+                                            class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/50 text-violet-200 shrink-0"
+                                        >
+                                            {{ t('app.admin') }}
+                                        </span>
+                                    </div>
+                                    <p
+                                        v-if="currentUser.email"
+                                        dir="ltr"
+                                        class="text-[11px] font-mono text-slate-400 truncate text-start"
+                                    >
+                                        {{ currentUser.email }}
+                                    </p>
+                                </div>
+
+                                <!-- Primary Navigation Items -->
+                                <div class="p-1.5 space-y-0.5">
+                                    <router-link
+                                        to="/"
+                                        role="menuitem"
+                                        @click="profileMenuOpen = false"
+                                        class="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-medium transition"
+                                        :class="
+                                            route.name === 'dashboard'
+                                                ? 'bg-amber-500/15 text-amber-300'
+                                                : 'text-slate-200 hover:bg-slate-800/80 hover:text-white'
+                                        "
+                                    >
+                                        <AppIcon name="compass" icon-class="w-4 h-4 shrink-0" />
+                                        <span class="truncate">{{ t('app.dashboard') }}</span>
+                                    </router-link>
+
+                                    <router-link
+                                        v-if="currentUser?.is_admin === true"
+                                        to="/admin"
+                                        role="menuitem"
+                                        @click="profileMenuOpen = false"
+                                        class="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-semibold transition"
+                                        :class="
+                                            route.name === 'admin'
+                                                ? 'bg-violet-500/25 text-violet-100'
+                                                : 'text-violet-300 hover:bg-violet-500/15 hover:text-violet-100'
+                                        "
+                                    >
+                                        <AppIcon name="shield" icon-class="w-4 h-4 shrink-0" />
+                                        <span class="truncate">{{ t('app.adminPanel') }}</span>
+                                    </router-link>
+
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        @click="profileMenuOpen = false; accountModalOpen = true"
+                                        class="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-medium text-slate-200 hover:bg-slate-800/80 hover:text-white transition cursor-pointer text-start"
+                                    >
+                                        <AppIcon name="settings" icon-class="w-4 h-4 text-slate-400 shrink-0" />
+                                        <span class="truncate">{{ t('app.profilePassword') }}</span>
+                                    </button>
+                                </div>
+
+                                <!-- Danger / Sign-Out Section -->
+                                <div class="p-1.5 border-t border-slate-800/80">
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        @click="profileMenuOpen = false; logout()"
+                                        class="flex items-center gap-2.5 w-full px-3 py-2 rounded-xl text-sm font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 transition cursor-pointer text-start"
+                                    >
+                                        <AppIcon name="logout" icon-class="w-4 h-4 shrink-0" />
+                                        <span class="truncate">{{ t('app.logout') }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </Transition>
+                    </div>
                 </nav>
 
                 <!-- Mobile Controls (< 768px) -->
@@ -138,34 +220,37 @@
             >
                 <div
                     v-if="mobileMenuOpen"
-                    class="md:hidden border-t border-slate-800/80 bg-[#090b10]/95 backdrop-blur-xl px-3 py-3 space-y-2"
+                    class="md:hidden border-t border-slate-800/80 bg-[#090b10]/95 backdrop-blur-xl px-3 py-3 space-y-2 text-start"
                 >
-                    <button
+                    <div
                         v-if="currentUser"
-                        type="button"
-                        @click="mobileMenuOpen = false; accountModalOpen = true"
-                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800/80 hover:border-amber-500/40 text-xs text-slate-300 hover:text-amber-200 transition cursor-pointer"
+                        class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800/80"
                     >
-                        <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-xs uppercase shrink-0">
+                        <span
+                            class="w-8 h-8 rounded-full font-bold flex items-center justify-center text-xs uppercase shrink-0 border"
+                            :class="
+                                currentUser.is_admin
+                                    ? 'bg-violet-500/20 border-violet-400/45 text-violet-200'
+                                    : 'bg-amber-500/20 border-amber-500/35 text-amber-300'
+                            "
+                        >
                             {{ currentUser.name?.charAt(0) || 'A' }}
                         </span>
-                        <span class="font-medium truncate text-start flex-1">{{ currentUser.name }}</span>
-                        <AppIcon name="settings" icon-class="w-4 h-4 text-slate-400 shrink-0" />
-                    </button>
-
-                    <router-link
-                        v-if="currentUser?.is_admin === true"
-                        to="/admin"
-                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition"
-                        :class="
-                            route.name === 'admin'
-                                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
-                                : 'bg-violet-500/10 border-violet-500/30 text-violet-300 hover:bg-violet-500/20'
-                        "
-                    >
-                        <AppIcon name="shield" icon-class="w-4 h-4" />
-                        <span>{{ t('app.admin') }}</span>
-                    </router-link>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-bold text-white truncate">{{ currentUser.name }}</span>
+                                <span
+                                    v-if="currentUser.is_admin === true"
+                                    class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/50 text-violet-200 shrink-0"
+                                >
+                                    {{ t('app.admin') }}
+                                </span>
+                            </div>
+                            <p v-if="currentUser.email" dir="ltr" class="text-[11px] font-mono text-slate-400 truncate text-start">
+                                {{ currentUser.email }}
+                            </p>
+                        </div>
+                    </div>
 
                     <router-link
                         to="/"
@@ -181,26 +266,39 @@
                     </router-link>
 
                     <router-link
-                        to="/sheets/create"
-                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-bold transition shadow-sm"
+                        v-if="currentUser?.is_admin === true"
+                        to="/admin"
+                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition"
                         :class="
-                            route.name === 'sheet-create'
-                                ? 'bg-amber-300 text-slate-950'
-                                : 'bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950'
+                            route.name === 'admin'
+                                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                                : 'bg-violet-500/10 border-violet-500/30 text-violet-300 hover:bg-violet-500/20'
                         "
                     >
-                        <AppIcon name="plus" icon-class="w-4 h-4" />
-                        <span>{{ t('app.newSheet') }}</span>
+                        <AppIcon name="shield" icon-class="w-4 h-4" />
+                        <span>{{ t('app.adminPanel') }}</span>
                     </router-link>
 
                     <button
+                        v-if="currentUser"
                         type="button"
-                        @click="logout"
-                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-rose-300 text-sm font-medium transition cursor-pointer"
+                        @click="mobileMenuOpen = false; accountModalOpen = true"
+                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-900/50 hover:bg-slate-800/70 border border-slate-800/80 text-slate-200 text-sm font-medium transition cursor-pointer"
                     >
-                        <AppIcon name="logout" icon-class="w-4 h-4" />
-                        <span>{{ t('app.logout') }}</span>
+                        <AppIcon name="settings" icon-class="w-4 h-4 text-slate-400" />
+                        <span>{{ t('app.profilePassword') }}</span>
                     </button>
+
+                    <div class="pt-1 border-t border-slate-800/80">
+                        <button
+                            type="button"
+                            @click="logout"
+                            class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 text-rose-300 text-sm font-medium transition cursor-pointer"
+                        >
+                            <AppIcon name="logout" icon-class="w-4 h-4" />
+                            <span>{{ t('app.logout') }}</span>
+                        </button>
+                    </div>
                 </div>
             </Transition>
         </header>
@@ -343,6 +441,8 @@ const forceCloseSession = computed(() =>
 
 const currentUser = ref(null);
 const mobileMenuOpen = ref(false);
+const profileMenuOpen = ref(false);
+const profileMenuRef = ref(null);
 const accountModalOpen = ref(false);
 const toasts = ref([]);
 let nextToastId = 1;
@@ -351,12 +451,21 @@ watch(
     () => route.fullPath,
     () => {
         mobileMenuOpen.value = false;
+        profileMenuOpen.value = false;
     }
 );
 
 const handleEscapeKey = (e) => {
-    if (e.key === 'Escape' && mobileMenuOpen.value) {
-        mobileMenuOpen.value = false;
+    if (e.key === 'Escape') {
+        if (mobileMenuOpen.value) mobileMenuOpen.value = false;
+        if (profileMenuOpen.value) profileMenuOpen.value = false;
+    }
+};
+
+const handleProfileOutsideClick = (e) => {
+    if (!profileMenuOpen.value) return;
+    if (profileMenuRef.value && !profileMenuRef.value.contains(e.target)) {
+        profileMenuOpen.value = false;
     }
 };
 
@@ -368,11 +477,13 @@ const handleVisibilityChange = () => {
 
 onMounted(() => {
     window.addEventListener('keydown', handleEscapeKey);
+    document.addEventListener('pointerdown', handleProfileOutsideClick);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onUnmounted(() => {
     window.removeEventListener('keydown', handleEscapeKey);
+    document.removeEventListener('pointerdown', handleProfileOutsideClick);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     stopHubLoops();
 });

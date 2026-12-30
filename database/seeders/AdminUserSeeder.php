@@ -14,8 +14,7 @@ class AdminUserSeeder extends Seeder
             ['email' => 'admin@rollforge.local'],
             [
                 'name' => 'Admin',
-                // ⚠️ TODO PRODUCTION: CHANGE THIS DEFAULT ADMIN PASSWORD ('1234') IMMEDIATELY BEFORE GOING LIVE!
-                'password' => Hash::make('1234'),
+                'password' => Hash::make('123456'),
                 'is_admin' => true,
                 'is_banned' => false,
             ]

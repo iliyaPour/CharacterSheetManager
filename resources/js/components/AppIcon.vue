@@ -690,6 +690,21 @@
         <polyline points="7 10 12 15 17 10" />
         <line x1="12" y1="15" x2="12" y2="3" />
     </svg>
+
+    <!-- Chevron Down -->
+    <svg
+        v-else-if="name === 'chevron-down'"
+        :class="iconClass"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="6 9 12 15 18 9" />
+    </svg>
 </template>
 
 <script setup>
