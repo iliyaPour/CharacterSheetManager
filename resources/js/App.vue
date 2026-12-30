@@ -33,6 +33,20 @@
                     <RemindersMenu />
 
                     <router-link
+                        v-if="currentUser?.is_admin === true"
+                        to="/admin"
+                        class="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-1.5 rounded-xl border transition whitespace-nowrap"
+                        :class="
+                            route.name === 'admin'
+                                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                                : 'bg-violet-500/10 border-violet-500/30 text-violet-300 hover:bg-violet-500/20 hover:text-violet-100'
+                        "
+                    >
+                        <AppIcon name="shield" icon-class="w-4 h-4" />
+                        <span>{{ t('app.admin') }}</span>
+                    </router-link>
+
+                    <router-link
                         to="/"
                         class="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-xl border transition whitespace-nowrap"
                         :class="
@@ -138,6 +152,20 @@
                         <span class="font-medium truncate text-start flex-1">{{ currentUser.name }}</span>
                         <AppIcon name="settings" icon-class="w-4 h-4 text-slate-400 shrink-0" />
                     </button>
+
+                    <router-link
+                        v-if="currentUser?.is_admin === true"
+                        to="/admin"
+                        class="flex items-center gap-2.5 w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition"
+                        :class="
+                            route.name === 'admin'
+                                ? 'bg-violet-500/20 border-violet-400/60 text-violet-200'
+                                : 'bg-violet-500/10 border-violet-500/30 text-violet-300 hover:bg-violet-500/20'
+                        "
+                    >
+                        <AppIcon name="shield" icon-class="w-4 h-4" />
+                        <span>{{ t('app.admin') }}</span>
+                    </router-link>
 
                     <router-link
                         to="/"

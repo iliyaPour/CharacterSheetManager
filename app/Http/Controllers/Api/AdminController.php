@@ -63,6 +63,8 @@ class AdminController extends Controller
 
         if ($role === 'admin') {
             $query->where('is_admin', true);
+        } elseif ($role === 'banned') {
+            $query->where('is_banned', true);
         } elseif ($role === 'dm') {
             $query->has('hostedCampaigns');
         } elseif ($role === 'player') {

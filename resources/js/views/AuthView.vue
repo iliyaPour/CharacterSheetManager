@@ -152,10 +152,10 @@
                         </label>
                         <input
                             v-model.trim="form.email"
-                            type="email"
+                            :type="isRegister ? 'email' : 'text'"
                             dir="ltr"
                             required
-                            autocomplete="email"
+                            :autocomplete="isRegister ? 'email' : 'username'"
                             :placeholder="t('auth.emailPlaceholder')"
                             class="fantasy-input w-full px-3.5 py-2.5 rounded-xl text-sm text-start"
                             :class="{ 'border-rose-500/70': fieldErrors.email }"
