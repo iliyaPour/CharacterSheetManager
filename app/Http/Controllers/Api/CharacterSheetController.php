@@ -38,20 +38,22 @@ class CharacterSheetController extends Controller
 
         if (! empty($validated['campaign_id'])) {
             $user = $request->user();
-            $isMember = $user->hostedCampaigns()->where('id', $validated['campaign_id'])->exists()
-                || $user->joinedCampaigns()->where('campaigns.id', $validated['campaign_id'])->exists();
+            if (! $user->is_admin) {
+                $isMember = $user->hostedCampaigns()->where('id', $validated['campaign_id'])->exists()
+                    || $user->joinedCampaigns()->where('campaigns.id', $validated['campaign_id'])->exists();
 
-            if (! $isMember) {
-                return response()->json(['message' => 'You are not part of this campaign.'], 403);
-            }
+                if (! $isMember) {
+                    return response()->json(['message' => 'You are not part of this campaign.'], 403);
+                }
 
-            $campaign = Campaign::find($validated['campaign_id']);
-            if ($campaign && $user->id !== $campaign->dm_id) {
-                $level = (int) ($validated['level'] ?? 1);
-                if ($level < $campaign->min_level || $level > $campaign->max_level) {
-                    return response()->json([
-                        'message' => "Character level for this campaign must be between {$campaign->min_level} and {$campaign->max_level}.",
-                    ], 422);
+                $campaign = Campaign::find($validated['campaign_id']);
+                if ($campaign && $user->id !== $campaign->dm_id) {
+                    $level = (int) ($validated['level'] ?? 1);
+                    if ($level < $campaign->min_level || $level > $campaign->max_level) {
+                        return response()->json([
+                            'message' => "Character level for this campaign must be between {$campaign->min_level} and {$campaign->max_level}.",
+                        ], 422);
+                    }
                 }
             }
         }
@@ -69,7 +71,7 @@ class CharacterSheetController extends Controller
 
         return response()->json([
             'sheet' => $sheet,
-            'can_edit' => $sheet->user_id === $request->user()->id,
+            'can_edit' => $sheet->user_id === $request->user()->id || (bool) $request->user()->is_admin,
         ]);
     }
 
@@ -88,7 +90,7 @@ class CharacterSheetController extends Controller
 
         $user = $request->user();
 
-        if (! empty($validated['campaign_id'])) {
+        if (! empty($validated['campaign_id']) && ! $user->is_admin) {
             $isMember = $user->hostedCampaigns()->where('id', $validated['campaign_id'])->exists()
                 || $user->joinedCampaigns()->where('campaigns.id', $validated['campaign_id'])->exists();
 
@@ -98,7 +100,7 @@ class CharacterSheetController extends Controller
         }
 
         $existingCampaign = $sheet->campaign;
-        if ($existingCampaign && $existingCampaign->lock_sheet_stats && $user->id !== $existingCampaign->dm_id) {
+        if ($existingCampaign && $existingCampaign->lock_sheet_stats && ! $existingCampaign->isDmOrAdmin($user)) {
             if (array_key_exists('level', $validated)) {
                 $validated['level'] = $sheet->level;
             }
@@ -114,7 +116,7 @@ class CharacterSheetController extends Controller
             ? $validated['campaign_id']
             : $sheet->campaign_id;
 
-        if (! empty($targetCampaignId)) {
+        if (! empty($targetCampaignId) && ! $user->is_admin) {
             $targetCampaign = Campaign::find($targetCampaignId);
             if ($targetCampaign && $user->id !== $targetCampaign->dm_id) {
                 $effectiveLevel = (int) ($validated['level'] ?? $sheet->level ?? 1);
@@ -183,7 +185,7 @@ class CharacterSheetController extends Controller
             && $sheet->campaign
             && $sheet->campaign->dm_id === $user->id;
 
-        if (! $isOwner && ! $isCampaignDm) {
+        if (! $user->is_admin && ! $isOwner && ! $isCampaignDm) {
             return response()->json(['message' => 'You are not authorized to update this portrait.'], 403);
         }
 
@@ -215,7 +217,7 @@ class CharacterSheetController extends Controller
             && $sheet->campaign
             && $sheet->campaign->dm_id === $user->id;
 
-        if (! $isOwner && ! $isCampaignDm) {
+        if (! $user->is_admin && ! $isOwner && ! $isCampaignDm) {
             return response()->json(['message' => 'You are not authorized to remove this portrait.'], 403);
         }
 

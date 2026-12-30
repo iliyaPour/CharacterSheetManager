@@ -25,7 +25,7 @@ class CampaignCombatController extends Controller
         }
 
         $combatSettings = $campaign->combat_settings;
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
 
         if (! ($combatSettings['enabled'] ?? true)) {
             return response()->json([
@@ -46,7 +46,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can start a combat encounter.'], 403);
         }
 
@@ -281,7 +281,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can advance combat turns.'], 403);
         }
 
@@ -427,7 +427,7 @@ class CampaignCombatController extends Controller
             }
         }
 
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
         $resolution = $this->resolveDraftAction($campaign, $targetCombatant, $validated, $isDm);
         if (isset($resolution['blocked_message'])) {
             return response()->json([
@@ -528,7 +528,7 @@ class CampaignCombatController extends Controller
             ? $combat->combatants()->with('characterSheet:id,user_id')->find($pending['target_id'])
             : null;
 
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
         $isTargetOwner = $target && $target->characterSheet && (int) $target->characterSheet->user_id === (int) $user->id;
         if (! $isDm && ! $isTargetOwner) {
             return response()->json(['message' => 'Only the DM or targeted player can resolve this saving throw.'], 403);
@@ -578,7 +578,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can modify pending damage multipliers or override hits.'], 403);
         }
 
@@ -647,7 +647,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can approve a reroll.'], 403);
         }
 
@@ -823,7 +823,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can apply combat damage.'], 403);
         }
 
@@ -862,7 +862,7 @@ class CampaignCombatController extends Controller
     public function storeCombatant(Request $request, Campaign $campaign)
     {
         $user = $request->user();
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
 
         if (! $campaign->isMember($user)) {
             return response()->json(['message' => 'You are not a member of this campaign.'], 403);
@@ -1029,7 +1029,7 @@ class CampaignCombatController extends Controller
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
 
         $combatant->loadMissing(['characterSheet', 'ownerSheet:id,user_id']);
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
         $isAllyOwner = $combatant->role === 'ally' && $combatant->ownerSheet && (int) $combatant->ownerSheet->user_id === (int) $user->id;
         $isOwner = $isAllyOwner || ($combatant->characterSheet && (int) $combatant->characterSheet->user_id === (int) $user->id);
         $requestKeys = array_keys($request->all());
@@ -1177,7 +1177,7 @@ class CampaignCombatController extends Controller
         abort_unless((int) $combatant->combat_id === (int) $combat->id, 404);
 
         $combatant->loadMissing(['characterSheet:id,user_id', 'ownerSheet:id,user_id']);
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
         $isOwner = $this->isOwnerOfCombatant($combatant, $user);
 
         if (! $isDm && ! $isOwner) {
@@ -1201,7 +1201,7 @@ class CampaignCombatController extends Controller
     public function destroyCombatant(Request $request, Campaign $campaign, CampaignCombatant $combatant)
     {
         $user = $request->user();
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
 
         $combat = $campaign->combats()->where('status', 'active')->latest('id')->first();
         if (! $combat) {
@@ -1248,7 +1248,7 @@ class CampaignCombatController extends Controller
     {
         $user = $request->user();
 
-        if ($campaign->dm_id !== $user->id) {
+        if (! $campaign->isDmOrAdmin($user)) {
             return response()->json(['message' => 'Only the DM can end a combat encounter.'], 403);
         }
 
@@ -1289,7 +1289,7 @@ class CampaignCombatController extends Controller
     private function buildPayload(Campaign $campaign, ?CampaignCombat $combat, User $user): array
     {
         $combatSettings = $campaign->combat_settings;
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
 
         if (! $combat) {
             return [
@@ -1850,7 +1850,7 @@ class CampaignCombatController extends Controller
 
     private function canControlActiveTurn(User $user, Campaign $campaign, ?CampaignCombatant $activeCombatant): bool
     {
-        if ($campaign->dm_id === $user->id) {
+        if ($campaign->isDmOrAdmin($user)) {
             return true;
         }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CampaignCombatController;
 use App\Http\Controllers\Api\CampaignController;
@@ -16,6 +17,7 @@ Route::post('/login', [AuthController::class, 'login']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/user', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
     Route::put('/auth/password', [AuthController::class, 'updatePassword']);
@@ -81,4 +83,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('sheets', CharacterSheetController::class);
     Route::post('/sheets/{sheet}/avatar', [CharacterSheetController::class, 'uploadAvatar']);
     Route::delete('/sheets/{sheet}/avatar', [CharacterSheetController::class, 'deleteAvatar']);
+
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/overview', [AdminController::class, 'overview']);
+
+        Route::get('/users', [AdminController::class, 'users']);
+        Route::post('/users', [AdminController::class, 'storeUser']);
+        Route::put('/users/{user}', [AdminController::class, 'updateUser']);
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser']);
+
+        Route::get('/campaigns', [AdminController::class, 'campaigns']);
+        Route::put('/campaigns/{campaign}', [AdminController::class, 'updateCampaign']);
+        Route::delete('/campaigns/{campaign}', [AdminController::class, 'destroyCampaign']);
+
+        Route::get('/sheets', [AdminController::class, 'sheets']);
+        Route::delete('/sheets/{sheet}', [AdminController::class, 'destroySheet']);
+
+        Route::post('/maintenance/purge-media', [AdminController::class, 'purgeMedia']);
+    });
 });

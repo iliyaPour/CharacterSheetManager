@@ -84,7 +84,7 @@ class CampaignController extends Controller
         $lifecycle->purgeExpiredMedia($campaign->id);
         $campaign->refresh();
 
-        $isDm = $campaign->dm_id === $user->id;
+        $isDm = $campaign->isDmOrAdmin($user);
 
         $relations = [
             'dm:id,name',
@@ -170,7 +170,7 @@ class CampaignController extends Controller
 
     public function updateSettings(Request $request, Campaign $campaign)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can update campaign settings.'], 403);
         }
 
@@ -227,7 +227,7 @@ class CampaignController extends Controller
 
     public function regenerateCode(Request $request, Campaign $campaign)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can regenerate the campaign invite code.'], 403);
         }
 
@@ -261,7 +261,7 @@ class CampaignController extends Controller
 
     public function kickPlayer(Request $request, Campaign $campaign, User $user)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can kick players from this campaign.'], 403);
         }
 
@@ -280,7 +280,7 @@ class CampaignController extends Controller
 
     public function unlinkSheet(Request $request, Campaign $campaign, CharacterSheet $sheet)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can unlink character sheets from this campaign.'], 403);
         }
 
@@ -294,7 +294,7 @@ class CampaignController extends Controller
 
     public function partyLongRest(Request $request, Campaign $campaign)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can grant a party long rest.'], 403);
         }
 
@@ -336,7 +336,7 @@ class CampaignController extends Controller
 
     public function clearRolls(Request $request, Campaign $campaign)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only the DM can clear the campaign roll log.'], 403);
         }
 
@@ -350,7 +350,7 @@ class CampaignController extends Controller
 
     public function destroy(Request $request, Campaign $campaign, SessionLifecycleService $lifecycle)
     {
-        if ($campaign->dm_id !== $request->user()->id) {
+        if (! $campaign->isDmOrAdmin($request->user())) {
             return response()->json(['message' => 'Only DM can delete the campaign.'], 403);
         }
 

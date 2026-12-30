@@ -139,11 +139,20 @@ class Campaign extends Model
     }
 
     /**
-     * Check whether the given user is either the DM or a joined player in this campaign.
+     * Check whether the given user is the DM, a joined player, or a Super Admin.
      */
     public function isMember(User $user): bool
     {
-        return $this->dm_id === $user->id
+        return (bool) $user->is_admin
+            || $this->dm_id === $user->id
             || $this->players()->where('users.id', $user->id)->exists();
+    }
+
+    /**
+     * Check whether the given user is the campaign DM or a Super Admin.
+     */
+    public function isDmOrAdmin(User $user): bool
+    {
+        return (bool) $user->is_admin || $this->dm_id === $user->id;
     }
 }

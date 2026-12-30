@@ -25,7 +25,7 @@ class AuthController extends Controller
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => $validated['password'],
-        ]);
+        ])->fresh();
 
         $token = $user->createToken('dnd-spa')->plainTextToken;
 
@@ -38,16 +38,25 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $identifier = trim((string) $validated['email']);
+        $user = User::where('email', $identifier)
+            ->orWhere('name', $identifier)
+            ->first();
 
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['ایمیل یا رمز عبور اشتباه است.'],
             ]);
+        }
+
+        if ($user->is_banned) {
+            return response()->json([
+                'message' => 'Account suspended.',
+            ], 403);
         }
 
         $token = $user->createToken('dnd-spa')->plainTextToken;
